@@ -662,7 +662,7 @@ requires-dist = [
     { name = "calflops", specifier = ">=0.3.2" },
     { name = "clearml", specifier = ">=2.1.6" },
     { name = "cloudpickle", specifier = ">=3.1.1" },
-    { name = "detection-dataset-contract", specifier = "==1.0.0" },
+    { name = "detection-dataset-contract", specifier = "==1.0.2" },
     { name = "digital-metrics", git = "ssh://git@github.com/sv-vibe/digital-metrics.git?rev=v0.11.0" },
     { name = "faster-coco-eval", specifier = "==1.8.0" },
     { name = "fiftyone", specifier = ">=1.22.0,<2" },
@@ -1035,10 +1035,11 @@ wheels = [
 
 [[package]]
 name = "detection-dataset-contract"
-version = "1.0.0"
-source = { registry = "external/wheelhouse" }
+version = "1.0.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/93/2c/1c3a8b53bd7e9fcb658681455213bcdd0cb064f4577a05a23a88627b53d3/detection_dataset_contract-1.0.2.tar.gz", hash = "sha256:24716b4a209034a323f9999b704d72cddab2c55526d6056794325fa07ca6518a", size = 6327, upload-time = "2026-12-05T15:48:42.142Z" }
 wheels = [
-    { path = "detection_dataset_contract-1.0.0-py3-none-any.whl" },
+    { url = "https://files.pythonhosted.org/packages/be/0d/11e1f7b4936fd6d23abe852cc246871088bbf2237999e3a735dd998e1fdc/detection_dataset_contract-1.0.2-py3-none-any.whl", hash = "sha256:ef9e3fa58856800dd9382fa36165f4be2f6335d23481e2e8be914feddfe4662c", size = 7070, upload-time = "2026-12-05T15:48:41.101Z" },
 ]
 
 [[package]]
