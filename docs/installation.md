@@ -37,11 +37,11 @@
 
 ### Как установить
 
-В публичном PyPI пакета `clearml-yolo` нет. Для установки по Git-ссылке нужен доступ по SSH на чтение `github.com/sv-vibe/digital-metrics` и `github.com/sv-vibe/report-generator`. Установщик получает из них релизы `v0.11.0` и `v0.6.0` соответственно. Подготовьте wheel приватного пакета `detection-dataset-contract==1.0.0` по инструкции ниже и укажите каталог с этим файлом в `--find-links`. В примере команда запускается из каталога, содержащего `external/wheelhouse/`.
+В публичном PyPI пакета `clearml-yolo` нет. Для установки по Git-ссылке нужен доступ по SSH на чтение `github.com/sv-vibe/digital-metrics` и `github.com/sv-vibe/report-generator`. Установщик получает из них релизы `v0.11.0` и `v0.6.0` соответственно. Пакет `detection-dataset-contract==1.0.2` устанавливается из PyPI.
 
 ```bash
 uv venv --python 3.12
-uv pip install --find-links external/wheelhouse "torch-hungarian==0.1.0rc0" "clearml-yolo @ git+https://github.com/sv-vibe/clearml-yolo"
+uv pip install "torch-hungarian==0.1.0rc0" "clearml-yolo @ git+https://github.com/sv-vibe/clearml-yolo"
 source .venv/bin/activate
 ```
 
@@ -49,22 +49,12 @@ source .venv/bin/activate
 
 ### Установка из исходного кода
 
-Выполните команды из корня клона `clearml-yolo`.
+Выполните команды из корня клона `clearml-yolo`. Установите окружение по lock-файлу. `uv` получит версии библиотек метрик и отчётов из Git по закреплённым коммитам, а `detection-dataset-contract` из PyPI. Команды CY появятся в `.venv/bin/`.
 
-1. Войдите через `gh` с доступом на чтение приватного релиза `v1.0.0` репозитория `sv-vibe/detection-dataset-contract` либо положите оригинальный файл `detection_dataset_contract-1.0.0-py3-none-any.whl` из этого релиза в `external/wheelhouse/`. Подготовьте wheel для установки.
-
-   ```bash
-   uvx --from go-task-bin task local-deps
-   ```
-
-   Задача скачивает отсутствующий wheel, проверяет SHA-256 и размещает файл в `external/wheelhouse/`. Если `uv.toml` отсутствует, она создаёт его со строкой `find-links = ["external/wheelhouse"]`. Если файл уже существует, задача проверяет, что `find-links` содержит этот каталог, и сохраняет ваши настройки.
-
-2. Установите окружение по lock-файлу. `uv` получит версии библиотек метрик и отчётов из Git по закреплённым коммитам. Команды CY появятся в `.venv/bin/`.
-
-   ```bash
-   uv sync --locked
-   source .venv/bin/activate
-   ```
+```bash
+uv sync --locked
+source .venv/bin/activate
+```
 
 Проверьте установленную команду в этом окружении.
 
