@@ -170,7 +170,7 @@ Structured report callers pass two per-model metrics tables and both model ident
 ## Installation and dependencies
 
 - `digital-metrics` and `report-generator` are direct Git SSH dependencies on the upstream release tags. The lock binds those tags to commits. Wheels carry the same Git requirements.
-- `detection-dataset-contract==1.0.0` comes from the private release. `task local-deps` stages the original wheel in `external/wheelhouse`, verifies its SHA-256 and configures local find-links. An existing wheel permits offline staging. An existing `uv.toml` must include the wheelhouse and is never overwritten.
+- `detection-dataset-contract==1.0.2` comes from PyPI; the lock records its wheel and sdist hashes.
 - Linux process supervision requires pidfds. Experiment publication requires ClearML remote storage. CY installs no dependencies at runtime.
 - timm is pinned exactly (`timm==1.0.31`) and changes only together with a new weight release.
 - Changing a dependency floor: test an isolated `lowest-direct` resolution on each supported minor, separate from `uv.lock`.

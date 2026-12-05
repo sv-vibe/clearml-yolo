@@ -18,15 +18,14 @@ Keep the Russian manual’s page structure, examples and cross-links when correc
 
 ## Environment
 
-Git installs need SSH read access to the metrics and reporting repositories. Authenticate `gh` for the private contract wheel or stage its verified wheel in `external/wheelhouse`. Unset inherited `UV_PROJECT_ENVIRONMENT`.
+Git installs need SSH read access to the metrics and reporting repositories. Unset inherited `UV_PROJECT_ENVIRONMENT`.
 
 ```bash
-uvx --from go-task-bin task local-deps
 uv sync --locked --dev
 uv run --locked cy --help
 ```
 
-Preserve ignored `uv.toml` and the wheelhouse. Distribution metadata pins metrics and reporting to upstream release tags. Change those pins and their locked commits only on explicit user intent. Adapt CY or report upstream issues. Use `uv add` or `uv remove` and commit manifest and lock together. Never commit local uv sources or run a blanket lock upgrade. For ad hoc commands use `uv run --frozen --no-sync`. Build temporary CY wheels only for installed-product verification or migration rehearsals.
+Preserve ignored `uv.toml`. Distribution metadata pins metrics and reporting to upstream release tags. Change those pins and their locked commits only on explicit user intent. Adapt CY or report upstream issues. Use `uv add` or `uv remove` and commit manifest and lock together. Never commit local uv sources or run a blanket lock upgrade. For ad hoc commands use `uv run --frozen --no-sync`. Build temporary CY wheels only for installed-product verification or migration rehearsals.
 
 ## Verification
 

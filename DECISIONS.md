@@ -44,6 +44,6 @@ Use PID and start time to distinguish descendants from unrelated processes after
 
 An upload acknowledgement, a verified Output Model and a closed task answer different questions. Verify model bytes by digest, report uncertain deliveries and require a fresh process after unconfirmed closure. Retrying an uncertain delivery could duplicate it. Optional visualization can fail independently of the scientific result.
 
-Declare metrics and reporting releases as direct Git dependencies so a wheel and a Git installation select the same upstream source. Lock the resolved commits for worktree installs. The local wheelhouse supplies the verified private dataset contract.
+Declare metrics and reporting releases as direct Git dependencies so a wheel and a Git installation select the same upstream source. Lock the resolved commits for worktree installs. Resolve the dataset contract from PyPI so every installation and dependency updater sees the same hashed release.
 
 Validate installed workers outside the checkout so local imports cannot hide packaging errors. Keep code versioning separate from model-asset releases: weights have their own provenance and licence obligations. Publish version metadata and the annotated code tag atomically so they identify the same revision.

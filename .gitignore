@@ -33,7 +33,7 @@ dist/
 build/
 .env*
 
-# Local package configuration (find-links to external/wheelhouse) and agent worktrees
+# Local uv configuration, the retired external/wheelhouse and agent worktrees
 /uv.toml
 /external
 /.claude/worktrees/
