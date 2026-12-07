@@ -34,7 +34,7 @@ def _preflight(root: Path, request: dict[str, Any]) -> None:
         import cy_queue
         from clearml_yolo.adapters.runtime.process_tree import require_process_supervision
 
-        installed = importlib.metadata.distribution("clearml-yolo")
+        installed = importlib.metadata.distribution("cy-training-pipelines")
         owned = {Path(str(installed.locate_file(file))).resolve() for file in installed.files or ()}
         result["installed_roots"] = {module.__name__: module.__file__ for module in (clearml_yolo, cy_queue)}
         for name, location in result["installed_roots"].items():
