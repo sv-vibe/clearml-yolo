@@ -44,6 +44,8 @@ Use PID and start time to distinguish descendants from unrelated processes after
 
 An upload acknowledgement, a verified Output Model and a closed task answer different questions. Verify model bytes by digest, report uncertain deliveries and require a fresh process after unconfirmed closure. Retrying an uncertain delivery could duplicate it. Optional visualization can fail independently of the scientific result.
 
-Declare metrics and reporting releases as direct Git dependencies so a wheel and a Git installation select the same upstream source. Lock the resolved commits for worktree installs. Resolve the dataset contract from PyPI so every installation and dependency updater sees the same hashed release.
+Resolve every runtime dependency, including the metrics and reporting releases, from PyPI with exact pins, so a wheel, a lock install and a dependency updater see the same hashed release. PyPI rejects direct references, and a public index removes the SSH access requirement for users.
+
+Upload each release to PyPI from its tag in a workflow separate from the release job: it is keyed on the tag, never shares a job with the deploy key, and uploads through Trusted Publishing, so no token is stored. The distribution is named `cy-training-pipelines`; the import packages keep their names so code, configs and persisted records stay compatible.
 
 Validate installed workers outside the checkout so local imports cannot hide packaging errors. Keep code versioning separate from model-asset releases: weights have their own provenance and licence obligations. Publish version metadata and the annotated code tag atomically so they identify the same revision.
