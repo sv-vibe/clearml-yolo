@@ -48,7 +48,7 @@ def test_identity_requires_only_the_owning_distribution(monkeypatch: pytest.Monk
     from cy_queue.entrypoints.hydra import queue_config
 
     def owning_version(name: str) -> str:
-        assert name == "clearml-yolo"
+        assert name == "cy-training-pipelines"
         return "0.52.0"
 
     monkeypatch.setattr(queue_config, "version", owning_version)
