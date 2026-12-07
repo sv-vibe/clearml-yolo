@@ -18,6 +18,9 @@ from clearml_yolo.core.transforms import TransformConfig, TransformSnapshot, pip
 from test_batch_estimate_workflow import MemoryStore, RecordingProbe
 from test_batch_lookup import _dataset
 
+# The autouse fixture below stubs _versions; keep the real function for its own test.
+REAL_VERSIONS = profiles._versions
+
 
 def sample_devices() -> tuple[GPUDevice, ...]:
     return tuple(
@@ -269,3 +272,13 @@ def test_null_resolution_rejects_invisible_device(monkeypatch: pytest.MonkeyPatc
     config.train.batch, config.train.device = None, "2"
     with pytest.raises(ValueError, match="outside the current CUDA visibility"):
         resolution.resolve_native_batch(config, _dataset(tmp_path), None)
+
+
+def test_versions_record_the_distribution_under_its_historical_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    installed = {"cy-training-pipelines": "9.8.7", "torch": "1", "torchvision": "2", "numpy": "3"}
+    installed |= {"ultralytics": "4", "albumentations": "5"}
+    monkeypatch.setattr("importlib.metadata.version", installed.__getitem__)
+    monkeypatch.setattr("importlib.metadata.distributions", list)
+    versions = REAL_VERSIONS("ultralytics")
+    assert versions["clearml-yolo"] == "9.8.7"
+    assert "cy-training-pipelines" not in versions
