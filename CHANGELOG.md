@@ -1,6 +1,54 @@
 # CHANGELOG
 
 
+## v0.55.0 (2026-12-07)
+
+### Chores
+
+- **deps**: Resolve detection-dataset-contract from PyPI and retire the wheelhouse
+  ([#268](https://github.com/sv-vibe/clearml-yolo/pull/268),
+  [`f21e5e6`](https://github.com/sv-vibe/clearml-yolo/commit/f21e5e6f604972c99a408df6a3bb4438ad24ae2b))
+
+### Continuous Integration
+
+- Keep only the release workflow and add dependabot
+  ([#264](https://github.com/sv-vibe/clearml-yolo/pull/264),
+  [`74e0f53`](https://github.com/sv-vibe/clearml-yolo/commit/74e0f5356b555d0ad0ea8e4f60024c00031ba64a))
+
+- Upload each release to PyPI from its tag
+  ([#270](https://github.com/sv-vibe/clearml-yolo/pull/270),
+  [`728d1e6`](https://github.com/sv-vibe/clearml-yolo/commit/728d1e6c1812f38c86edaf58673a187936e8b547))
+
+### Documentation
+
+- Describe PyPI installation and the release upload
+  ([#270](https://github.com/sv-vibe/clearml-yolo/pull/270),
+  [`728d1e6`](https://github.com/sv-vibe/clearml-yolo/commit/728d1e6c1812f38c86edaf58673a187936e8b547))
+
+- Drop the removed installed-wheel CI job ([#266](https://github.com/sv-vibe/clearml-yolo/pull/266),
+  [`3334926`](https://github.com/sv-vibe/clearml-yolo/commit/33349261f94f6d763a075409ea99697d7781fb86))
+
+### Features
+
+- Publish as cy-training-pipelines with every dependency from PyPI
+  ([#270](https://github.com/sv-vibe/clearml-yolo/pull/270),
+  [`728d1e6`](https://github.com/sv-vibe/clearml-yolo/commit/728d1e6c1812f38c86edaf58673a187936e8b547))
+
+- Publish releases to PyPI as cy-training-pipelines
+  ([#270](https://github.com/sv-vibe/clearml-yolo/pull/270),
+  [`728d1e6`](https://github.com/sv-vibe/clearml-yolo/commit/728d1e6c1812f38c86edaf58673a187936e8b547))
+
+### Testing
+
+- Look up the installed distribution as cy-training-pipelines
+  ([#270](https://github.com/sv-vibe/clearml-yolo/pull/270),
+  [`728d1e6`](https://github.com/sv-vibe/clearml-yolo/commit/728d1e6c1812f38c86edaf58673a187936e8b547))
+
+- Pin the recorded package version to the cy-training-pipelines distribution
+  ([#270](https://github.com/sv-vibe/clearml-yolo/pull/270),
+  [`728d1e6`](https://github.com/sv-vibe/clearml-yolo/commit/728d1e6c1812f38c86edaf58673a187936e8b547))
+
+
 ## v0.54.1 (2026-12-04)
 
 ### Bug Fixes
