@@ -6,7 +6,7 @@
 
 | Что | Значение |
 | --- | --- |
-| Имя пакета | `clearml-yolo` |
+| Имя пакета (PyPI) | `cy-training-pipelines` |
 | Python | `>=3.12.13,<3.14` |
 | Исходный код | `https://github.com/sv-vibe/clearml-yolo` |
 
@@ -37,11 +37,11 @@
 
 ### Как установить
 
-В публичном PyPI пакета `clearml-yolo` нет. Для установки по Git-ссылке нужен доступ по SSH на чтение `github.com/sv-vibe/digital-metrics` и `github.com/sv-vibe/report-generator`. Установщик получает из них релизы `v0.11.0` и `v0.6.0` соответственно. Пакет `detection-dataset-contract==1.0.2` устанавливается из PyPI.
+CY публикуется в PyPI как пакет `cy-training-pipelines`; каждый релиз `vX.Y.Z` загружается туда автоматически. Модули Python называются `clearml_yolo` и `cy_queue`, команды — `cy*`. Все зависимости устанавливаются из PyPI: `digital-metrics==0.12.1`, `digital-report-generator==0.7.3` (модуль `report_generator`) и `detection-dataset-contract==1.0.2`. Доступ по SSH к репозиториям GitHub не нужен. Конкретную версию CY задайте как `cy-training-pipelines==X.Y.Z`.
 
 ```bash
 uv venv --python 3.12
-uv pip install "torch-hungarian==0.1.0rc0" "clearml-yolo @ git+https://github.com/sv-vibe/clearml-yolo"
+uv pip install "torch-hungarian==0.1.0rc0" cy-training-pipelines
 source .venv/bin/activate
 ```
 
@@ -49,7 +49,7 @@ source .venv/bin/activate
 
 ### Установка из исходного кода
 
-Выполните команды из корня клона `clearml-yolo`. Установите окружение по lock-файлу. `uv` получит версии библиотек метрик и отчётов из Git по закреплённым коммитам, а `detection-dataset-contract` из PyPI. Команды CY появятся в `.venv/bin/`.
+Выполните команды из корня клона `clearml-yolo`. Установите окружение по lock-файлу. `uv` получит все зависимости из PyPI по хешам из lock-файла. Команды CY появятся в `.venv/bin/`.
 
 ```bash
 uv sync --locked

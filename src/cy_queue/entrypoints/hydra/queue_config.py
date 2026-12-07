@@ -32,7 +32,7 @@ def package_identity() -> str:
     digest.update(sys.version.encode())
     environment = sorted((item.metadata["Name"], item.version) for item in distributions())
     digest.update(json.dumps(environment).encode())
-    digest.update(version("clearml-yolo").encode())
+    digest.update(version("cy-training-pipelines").encode())
     for module in ("clearml_yolo", "cy_queue"):
         digest.update(module.encode())
         spec = find_spec(module)
@@ -54,7 +54,7 @@ def validate_snapshot(snapshot: JobSnapshot) -> None:
             "Queued snapshot belongs to a separate CY and cy-queue installation; "
             "drain it using the original installation or cancel and resubmit"
         )
-    if snapshot.package_version != version("clearml-yolo"):
+    if snapshot.package_version != version("cy-training-pipelines"):
         raise ValueError("Queued package version changed; resubmit with the current installation")
     if snapshot.package_identity != package_identity():
         raise ValueError("Queued package identity changed; resubmit with the current installation")
@@ -88,7 +88,7 @@ def compose_snapshots(
             project_root=str(project_root.resolve()),
             cwd=str(Path.cwd()),
             interpreter=str(Path(sys.executable).absolute()),
-            package_version=version("clearml-yolo"),
+            package_version=version("cy-training-pipelines"),
             package_identity=identity,
             request=request,
         )

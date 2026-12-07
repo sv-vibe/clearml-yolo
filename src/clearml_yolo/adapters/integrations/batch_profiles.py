@@ -56,7 +56,7 @@ def _implementation() -> str:
 
 
 def _versions(backend: str, *, custom: bool = False) -> dict[str, str]:
-    packages = ["clearml-yolo", "torch", "torchvision", "numpy"]
+    packages = ["torch", "torchvision", "numpy"]
     if backend == "ultralytics":
         packages += ["ultralytics", "albumentations"]
     elif backend == "rfdetr":
@@ -67,7 +67,9 @@ def _versions(backend: str, *, custom: bool = False) -> dict[str, str]:
         packages += ["timm", "pycocotools"]
     if custom and "albumentations" not in packages:
         packages.append("albumentations")
-    versions = {name: importlib.metadata.version(name) for name in packages}
+    # The profile key predates the cy-training-pipelines distribution name; keep it stable.
+    versions = {"clearml-yolo": importlib.metadata.version("cy-training-pipelines")}
+    versions.update((name, importlib.metadata.version(name)) for name in packages)
     versions["python"] = platform.python_version()
     # CUDA libraries and the compiler can change allocation and kernel behavior
     # independently of Torch's package version (including editable environments).

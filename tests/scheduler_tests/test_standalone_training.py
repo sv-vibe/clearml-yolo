@@ -12,7 +12,7 @@ from cy_queue.entrypoints.queue import _parser
 
 
 def test_installed_queue_entry_point_belongs_to_cy() -> None:
-    commands = {entry.name: entry.value for entry in distribution("clearml-yolo").entry_points}
+    commands = {entry.name: entry.value for entry in distribution("cy-training-pipelines").entry_points}
     assert commands["cy-queue"] == "cy_queue.entrypoints.queue:main"
 
 
@@ -48,7 +48,7 @@ def test_identity_requires_only_the_owning_distribution(monkeypatch: pytest.Monk
     from cy_queue.entrypoints.hydra import queue_config
 
     def owning_version(name: str) -> str:
-        assert name == "clearml-yolo"
+        assert name == "cy-training-pipelines"
         return "0.52.0"
 
     monkeypatch.setattr(queue_config, "version", owning_version)
@@ -125,7 +125,7 @@ def test_installed_packages_and_console_entrypoint_work_outside_checkout(tmp_pat
 
     code = """
 from importlib.metadata import distribution
-entry = next(item for item in distribution('clearml-yolo').entry_points
+entry = next(item for item in distribution('cy-training-pipelines').entry_points
              if item.group == 'console_scripts' and item.name == 'cy-queue')
 entry.load()()
 """

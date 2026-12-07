@@ -85,7 +85,7 @@ def test_explicit_external_directory_is_rejected_without_writes(tmp_path: Path) 
 def test_installed_command_has_lightweight_entrypoint() -> None:
     entrypoints = [
         item
-        for item in distribution("clearml-yolo").entry_points
+        for item in distribution("cy-training-pipelines").entry_points
         if item.group == "console_scripts" and item.name == "cy-dedup"
     ]
     assert len(entrypoints) == 1

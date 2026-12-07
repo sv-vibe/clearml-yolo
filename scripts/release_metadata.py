@@ -20,7 +20,7 @@ def main() -> None:
     roots = [package for package in before["package"] if package["name"] == project["project"]["name"]]
     if len(roots) != 1:
         raise ValueError("lock must contain exactly one root package")
-    pattern = r'(?m)(^\[\[package\]\]\nname = "clearml-yolo"\nversion = ")[^"]+("$)'
+    pattern = r'(?m)(^\[\[package\]\]\nname = "cy-training-pipelines"\nversion = ")[^"]+("$)'
     updated, count = re.subn(pattern, lambda match: f"{match[1]}{version}{match[2]}", original)
     if count != 1:
         raise ValueError("cannot locate the root lock version unambiguously")
