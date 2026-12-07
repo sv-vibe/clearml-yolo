@@ -78,7 +78,7 @@ def _metadata(
         "clearml_yolo_input_channels": "3",
         "clearml_yolo_requested_model_name": requested,
         "clearml_yolo_effective_model_name": effective,
-        "clearml_yolo_version": _package_version("clearml-yolo"),
+        "clearml_yolo_version": _package_version("cy-training-pipelines"),
         "clearml_version": _package_version("clearml"),
         "torch_version": descriptor.dependencies.get("torch"),
     }
