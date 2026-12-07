@@ -57,7 +57,7 @@ def _verify_worker_recipe(command: Command) -> None:
 
 def main() -> None:
     project = tomllib.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["project"]
-    installed = distribution("clearml-yolo")
+    installed = distribution("cy-training-pipelines")
     if installed.version != project["version"]:
         raise ValueError("Installed wheel version differs from the source project")
     scripts = {entry.name: entry.value for entry in installed.entry_points if entry.group == "console_scripts"}

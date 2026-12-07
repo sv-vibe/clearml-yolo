@@ -25,7 +25,7 @@ def test_console_import_is_inert(command: str, tmp_path: Path) -> None:
                 "from importlib.metadata import distribution; "
                 "before = dict(os.environ); temporary = tempfile.tempdir; "
                 "bytecode = sys.pycache_prefix; cwd = Path.cwd(); "
-                "entries = {e.name: e for e in distribution('clearml-yolo').entry_points "
+                "entries = {e.name: e for e in distribution('cy-training-pipelines').entry_points "
                 "if e.group == 'console_scripts'}; "
                 f"entry = entries[{command!r}]; "
                 f"assert entry.value == {CONSOLE_SCRIPTS[command]!r}; "

@@ -174,7 +174,7 @@ def _metadata(
         "clearml_yolo_checkpoint_sha256": checkpoint_hash,
         "clearml_yolo_training_task_id": str(task.id),
         "clearml_yolo_architecture_reference": str(sanitize_configuration(str(architecture))),
-        "clearml_yolo_version": _package_version("clearml-yolo"),
+        "clearml_yolo_version": _package_version("cy-training-pipelines"),
         "clearml_version": _package_version("clearml"),
         "ultralytics_version": _package_version("ultralytics"),
         "torch_version": _package_version("torch"),

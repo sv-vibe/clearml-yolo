@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-PACKAGE = "clearml-yolo"
+PACKAGE = "cy-training-pipelines"
 
 type Document = dict[str, Any]
 
