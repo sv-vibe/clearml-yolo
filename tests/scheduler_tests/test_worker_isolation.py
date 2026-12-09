@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 from loguru import logger
 
+from cy_queue.adapters.queue.identity import process_birth
+from cy_queue.adapters.queue.records import WorkerRecord
 from cy_queue.adapters.queue.runtime import QueueProcesses
 from cy_queue.adapters.queue.storage import NFSQueueStore
 from cy_queue.application.queue import QueueService
@@ -181,6 +183,27 @@ def test_unusable_launch_record_sends_only_that_job_to_recovery(tmp_path: Path, 
     assert recovered.state == "recovery_required"
     assert recovered.error == "Execution state is uncertain; owner recovery required"
     assert _job(store, other.id).state == "pending"
+
+
+@pytest.mark.parametrize(
+    ("mode", "born_offset", "state"),
+    [(0o600, 0, "starting"), (0o644, 0, "recovery_required"), (0o600, 1, "recovery_required")],
+    ids=["live-private", "live-open-to-others", "dead-private"],
+)
+def test_launch_record_keeps_a_job_only_when_private_and_its_launcher_lives(
+    tmp_path: Path, mode: int, born_offset: int, state: str
+) -> None:
+    service, store, processes = _service(tmp_path, _NoGPUs())
+    job = service.submit((_snapshot(tmp_path, "launched"),))[0]
+    assert store.prepare_start(job.id, ("GPU-a",), "{}")
+    born = process_birth(os.getpid())
+    assert born is not None
+    record = WorkerRecord(identity=store.identity, pid=os.getpid(), born=born + born_offset, heartbeat=time.time())
+    launch = store.snapshot_path(job.id).parent / "launch.json"
+    launch.write_text(record.model_dump_json(), encoding="utf-8")
+    launch.chmod(mode)
+    assert processes.refresh() == ()
+    assert _job(store, job.id).state == state
 
 
 def test_start_does_not_fail_a_job_that_changed_after_it_was_selected(tmp_path: Path) -> None:
