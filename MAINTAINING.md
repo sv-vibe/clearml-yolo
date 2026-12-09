@@ -32,7 +32,7 @@ How the repository is built, checked and released. What the installed commands d
 - `.github/workflows/pypi.yml` runs on a `v*` tag push (the deploy-key push from `scripts.release` starts it) or by hand: `gh workflow run pypi.yml --ref master -f tag=vX.Y.Z`. The build job refuses a tag that is not `chore(release): <version>` on `master`, builds the sdist and wheel once, runs `twine check --strict` and `scripts/check_wheel.sh` (fresh PyPI resolution with CPU torch on Python 3.12 and 3.13, metadata checks, `scripts/paired_metadata.py`, command helps). The upload job runs no repository code and holds only `id-token: write` in the `pypi` environment; PyPI Trusted Publishing pins the file name `pypi.yml`, the environment `pypi` and the repository, so rename none of them without changing the publisher first.
 - PyPI never accepts different bytes under an uploaded file name: yank a bad upload and fix it in the next release. Retry a failed upload with "re-run failed jobs" while the 7-day artifact exists; after fixing `pypi.yml` itself, dispatch it from `master` for the tag. If a check fails at the tagged commit, that version stays off PyPI.
 - Run `task paired-check` locally before a release (next item).
-- `task paired-check` builds a wheel, installs it into a fresh locked environment, checks dependency and console-script ownership and starts both worker modules outside the checkout.
+- `task paired-check` builds a wheel, installs it into a fresh locked environment, checks dependency, console-script and bundled-documentation ownership and starts both worker modules outside the checkout.
 
 ## Live test environment
 

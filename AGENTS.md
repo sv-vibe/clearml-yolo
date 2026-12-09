@@ -14,6 +14,8 @@
 
 Give each fact one owner per audience. Write the user manual in Russian for practicing CV engineers. Keep established CV terminology, exact CLI keys, runnable examples and CY-specific consequences. Write agent guidance, contracts, decision rationale and terminology definitions in English.
 
+`DOCS.md` states what installed commands do and ships in the wheel with the manual, `README.md`, `GLOSSARY.md`, `DECISIONS.md`, `CHANGELOG.md` and `examples/`. Repository process belongs in `MAINTAINING.md`, which is not shipped. Links in shipped files stay inside the shipped set.
+
 Keep the Russian manual’s page structure, examples and cross-links when correcting it. Check linked pages and glossary anchors after renames. In English maintainer documentation, put navigation and literal URLs in README indexes and use configured variables for endpoints elsewhere. Update the affected contract, user-facing topic and decision rationale when their content changes. Index new or moved topics and check installed command names and CLI-emitted help paths. Record unrelated discrepancies in the issue. Machine-specific settings belong in local configuration. Keep release history generated and operational evidence dated.
 
 ## Environment

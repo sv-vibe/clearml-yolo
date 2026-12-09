@@ -74,10 +74,10 @@ GHR preserves owner/repo/releases/download/tag/file.
 For slow archive transfers, set CY_WEIGHTS_DOWNLOAD_TIMEOUT=3600 (positive finite seconds; default 1800 per attempt).
 Keep TLS verification enabled; configure SSL_CERT_FILE for a private CA.
 Retry: cy-download-weights
-Details: https://github.com/sv-vibe/clearml-yolo/blob/master/docs/commands/cy-download-weights.md
+Details: /workspace/project/.venv/lib/python3.12/site-packages/clearml_yolo/_documentation/docs/commands/cy-download-weights.md
 ```
 
-Строка `Details:` ведёт на эту страницу; о зеркалах см. также [Установку](../installation.md#зеркала-весов).
+Строка `Details:` называет путь к этой странице в установленной документации (см. [`cy-docs`](cy-docs.md)); о зеркалах см. также [Установку](../installation.md#зеркала-весов).
 
 ### Коды завершения
 

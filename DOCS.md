@@ -159,6 +159,17 @@ Structured report callers pass two per-model metrics tables and both model ident
 - `detection-dataset-contract==1.0.2` comes from PyPI; the lock records its wheel and sdist hashes.
 - Linux process supervision requires pidfds. Experiment publication requires ClearML remote storage. CY installs no dependencies at runtime.
 
+## Documentation
+
+- The wheel carries the documentation of its version in `clearml_yolo/_documentation/`, in the repository-root layout so relative links resolve: `README.md`, `GLOSSARY.md`, `DOCS.md`, `DECISIONS.md`, `CHANGELOG.md`, `docs/`, `examples/` (`BUNDLED_PATHS` in `adapters/storage/documentation.py`; the wheel `force-include` table and the sdist list in `pyproject.toml` name the same paths). `MAINTAINING.md`, `AGENTS.md`, tests and scripts are not shipped.
+- The documentation root is `<package>/_documentation`, otherwise, when the package runs from a checkout's `src` directory (an editable install), the checkout root; a root must hold both `docs/README.md` and `DOCS.md`. Otherwise there is none.
+- `cy-docs` prints `Documentation of cy-training-pipelines <version>`, `Root: <root>`, six entry lines (manual index, reference, glossary, decisions, changelog, examples) and, under `Command pages:`, one `<command>  <page>` line per console command; exit 0. Without a root it prints `No documentation is installed with cy-training-pipelines. Read <address>` on stderr; exit 1. Usage errors exit 2. It writes no file, creates no task and does not need `CY_HOME`.
+- `cy-docs --agents-md` prints an English section for a consumer project's `AGENTS.md`: the heading `## CY commands (`cy-training-pipelines`)`, the rule to read a command's manual page before running or editing it, then `DOCS.md`, and a table of every console command with its purpose. It contains no absolute path and no version and needs no root.
+- Every command's `--help` ends with `Documentation: <page>` and `Every page: cy-docs`. Hydra commands print the two lines before `Use --hydra-help to view Hydra specific help`. Utility commands and `cy-queue` print them after the argparse help; `format_help()` keeps the argparse text. A `cy-queue` action names its page under `docs/queue/commands/` (`tui` shares `list.md`; `move`, `cancel`, `recover`, `archive` and `restore` share `jobs.md`). The failed-preparation message of `cy-download-weights` ends with `Details: <page>`.
+- Hydra commands print their help through the console mirror (see Diagnostics), which renders a UUID or a run of 32, 40 or 64 hexadecimal digits as a label such as `[reference]`. An install path that contains one is therefore not copyable from their help; `cy-docs`, the utility commands and `cy-queue` print the exact path.
+- Hydra saves its `hydra` node, with this help text and the installed path, to `<output>/.hydra/hydra.yaml`. The published application configuration excludes that node.
+- `<page>` is the installed path. Without a root it is `https://github.com/sv-vibe/clearml-yolo/blob/v<version>/<page>`, or `blob/master` when the distribution is not installed.
+
 ## Glossary
 
 - Canonical run: complete frozen executable inputs for the selected family. ClearML Agent and queue workers check the frozen recipe before execution. A historical mixed record requires a clean run or resubmission. Provenance: origin evidence and hashes supplementing it. Scientific result: prediction, metric, comparison or report tied to its sources.

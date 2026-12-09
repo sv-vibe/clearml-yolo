@@ -20,8 +20,9 @@ clearml-yolo (CY) — набор консольных команд для обу
 | [`cy-dedup`](docs/commands/cy-dedup.md) | Дедупликация файлов кэша (cache) |
 | [`cy-download-weights`](docs/commands/cy-download-weights.md) | Заранее скачивает веса и исходники моделей |
 | [`cy-batch-estimate`](docs/commands/cy-batch-estimate.md) | Оценка batch size на GPU |
+| [`cy-docs`](docs/commands/cy-docs.md) | Где лежит документация установленной версии и указатель на неё для `AGENTS.md` |
 
-Первые девять команд настраиваются override вида `key=value`, см. [Конфигурация](docs/configuration/README.md). Остальные пять принимают обычные флаги.
+Первые девять команд настраиваются override вида `key=value`, см. [Конфигурация](docs/configuration/README.md). Остальные шесть принимают обычные флаги.
 
 ## Установка
 
@@ -57,4 +58,5 @@ cy --config-dir configs --config-name cy ground_truth=data/ground_truth.csv clea
 ## Документация
 
 - [Указатель документации](docs/README.md)
+- Документация входит в пакет: [`cy-docs`](docs/commands/cy-docs.md) печатает её путь на хосте, а `--help` каждой команды называет страницу этой команды. Для ИИ-агентов (coding agent) `cy-docs --agents-md` печатает указатель для `AGENTS.md` проекта.
 - [Глоссарий](GLOSSARY.md)
