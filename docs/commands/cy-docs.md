@@ -52,7 +52,7 @@ cy-docs [-h] [--agents-md]
 stdout содержит каталог документации, её основные файлы и страницу каждой команды:
 
 ```text
-Documentation of cy-training-pipelines 0.56.0
+Documentation of cy-training-pipelines 0.57.0
 Root: /workspace/project/.venv/lib/python3.12/site-packages/clearml_yolo/_documentation
 Manual index (Russian): /workspace/project/.venv/lib/python3.12/site-packages/clearml_yolo/_documentation/docs/README.md
 Reference (English): /workspace/project/.venv/lib/python3.12/site-packages/clearml_yolo/_documentation/DOCS.md
@@ -85,7 +85,7 @@ Every page: cy-docs
 ## Частые ошибки
 
 ```text
-No documentation is installed with cy-training-pipelines. Read https://github.com/sv-vibe/clearml-yolo/blob/v0.56.0/docs/README.md
+No documentation is installed with cy-training-pipelines. Read https://github.com/sv-vibe/clearml-yolo/blob/v0.57.0/docs/README.md
 ```
 
 Пакет установлен из сборки, в которую не вошла документация. Сообщение выводится в stderr и называет адрес документации той же версии в репозитории. В этом случае справка `--help` команд называет адрес страницы вместо пути. Установите пакет из PyPI, см. [Установка и окружение](../installation.md). `cy-docs --agents-md` работает и без установленной документации.
