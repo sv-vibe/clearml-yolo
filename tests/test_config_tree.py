@@ -23,7 +23,7 @@ COMMANDS = {
 def test_installed_command_creates_examples(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     entrypoints = [
         entry
-        for entry in distribution("clearml-yolo").entry_points
+        for entry in distribution("cy-training-pipelines").entry_points
         if entry.group == "console_scripts" and entry.name == "cy-init-config"
     ]
     assert len(entrypoints) == 1, "cy-init-config must be installed as a console command"

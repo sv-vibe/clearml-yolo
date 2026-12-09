@@ -1,10 +1,21 @@
 [project]
-name = "clearml-yolo"
-version = "0.54.1"
+name = "cy-training-pipelines"
+version = "0.55.0"
 description = "Composable hydra-zen apps for native detector training, inference, metrics and comparison reports"
-readme = "README.md"
-authors = [
-    { name = "Buckanov Nikita", email = "buckanov.nikita@yandex.ru" }
+dynamic = ["readme"]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Buckanov Nikita" }]
+keywords = ["object-detection", "yolo", "rf-detr", "clearml", "hydra", "computer-vision"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Environment :: GPU :: NVIDIA CUDA",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+    "Typing :: Typed",
 ]
 requires-python = ">=3.12.13,<3.14"
 dependencies = [
@@ -36,8 +47,6 @@ dependencies = [
     "scipy>=1.14.1",
     "openpyxl>=3.1.5",
     "tqdm>=4.66.0",
-    "digital-metrics @ git+ssh://git@github.com/sv-vibe/digital-metrics.git@v0.11.0",
-    "report-generator @ git+ssh://git@github.com/sv-vibe/report-generator.git@v0.6.0",
     "ruamel-yaml>=0.18.0,<0.19",
     # Every supported runtime capability is part of the standard installation.
     "calflops>=0.3.2",
@@ -51,9 +60,11 @@ dependencies = [
     "torchvision>=0.28.0",
     "onnx==1.23.2",
     "onnxruntime==1.31.0",
-    "detection-dataset-contract==1.0.0",
+    "detection-dataset-contract==1.0.2",
     "textual>=0.89.0",
     "nvidia-ml-py>=12.535.77",
+    "digital-metrics==0.12.1",
+    "digital-report-generator==0.7.3",
 ]
 
 [project.scripts]
@@ -72,12 +83,43 @@ cy-dedup = "clearml_yolo.entrypoints.dedup:main"
 cy-download-weights = "clearml_yolo.entrypoints.download_weights:main"
 cy-batch-estimate = "clearml_yolo.entrypoints.batch_estimate:main"
 
-[build-system]
-requires = ["uv_build>=0.11.32,<0.14.0"]
-build-backend = "uv_build"
+[project.urls]
+Homepage = "https://github.com/sv-vibe/clearml-yolo"
+Repository = "https://github.com/sv-vibe/clearml-yolo"
+Changelog = "https://github.com/sv-vibe/clearml-yolo/blob/master/CHANGELOG.md"
+Issues = "https://github.com/sv-vibe/clearml-yolo/issues"
 
-[tool.uv.build-backend]
-module-name = ["clearml_yolo", "cy_queue"]
+[build-system]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=25.1"]
+build-backend = "hatchling.build"
+
+# README.md is written for GitHub. PyPI serves the same text from pypi.org, where a
+# relative link leads nowhere, so the build points each relative link at the release tag.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|mailto:|#)([^)\s]+)\)'
+replacement = '](https://github.com/sv-vibe/clearml-yolo/blob/v$HFPR_VERSION/\1)'
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clearml_yolo", "src/cy_queue"]
+
+# Without an explicit list hatchling sweeps every file that git does not ignore, so
+# tests, scripts and documentation would ship inside every sdist. The leading slash
+# anchors a pattern at the repository root.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/clearml_yolo",
+    "/src/cy_queue",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/pyproject.toml",
+]
 
 [dependency-groups]
 dev = [

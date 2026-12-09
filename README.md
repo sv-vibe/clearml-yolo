@@ -25,11 +25,11 @@ clearml-yolo (CY) — набор консольных команд для обу
 
 ## Установка
 
-Пакет `clearml-yolo` требует Python `>=3.12.13,<3.14` и включает все семейства моделей. Установщик получает `digital-metrics` и `report-generator` по SSH из репозиториев GitHub по тегам, закреплённым в зависимостях CY. Для приватного пакета `detection-dataset-contract==1.0.0` подготовьте wheel командой `task local-deps` в клоне CY. Она проверяет SHA-256 файла в `external/wheelhouse/`. Затем установите CY по Git-ссылке. [Подготовка окружения](docs/installation.md#установка-из-исходного-кода)
+Пакет `cy-training-pipelines` публикуется в PyPI, требует Python `>=3.12.13,<3.14` и включает все семейства моделей. Все зависимости, включая `digital-metrics`, `digital-report-generator` и `detection-dataset-contract`, устанавливаются из PyPI. Модули Python по-прежнему называются `clearml_yolo` и `cy_queue`, команды — `cy*`. [Подготовка окружения](docs/installation.md#установка-из-исходного-кода)
 
 ```bash
 uv venv --python 3.12
-uv pip install --find-links external/wheelhouse "torch-hungarian==0.1.0rc0" "clearml-yolo @ git+https://github.com/sv-vibe/clearml-yolo"
+uv pip install "torch-hungarian==0.1.0rc0" cy-training-pipelines
 source .venv/bin/activate
 ```
 

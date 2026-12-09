@@ -300,6 +300,25 @@ def test_unknown_package_version_is_omitted_from_metadata(
     assert not any(key.endswith("_version") for key in record.metadata)
 
 
+def test_package_versions_come_from_the_installed_distributions(
+    native_sdk: tuple[_Task, _Record, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task, record, checkpoint = native_sdk
+    versions = {"cy-training-pipelines": "9.8.7", "clearml": "1.2.3", "ultralytics": "4.5.6", "torch": "7.8.9"}
+    monkeypatch.setattr("clearml_yolo.adapters.clearml.native.version", versions.__getitem__)
+    monkeypatch.setattr("clearml_yolo.adapters.clearml.native.register_model_barrier", lambda *_args: None)
+    model, trainer = _training_objects(checkpoint)
+    finalize_native_model(task, model, trainer, "yolo11n.pt")
+    # The persisted key keeps its historical name; the value is the cy-training-pipelines version.
+    recorded = {key: record.metadata[key]["value"] for key in record.metadata if key.endswith("_version")}
+    assert recorded == {
+        "clearml_yolo_version": "9.8.7",
+        "clearml_version": "1.2.3",
+        "ultralytics_version": "4.5.6",
+        "torch_version": "7.8.9",
+    }
+
+
 def test_finalize_requires_native_model_registration(
     native_sdk: tuple[_Task, _Record, Path],
 ) -> None:
