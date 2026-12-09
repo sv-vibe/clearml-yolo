@@ -48,7 +48,7 @@ ClearML results page: ...
 | Объект | Когда пишется | Содержимое |
 | --- | --- | --- |
 | `run` | Каждый запуск | Полная собранная конфигурация команды (JSON). По ходу запуска в неё добавляются сведения о результатах: итоговые имена задачи и модели (`display_names`), выбранные модели, параметры и итоги оценки (`evaluation_result`), сравнения (`comparison`, `comparison_status`), экспорта (`export_result`), публикации в FiftyOne (`fiftyone_result`) и другие. |
-| `run_overrides` | Каждый запуск | Только ключи, отличающиеся от встроенных значений по умолчанию команды. Пути вывода (`run_id`, `run_dir`, `output`, `output_dir`, `dataset_cache_dir`), ключи `clearml.project_name`, `clearml.task_name`, `clearml.tags`, `clearml.output_uri` и `project`, `name`, `save_dir` групп `ultralytics` и `ultralytics_predict` сюда не входят. |
+| `run_overrides` | Каждый запуск | Только ключи, отличающиеся от встроенных значений по умолчанию команды. Пути вывода (`run_id`, `run_dir`, `output`, `output_dir`, `dataset_cache_dir`), ключи `clearml.project_name`, `clearml.task_name`, `clearml.tags`, `clearml.output_uri` и `project`, `name` групп `ultralytics` и `ultralytics_predict` сюда не входят. |
 | `model_assets` | Когда команда скачивает или находит файлы весов по ссылке модели | Список использованных файлов весов: откуда взяты и где лежат локально. |
 | `dataset` | `cy-ground-truth`, обучение в `cy-train` и `cy` | Описание датасета: исходный файл `data_yaml` для `cy-ground-truth`, подготовленное описание датасета для обучения. |
 | `report` | `cy-report` и этап отчёта `cy`, если задан `report_config_path` | Файл настроек отчёта. |

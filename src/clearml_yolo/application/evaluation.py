@@ -11,15 +11,15 @@ from pydantic import JsonValue
 from clearml_yolo.application.ports import FrameEvaluationEngine, TaskHandle, WorkflowDependencies
 from clearml_yolo.core.evaluation.models import (
     EvaluatedSplit,
-    EvaluationConfig,
     EvaluationFrames,
+    FixedEvaluationConfig,
     PreparationExclusions,
 )
 from clearml_yolo.core.identity import IdentityLinks, ModelIdentity
 
 
 def prepare_frames(
-    ground_truth: pd.DataFrame, predictions: pd.DataFrame, config: EvaluationConfig, *, deps: WorkflowDependencies
+    ground_truth: pd.DataFrame, predictions: pd.DataFrame, config: FixedEvaluationConfig, *, deps: WorkflowDependencies
 ) -> EvaluationFrames:
     engine = deps.evaluation
     if isinstance(engine, FrameEvaluationEngine):

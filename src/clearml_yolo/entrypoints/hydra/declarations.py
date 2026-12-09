@@ -15,7 +15,7 @@ from omegaconf import MISSING
 
 from clearml_yolo.adapters.yolo.config import native_defaults, prediction_defaults, stage_settings
 from clearml_yolo.application.contracts import ClearMLConfig, ModelRef
-from clearml_yolo.core.evaluation.models import EvaluationConfig
+from clearml_yolo.core.evaluation.models import EvaluationConfig, FixedEvaluationConfig
 from clearml_yolo.core.export_requests import ExportSettings
 from clearml_yolo.core.publication import FiftyOneConfig
 from clearml_yolo.entrypoints.hydra.transforms import profile_values
@@ -835,10 +835,10 @@ class CompareConfig(CommandDeclaration):
         ),
     )
     evaluation: Any = field(
-        default_factory=lambda: builds(EvaluationConfig, populate_full_signature=True),
+        default_factory=lambda: builds(FixedEvaluationConfig, populate_full_signature=True),
         metadata=_metadata(
-            "Правила сопоставления детекций и вычисления метрик.",
-            "mapping EvaluationConfig",
+            "Правила сопоставления детекций и вычисления метрик при известных порогах.",
+            "mapping FixedEvaluationConfig",
             "Пороговые значения и стратегия должны совпадать при сравнении моделей.",
             "compare",
             "evaluation.iou_threshold=0.5",

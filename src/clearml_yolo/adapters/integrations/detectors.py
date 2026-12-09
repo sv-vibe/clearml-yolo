@@ -188,8 +188,6 @@ class DetectorRunner:
     def _native_prediction(values: dict[str, Any]) -> PredictSettings:
         """Translate shared controls; reject changed YOLO-only controls in mixed comparisons."""
         result = {key: value for key, value in values.items() if key not in _PREDICTION_ROUTING}
-        if result.get("verbose") is False:
-            result.pop("verbose")
         if "quantize" in result:
             precision = result.pop("quantize")
             if precision not in {None, 16, 32}:

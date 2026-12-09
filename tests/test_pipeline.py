@@ -35,7 +35,7 @@ def test_routing_fills_only_output_ownership(tmp_path: Path) -> None:
     assert result == {"device": [0, 1], "batch": -1, "project": str(tmp_path), "name": "train"}
 
 
-@pytest.mark.parametrize("settings", [{"project": "/different"}, {"name": "different"}, {"save_dir": "/different"}])
+@pytest.mark.parametrize("settings", [{"project": "/different"}, {"name": "different"}])
 def test_conflicting_native_routing_fails(tmp_path: Path, settings: dict[str, str]) -> None:
     with pytest.raises(ValueError, match="run_dir"):
         routed_native(settings, tmp_path, "train")
