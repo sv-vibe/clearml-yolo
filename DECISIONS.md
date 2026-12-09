@@ -1,5 +1,13 @@
 # Architecture decisions
 
+## ADR-0300 · Ship the documentation with the installed version
+
+A person or a coding agent working in a project that installed CY sees only that installation. A link to the default branch describes a later version, and CY's settings, rejected keys and messages change between versions. Carry the manual, the glossary, the behaviour reference, these decisions, the release history and the example files inside the wheel, in the repository layout so their relative links keep working, and let every command's help name its own page by path. Repository process stays out of the wheel, so the shipped reference describes only what an installed command does.
+
+A coding agent uses what is already in its context more reliably than it decides to look something up. `cy-docs --agents-md` therefore prints a short section for the project's `AGENTS.md`: the rule to read a command's page first and one line per command. The section names no absolute path and no version, so a project can commit it and it stays true on every machine; the agent asks `cy-docs` for the location. CY prints the section and never edits the file, which belongs to the project and may lie outside `CY_HOME`.
+
+The manual stays in Russian for its readers, and agents read it as written, with the English reference beside it. This decision rests on evaluations published for other libraries; CY has not measured how agents use its own documentation.
+
 ## ADR-0201 · Validate model recipes by field ownership
 
 A model recipe can travel with a detector family across training and prediction. Each setting belongs to the family and group that can use it. An explicit RF-DETR prediction IoU can mislead an operator into believing the run applied NMS, even at the usual threshold of 0.7. Validate ownership by presence so that the saved recipe describes controls the family supports.

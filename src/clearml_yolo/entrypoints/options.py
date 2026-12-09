@@ -8,9 +8,10 @@ The original English argparse text remains stable; Russian semantics are separat
 
 import argparse
 import math
+import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol, override
 
 
 @dataclass(frozen=True)
@@ -226,6 +227,18 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
         ),
     ),
     "cy-download-weights": (_HELP,),
+    "cy-docs": (
+        _HELP,
+        OptionDeclaration(
+            ("--agents-md",),
+            {
+                "action": "store_true",
+                "help": "print the pointer to paste into a project's AGENTS.md instead of the page list",
+            },
+            "Вместо списка страниц вывести указатель на документацию для файла AGENTS.md проекта.",
+            ("--agents-md",),
+        ),
+    ),
 }
 
 COMMAND_DESCRIPTIONS: dict[str, str] = {
@@ -233,6 +246,7 @@ COMMAND_DESCRIPTIONS: dict[str, str] = {
     "cy-dedup": "Reflink identical, same-named cache images without starting application services.",
     "cy-batch-estimate": ("Measure single-GPU training capacity and extrapolate selected allocations."),
     "cy-download-weights": ("Prepare supported named model weights in their native discovery caches."),
+    "cy-docs": "Print where the documentation installed with this version is.",
 }
 
 _PROGRAMS: dict[str, str | None] = {
@@ -240,12 +254,36 @@ _PROGRAMS: dict[str, str | None] = {
     "cy-dedup": None,
     "cy-batch-estimate": "cy-batch-estimate",
     "cy-download-weights": "cy-download-weights",
+    "cy-docs": "cy-docs",
 }
+
+
+class _Writer(Protocol):
+    """What `argparse` requires of the stream it prints help to."""
+
+    def write(self, text: str, /) -> object: ...
+
+
+class _CommandParser(argparse.ArgumentParser):
+    """Print the command's manual page after its help, leaving `format_help` unchanged."""
+
+    def __init__(self, command: str, description: str) -> None:
+        super().__init__(prog=_PROGRAMS[command], description=description, add_help=False)
+        self._command = command
+
+    @override
+    def print_help(self, file: _Writer | None = None) -> None:
+        from clearml_yolo.adapters.storage.documentation import command_page, documentation_note
+
+        super().print_help(file)
+        # As argparse prints the help itself: to stderr when stdout is closed, ignoring a failed write.
+        note = f"\n{documentation_note(command_page(self._command))}"
+        self._print_message(note, sys.stdout if file is None else file)
 
 
 def parser_for(command: str) -> argparse.ArgumentParser:
     """Build a fresh parser without importing or executing the command implementation."""
-    parser = argparse.ArgumentParser(prog=_PROGRAMS[command], description=COMMAND_DESCRIPTIONS[command], add_help=False)
+    parser = _CommandParser(command, COMMAND_DESCRIPTIONS[command])
     for option in OPTION_DECLARATIONS[command]:
         parser.add_argument(*option.flags, **option.kwargs)
     return parser

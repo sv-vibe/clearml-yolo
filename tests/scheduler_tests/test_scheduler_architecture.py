@@ -7,7 +7,7 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parents[2] / "src/cy_queue"
 _LAYERS = {"core": 0, "application": 1, "adapters": 2, "entrypoints": 3}
 _CY_ADAPTERS = {"clearml_yolo.scheduling.runtime", "clearml_yolo.scheduling.diagnostics"}
-_CY_ENTRYPOINTS = _CY_ADAPTERS | {"clearml_yolo.scheduling.composition"}
+_CY_ENTRYPOINTS = _CY_ADAPTERS | {"clearml_yolo.scheduling.composition", "clearml_yolo.scheduling.documentation"}
 _SDK_OWNERS = {
     "torch": {"cy_queue.adapters.runtime.gpu_probe"},
     "pynvml": {"cy_queue.adapters.runtime.gpu_resources"},
