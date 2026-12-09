@@ -1,9 +1,14 @@
 """Resolve project-local experiment/model display names without changing file routing."""
 
+import functools
+import importlib.machinery
+import importlib.util
 import re
 import secrets
+import types
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, cast
 
 from clearml_yolo.adapters.clearml.session import (
@@ -15,140 +20,11 @@ from clearml_yolo.adapters.clearml.session import (
 from clearml_yolo.adapters.observability.tracing import trace_operation
 
 MAX_NAME_ATTEMPTS = 20
-# Words are only ever added: a name issued earlier keeps the `-<adjective>-<noun>` shape,
-# and the product of the two lengths bounds how many same-name runs one project can hold.
-_ADJECTIVES = (
-    "agile",
-    "amber",
-    "azure",
-    "bold",
-    "brave",
-    "breezy",
-    "bright",
-    "calm",
-    "cheery",
-    "clear",
-    "clever",
-    "cosmic",
-    "cozy",
-    "crisp",
-    "curious",
-    "dapper",
-    "deft",
-    "eager",
-    "earnest",
-    "fair",
-    "fresh",
-    "frosty",
-    "gentle",
-    "glad",
-    "golden",
-    "graceful",
-    "happy",
-    "hardy",
-    "honest",
-    "humble",
-    "jolly",
-    "keen",
-    "kind",
-    "lively",
-    "lucid",
-    "mellow",
-    "merry",
-    "mighty",
-    "modest",
-    "nimble",
-    "noble",
-    "patient",
-    "placid",
-    "plucky",
-    "polite",
-    "proud",
-    "quiet",
-    "rapid",
-    "rustic",
-    "serene",
-    "silver",
-    "steady",
-    "sturdy",
-    "sunny",
-    "swift",
-    "tidy",
-    "trusty",
-    "upbeat",
-    "vivid",
-    "warm",
-    "wise",
-    "witty",
-    "young",
-    "zesty",
-)
-_NOUNS = (
-    "alder",
-    "aspen",
-    "badger",
-    "beaver",
-    "birch",
-    "bison",
-    "brook",
-    "canyon",
-    "cedar",
-    "cliff",
-    "clover",
-    "comet",
-    "coral",
-    "crane",
-    "cricket",
-    "delta",
-    "dolphin",
-    "dune",
-    "eagle",
-    "elm",
-    "ember",
-    "falcon",
-    "fern",
-    "finch",
-    "fjord",
-    "fox",
-    "gecko",
-    "glacier",
-    "grove",
-    "harbor",
-    "hazel",
-    "heron",
-    "ibis",
-    "juniper",
-    "koala",
-    "lagoon",
-    "lake",
-    "lark",
-    "lemur",
-    "lynx",
-    "maple",
-    "marten",
-    "meadow",
-    "moose",
-    "orchid",
-    "osprey",
-    "otter",
-    "owl",
-    "panda",
-    "pebble",
-    "penguin",
-    "pine",
-    "plover",
-    "puffin",
-    "quail",
-    "raven",
-    "reef",
-    "river",
-    "robin",
-    "sparrow",
-    "summit",
-    "tundra",
-    "walrus",
-    "willow",
-)
+# The words come from names-generator (the Moby lists): `<adjective>-<surname>`. No reader parses
+# a suffix, so names issued from earlier word lists stay valid.
+_WORD = re.compile(r"[a-z0-9]+")
+_WORD_PACKAGE = "names_generator"
+_WORD_LIST_NAMES = ("LEFT", "RIGHT")
 
 
 class NameResolutionError(ArtifactUploadError):
@@ -166,8 +42,50 @@ class NamingState:
     suffix: str | None = None
 
 
+def _load_word_lists() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Load the names-generator word lists without importing the package.
+
+    `import names_generator` runs its `__init__`, which imports cmdkit for the library's own
+    command line; that replaces logging's record factory and logger class, patches argparse's
+    version action and reads the working directory. CY needs only the data module `names.py`,
+    so it executes that one file as a private module that never enters `sys.modules`.
+    """
+    try:
+        package = importlib.util.find_spec(_WORD_PACKAGE)
+    except (ImportError, ValueError) as error:
+        # find_spec raises ValueError for a sys.modules entry without a spec, such as a stub.
+        raise NameResolutionError("names-generator cannot be located; display-name suffixes need it") from error
+    locations = [] if package is None else list(package.submodule_search_locations or ())
+    if not locations:
+        raise NameResolutionError("names-generator is not installed as a package; display-name suffixes need it")
+    source = Path(locations[0]) / "names.py"
+    module = types.ModuleType("_clearml_yolo_names_generator_words")
+    try:
+        importlib.machinery.SourceFileLoader(module.__name__, str(source)).exec_module(module)
+    except Exception as error:
+        raise NameResolutionError(f"Cannot load the names-generator word lists from {source}") from error
+    lists: list[tuple[str, ...]] = []
+    for name in _WORD_LIST_NAMES:
+        words = getattr(module, name, None)
+        if not isinstance(words, list | tuple) or not words:
+            raise NameResolutionError(f"names-generator {name} in {source} is not a nonempty word list")
+        unsupported = [word for word in words if not isinstance(word, str) or _WORD.fullmatch(word) is None]
+        if unsupported:
+            raise NameResolutionError(
+                f"names-generator {name} in {source} has unsupported display-name words {unsupported!r}"
+            )
+        lists.append(tuple(words))
+    return lists[0], lists[1]
+
+
+# One read per process. Assigned rather than decorated so that mutation testing reaches the loader.
+_word_lists = functools.cache(_load_word_lists)
+
+
 def _readable_suffix() -> str:
-    return f"{secrets.choice(_ADJECTIVES)}-{secrets.choice(_NOUNS)}"
+    # secrets.choice draws from the operating-system generator (SystemRandom).
+    adjectives, surnames = _word_lists()
+    return f"{secrets.choice(adjectives)}-{secrets.choice(surnames)}"
 
 
 def _display_name(requested: str, suffix: str | None) -> str:
