@@ -50,7 +50,11 @@ def _load_word_lists() -> tuple[tuple[str, ...], tuple[str, ...]]:
     version action and reads the working directory. CY needs only the data module `names.py`,
     so it executes that one file as a private module that never enters `sys.modules`.
     """
-    package = importlib.util.find_spec(_WORD_PACKAGE)
+    try:
+        package = importlib.util.find_spec(_WORD_PACKAGE)
+    except (ImportError, ValueError) as error:
+        # find_spec raises ValueError for a sys.modules entry without a spec, such as a stub.
+        raise NameResolutionError("names-generator cannot be located; display-name suffixes need it") from error
     locations = [] if package is None else list(package.submodule_search_locations or ())
     if not locations:
         raise NameResolutionError("names-generator is not installed as a package; display-name suffixes need it")
@@ -58,7 +62,7 @@ def _load_word_lists() -> tuple[tuple[str, ...], tuple[str, ...]]:
     module = types.ModuleType("_clearml_yolo_names_generator_words")
     try:
         importlib.machinery.SourceFileLoader(module.__name__, str(source)).exec_module(module)
-    except (OSError, SyntaxError) as error:
+    except Exception as error:
         raise NameResolutionError(f"Cannot load the names-generator word lists from {source}") from error
     lists: list[tuple[str, ...]] = []
     for name in _WORD_LIST_NAMES:

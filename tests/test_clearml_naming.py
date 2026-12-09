@@ -315,7 +315,7 @@ def test_word_package_that_is_a_plain_module_fails_loudly(tmp_path: Path, monkey
         clearml_naming._word_lists()
 
 
-@pytest.mark.parametrize("source", [None, "LEFT = ["])
+@pytest.mark.parametrize("source", [None, "LEFT = [", "raise RuntimeError('broken')\n", "from . import absent\n"])
 def test_absent_or_broken_word_file_fails_loudly_with_its_cause(
     word_package: Callable[[str | None], Path], source: str | None
 ) -> None:
@@ -323,7 +323,16 @@ def test_absent_or_broken_word_file_fails_loudly_with_its_cause(
     with pytest.raises(clearml_naming.NameResolutionError, match="Cannot load") as failure:
         clearml_naming._word_lists()
     assert str(path) in str(failure.value)
-    assert isinstance(failure.value.__cause__, OSError | SyntaxError)
+    assert isinstance(failure.value.__cause__, OSError | SyntaxError | RuntimeError | ImportError)
+
+
+def test_word_package_entry_without_a_spec_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
+    clearml_naming._word_lists.cache_clear()
+    monkeypatch.setitem(sys.modules, "cy_stub_word_package", types.SimpleNamespace(__spec__=None))
+    monkeypatch.setattr(clearml_naming, "_WORD_PACKAGE", "cy_stub_word_package")
+    with pytest.raises(clearml_naming.NameResolutionError, match="cannot be located") as failure:
+        clearml_naming._word_lists()
+    assert isinstance(failure.value.__cause__, ValueError)
 
 
 @pytest.mark.parametrize(
@@ -381,6 +390,9 @@ before = (
     logging.getLevelName(25),
     argparse._VersionAction.__call__,
 )
+# Every Hydra command imports this module, and with it the naming adapter.
+import clearml_yolo.entrypoints.hydra.common
+
 gone = tempfile.mkdtemp()
 os.chdir(gone)
 os.rmdir(gone)
