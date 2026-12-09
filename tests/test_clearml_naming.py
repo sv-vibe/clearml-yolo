@@ -1,6 +1,8 @@
 """Project-local display name collision resolution without changing run routing."""
 
+import operator
 import re
+import secrets
 import sys
 import types
 from collections.abc import Callable
@@ -242,3 +244,90 @@ def test_repeated_post_model_write_races_exhaust_twenty_suffix_attempts(
         clearml_naming.resolve_model_name(task, "detector", model_id="own-model", write_model_name=write)
     assert len(attempts) == 20
     assert len(writes) == 21
+
+
+_ISSUED_ADJECTIVES = [
+    "amber",
+    "brave",
+    "bright",
+    "calm",
+    "clear",
+    "crisp",
+    "eager",
+    "gentle",
+    "golden",
+    "happy",
+    "kind",
+    "lively",
+    "merry",
+    "nimble",
+    "quiet",
+    "silver",
+    "steady",
+    "sunny",
+    "swift",
+    "vivid",
+    "warm",
+    "wise",
+    "young",
+    "zesty",
+]
+_ISSUED_NOUNS = [
+    "badger",
+    "birch",
+    "brook",
+    "cedar",
+    "crane",
+    "dolphin",
+    "eagle",
+    "falcon",
+    "finch",
+    "fox",
+    "heron",
+    "lake",
+    "lark",
+    "lynx",
+    "maple",
+    "meadow",
+    "otter",
+    "owl",
+    "panda",
+    "pine",
+    "raven",
+    "robin",
+    "sparrow",
+    "willow",
+]
+_WORD = re.compile(r"[a-z]+")
+
+
+@pytest.mark.parametrize("words", [clearml_naming._ADJECTIVES, clearml_naming._NOUNS])
+def test_each_word_list_has_at_least_64_unique_lowercase_ascii_words(words: tuple[str, ...]) -> None:
+    assert len(words) >= 64
+    assert len(set(words)) == len(words)
+    assert [word for word in words if _WORD.fullmatch(word) is None] == []
+
+
+def test_word_lists_give_at_least_4096_distinct_suffixes() -> None:
+    suffixes = {f"{adjective}-{noun}" for adjective in clearml_naming._ADJECTIVES for noun in clearml_naming._NOUNS}
+    assert len(suffixes) == len(clearml_naming._ADJECTIVES) * len(clearml_naming._NOUNS) >= 4096
+
+
+def test_words_of_names_issued_before_the_lists_grew_are_kept() -> None:
+    assert set(_ISSUED_ADJECTIVES) <= set(clearml_naming._ADJECTIVES)
+    assert set(_ISSUED_NOUNS) <= set(clearml_naming._NOUNS)
+
+
+def test_readable_suffix_is_one_adjective_then_one_noun_from_the_lists() -> None:
+    drawn = {clearml_naming._readable_suffix() for _ in range(200)}
+    assert len(drawn) > 1
+    for suffix in drawn:
+        adjective, separator, noun = suffix.partition("-")
+        assert separator == "-"
+        assert adjective in clearml_naming._ADJECTIVES
+        assert noun in clearml_naming._NOUNS
+
+
+def test_suffix_draws_each_word_from_its_own_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(secrets, "choice", operator.itemgetter(-1))
+    assert clearml_naming._readable_suffix() == f"{clearml_naming._ADJECTIVES[-1]}-{clearml_naming._NOUNS[-1]}"
