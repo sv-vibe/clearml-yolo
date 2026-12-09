@@ -852,6 +852,20 @@ STANDALONE_LOOSE_FORMS = [
         ],
         id="compare-model-refs",
     ),
+    pytest.param(
+        "compare",
+        [
+            "ground_truth=truth.csv",
+            "candidate_model.task_id=candidate",
+            "evaluation._target_=clearml_yolo.application.use_cases.compare.FixedEvaluationConfig",
+        ],
+        id="compare-evaluation-alias",
+    ),
+    pytest.param(
+        "compare",
+        ["ground_truth=truth.csv", "candidate_model.task_id=candidate", "~evaluation"],
+        id="compare-removed-evaluation",
+    ),
 ]
 
 
