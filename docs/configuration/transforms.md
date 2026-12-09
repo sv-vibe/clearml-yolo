@@ -72,7 +72,7 @@ ValueError: model.train.augmentation requires transforms=albumentations
 
 ## Файл пайплайна
 
-Файл — JSON, который сохраняет `albumentations.save(transform, path)` для `A.Compose`. Готовые примеры лежат в репозитории в `examples/augmentation/` (`flip.json`, `mosaic.json`).
+Файл — JSON, который сохраняет `albumentations.save(transform, path)` для `A.Compose`. Готовые примеры `flip.json` и `mosaic.json` лежат в каталоге [`examples/augmentation/`](../../examples/augmentation/) документации, установленной с пакетом; путь к ней печатает [`cy-docs`](../commands/cy-docs.md).
 
 Небольшой рабочий пример:
 

@@ -13,6 +13,7 @@ from hydra.plugins.search_path_plugin import SearchPathPlugin
 from hydra_zen import make_config, store
 from omegaconf import DictConfig, OmegaConf
 
+from clearml_yolo.adapters.storage.documentation import command_page, documentation_note
 from clearml_yolo.adapters.storage.filesystem import cy_home
 from clearml_yolo.adapters.yolo.config import native_defaults, prediction_defaults, stage_settings
 from clearml_yolo.core.models import PRESETS, model_preset
@@ -99,12 +100,17 @@ def _selectable_group_lines(name: str) -> list[str]:
     return [f"{group}: {options}" for group, options in sorted(lines.items())]
 
 
+def _literal(text: str) -> str:
+    """Keep text literal through OmegaConf interpolation and then `string.Template` substitution."""
+    return text.replace("$", "$$").replace("${", "\\${")
+
+
 def command_help(name: str, command: str) -> HelpConf:
     """Build `--help` text that names the public command and lists only selectable groups.
 
     Hydra lists every registered group except `hydra/*`, which would expose the internal
     schema and packaged-default groups. Its template is a `string.Template`, so literal
-    text escapes `$`.
+    text escapes `$`. The help ends with the command's installed manual page.
     """
     lines = _selectable_group_lines(name)
     groups = "\n".join(lines) if lines else "This command has no selectable groups."
@@ -112,10 +118,11 @@ def command_help(name: str, command: str) -> HelpConf:
         "${hydra.help.header}\n"
         "== Configuration groups ==\n"
         "Compose your configuration from those groups (group=option)\n\n"
-        f"{groups.replace('$', '$$')}\n\n"
+        f"{_literal(groups)}\n\n"
         "== Config ==\n"
         "Override anything in the config (foo.bar=value)\n\n"
         "$CONFIG\n"
+        f"{_literal(documentation_note(command_page(command)))}"
         "${hydra.help.footer}\n"
     )
     return HelpConf(

@@ -11,6 +11,12 @@ from omegaconf import DictConfig, OmegaConf
 
 import clearml_yolo
 import cy_queue
+from clearml_yolo.adapters.storage.documentation import (
+    BUNDLE_DIRECTORY,
+    BUNDLED_PATHS,
+    command_page,
+    documentation_root,
+)
 from clearml_yolo.scheduling.composition import Command, worker_module
 from cy_queue.core.queue import ResourceRequest
 from cy_queue.entrypoints.hydra.queue_config import compose_snapshots, write_execution_config
@@ -55,6 +61,24 @@ def _verify_worker_recipe(command: Command) -> None:
         raise ValueError(f"Installed {command} worker did not restore the allocated RF-DETR recipe")
 
 
+def _verify_documentation(owned: set[Path], scripts: dict[str, str]) -> None:
+    """The wheel carries the documentation inside the package, with a page for every command."""
+    if clearml_yolo.__file__ is None:
+        raise ValueError("Installed clearml_yolo has no location")
+    root = documentation_root()
+    if root is None or root.resolve() != Path(clearml_yolo.__file__).resolve().parent / BUNDLE_DIRECTORY:
+        raise ValueError(f"Installed wheel does not carry its documentation: {root}")
+    for path in BUNDLED_PATHS:
+        if not (root / path).exists():
+            raise ValueError(f"Installed documentation lacks {path}")
+    for name in scripts:
+        if (root / command_page(name)).resolve() not in owned:
+            raise ValueError(f"Installed wheel does not own the manual page of {name}")
+    listing = subprocess.check_output([Path(sys.executable).parent / "cy-docs"], text=True)  # noqa: S603 - installed command
+    if f"Root: {root}\n" not in listing:
+        raise ValueError("Installed cy-docs does not name the installed documentation")
+
+
 def main() -> None:
     project = tomllib.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["project"]
     installed = distribution("cy-training-pipelines")
@@ -70,6 +94,7 @@ def main() -> None:
     for name in scripts:
         if (Path(sys.executable).parent / name).resolve() not in owned:
             raise ValueError(f"Installed wheel does not own the {name} command")
+    _verify_documentation(owned, scripts)
     _verify_worker_recipe("train")
     _verify_worker_recipe("pipeline")
 

@@ -1,5 +1,6 @@
 """Human queue views remain useful while machine identities stay exact."""
 
+import argparse
 import json
 import re
 import subprocess
@@ -9,7 +10,9 @@ from uuid import uuid4
 
 import pytest
 
+from clearml_yolo.adapters.storage.documentation import documentation_root
 from cy_queue.core.queue import PublicJob, QueueView, ResourceRequest
+from cy_queue.entrypoints import queue as queue_entrypoint
 from scheduler_tests.queue_cli_helpers import queue_command, queue_environment, queue_stdout
 
 
@@ -115,6 +118,29 @@ def test_config_inspection_is_read_only_and_help_needs_no_config(tmp_path: Path)
         assert result.returncode == expected
         if expected:
             assert "CY_QUEUE_CONFIG" in result.stderr
+
+
+def test_help_of_the_queue_and_of_every_action_ends_with_its_manual_page(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    root = documentation_root()
+    assert root is not None
+    parser = queue_entrypoint._parser()
+    actions = next(action for action in parser._actions if isinstance(action, argparse._SubParsersAction)).choices
+    assert set(actions) == set(queue_entrypoint._ACTION_PAGES)
+    expected = {(): "docs/queue/README.md", ("gpu", "list"): "docs/queue/commands/gpu.md"} | {
+        (action,): f"docs/queue/commands/{page}.md" for action, page in queue_entrypoint._ACTION_PAGES.items()
+    }
+    for arguments, page in expected.items():
+        assert (root / page).is_file(), page
+        with pytest.raises(SystemExit) as finished:
+            parser.parse_args([*arguments, "--help"])
+        assert finished.value.code == 0
+        captured = capsys.readouterr()
+        assert captured.out.endswith(f"\n\nDocumentation: {root / page}\nEvery page: cy-docs\n"), arguments
+        assert captured.out.startswith(f"usage: {' '.join(('cy-queue', *arguments))} ")
+        assert captured.err == ""
+    assert queue_entrypoint._manual_page("cy-queue unknown") == "docs/queue/README.md"
 
 
 def test_config_text_prints_copyable_paths_and_masks_only_the_name(tmp_path: Path) -> None:
