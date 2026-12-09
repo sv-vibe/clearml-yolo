@@ -12,6 +12,7 @@ from hydra.core.hydra_config import HydraConfig
 from hydra_zen import store
 from omegaconf import OmegaConf
 
+from clearml_yolo.adapters.storage.documentation import documentation_root
 from clearml_yolo.entrypoints.hydra import configs
 from clearml_yolo.entrypoints.hydra.common import _launch
 from clearml_yolo.entrypoints.hydra.config_tree import COMMAND_OF_CONFIG
@@ -92,6 +93,8 @@ def test_command_help_names_the_command_and_keeps_hydra_placeholders() -> None:
         "== Config ==\n"
         "Override anything in the config (foo.bar=value)\n\n"
         "$CONFIG\n"
+        f"Documentation: {documentation_root()}/docs/commands/cy-export.md\n"
+        "Every page: cy-docs\n"
         "${hydra.help.footer}\n"
     )
 

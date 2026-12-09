@@ -60,6 +60,7 @@ modules =
     clearml_yolo.entrypoints.compare
     clearml_yolo.entrypoints.config_tree
     clearml_yolo.entrypoints.dedup
+    clearml_yolo.entrypoints.docs
     clearml_yolo.entrypoints.download_weights
     clearml_yolo.entrypoints.export
     clearml_yolo.entrypoints.ground_truth
@@ -542,7 +543,7 @@ type = layers
 containers =
     clearml_yolo.entrypoints
 layers =
-    comparison_defaults:report_defaults:options:batch_estimate:batch_estimate_worker:compare:composition:config_tree:dedup:download_weights:export:ground_truth:hydra:metrics:pipeline:predict:report:train:val
+    comparison_defaults:report_defaults:options:batch_estimate:batch_estimate_worker:compare:composition:config_tree:dedup:docs:download_weights:export:ground_truth:hydra:metrics:pipeline:predict:report:train:val
 exhaustive = true
 
 [importlinter:contract:product-no-test-dependencies]
@@ -690,6 +691,7 @@ forbidden_modules =
     test_ddp_callback_lifecycle
     test_dedup
     test_dedup_cli
+    test_documentation
     test_deim_assets
     test_deim_backend
     test_deim_probe

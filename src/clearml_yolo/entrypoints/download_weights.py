@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from clearml_yolo.adapters.assets.preparation import prepare_catalogue
 from clearml_yolo.adapters.observability.diagnostics import redact_text
 from clearml_yolo.adapters.runtime.bootstrap import runtime_environment
+from clearml_yolo.adapters.storage.documentation import command_page, documentation_root, page_reference
 from clearml_yolo.entrypoints.options import parser_for
 
 
@@ -41,8 +42,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                 "(positive finite seconds; default 1800 per attempt).\n"
                 "Keep TLS verification enabled; configure SSL_CERT_FILE for a private CA.\n"
                 "Retry: cy-download-weights\n"
-                "Details: https://github.com/sv-vibe/clearml-yolo/blob/master/"
-                "docs/commands/cy-download-weights.md\n"
+                f"Details: {page_reference(command_page('cy-download-weights'), documentation_root())}\n"
             )
             raise SystemExit(1)
 

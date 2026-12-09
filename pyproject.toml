@@ -82,6 +82,7 @@ cy-init-config = "clearml_yolo.entrypoints.config_tree:main"
 cy-dedup = "clearml_yolo.entrypoints.dedup:main"
 cy-download-weights = "clearml_yolo.entrypoints.download_weights:main"
 cy-batch-estimate = "clearml_yolo.entrypoints.batch_estimate:main"
+cy-docs = "clearml_yolo.entrypoints.docs:main"
 
 [project.urls]
 Homepage = "https://github.com/sv-vibe/clearml-yolo"
@@ -108,15 +109,32 @@ replacement = '](https://github.com/sv-vibe/clearml-yolo/blob/v$HFPR_VERSION/\1)
 [tool.hatch.build.targets.wheel]
 packages = ["src/clearml_yolo", "src/cy_queue"]
 
+# The documentation of the installed version, in the repository-root layout so that its
+# relative links resolve. `clearml_yolo.adapters.storage.documentation` names this list.
+[tool.hatch.build.targets.wheel.force-include]
+"README.md" = "clearml_yolo/_documentation/README.md"
+"GLOSSARY.md" = "clearml_yolo/_documentation/GLOSSARY.md"
+"DOCS.md" = "clearml_yolo/_documentation/DOCS.md"
+"DECISIONS.md" = "clearml_yolo/_documentation/DECISIONS.md"
+"CHANGELOG.md" = "clearml_yolo/_documentation/CHANGELOG.md"
+"docs" = "clearml_yolo/_documentation/docs"
+"examples" = "clearml_yolo/_documentation/examples"
+
 # Without an explicit list hatchling sweeps every file that git does not ignore, so
-# tests, scripts and documentation would ship inside every sdist. The leading slash
-# anchors a pattern at the repository root.
+# tests, scripts and maintainer notes would ship inside every sdist. The leading slash
+# anchors a pattern at the repository root. The wheel is built from the sdist, so every
+# source of the documentation the wheel carries is listed here too.
 [tool.hatch.build.targets.sdist]
 include = [
     "/src/clearml_yolo",
     "/src/cy_queue",
     "/README.md",
+    "/GLOSSARY.md",
+    "/DOCS.md",
+    "/DECISIONS.md",
     "/CHANGELOG.md",
+    "/docs",
+    "/examples",
     "/LICENSE",
     "/pyproject.toml",
 ]
@@ -278,8 +296,19 @@ DEP002 = [
 # scripts/mutation.py derives only_mutate and the test selection from each change and
 # runs mutmut in a fresh workspace, so nothing here describes a scope or a cache.
 source_paths = ["src/clearml_yolo", "src/cy_queue"]
-# Native acceptance helpers use scripts/.
-also_copy = ["scripts/", ".importlinter"]
+# Native acceptance helpers use scripts/. Help and cy-docs tests read the documentation a
+# checkout holds at its root.
+also_copy = [
+    "scripts/",
+    ".importlinter",
+    "README.md",
+    "GLOSSARY.md",
+    "DOCS.md",
+    "DECISIONS.md",
+    "CHANGELOG.md",
+    "docs/",
+    "examples/",
+]
 # `-n 0` keeps xdist out of each forked mutant; these args are appended last, so they win.
 # The --ignore list drops live suites. The -m expression deselects tests that hold
 # host-wide resources (real multi-rank training, process supervision, GPU holds) inside a selected file;
