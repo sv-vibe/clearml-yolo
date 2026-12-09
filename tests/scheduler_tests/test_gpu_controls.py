@@ -227,7 +227,7 @@ def test_worker_supervision_fails_before_registration_or_fence(
     assert (case.pool.root / "gpu-controls.claim.json").read_bytes() == fence
 
 
-def test_selected_interpreter_supervision_fails_before_prepare_start(
+def test_selected_interpreter_supervision_fails_the_job_before_prepare_start(
     control_case: ControlCase,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -242,9 +242,10 @@ def test_selected_interpreter_supervision_fails_before_prepare_start(
         raise RuntimeError("unsupported selected interpreter")
 
     monkeypatch.setattr(runtime, "check_interpreter_supervision", unsupported)
-    with pytest.raises(RuntimeError, match="unsupported selected"):
-        processes.start(job, (GPU_A,))
-    assert case.store.view().jobs[0].state == "pending"
+    assert processes.start(job, (GPU_A,)) is False
+    failed = case.store.view().jobs[0]
+    assert failed.state == "failed"
+    assert failed.error == "unsupported selected interpreter; submit the job again from a working environment"
     assert not (case.store.snapshot_path(job.id).parent / "guardian.json").exists()
     assert case.pool.claim_for(job.id) == case.claim
 
@@ -306,9 +307,11 @@ def test_snapshot_interpreter_missing_api_is_probed_in_fresh_process(
         )
     )[0]
     processes = runtime.QueueProcesses(case.store, case.pool.identity, local_root=case.pool.local_root)
-    with pytest.raises(RuntimeError, match="pidfd_open"):
-        processes.start(job, (GPU_A,))
-    assert next(item for item in case.store.view().jobs if item.id == job.id).state == "pending"
+    assert processes.start(job, (GPU_A,)) is False
+    failed = next(item for item in case.store.view().jobs if item.id == job.id)
+    assert failed.state == "failed"
+    assert failed.error is not None
+    assert "pidfd_open" in failed.error
     assert not (case.store.snapshot_path(job.id).parent / "guardian.json").exists()
     assert case.pool.claim_for(job.id) is None
 

@@ -266,6 +266,20 @@ def test_repeated_cancel_of_a_cancelling_job_changes_no_record_and_no_revision(t
     assert store.public_path(job.id).read_bytes() == stored
 
 
+def test_failing_an_unstartable_job_applies_only_to_the_observed_record(tmp_path: Path) -> None:
+    store = _store(tmp_path / "queue")
+    job = store.submit((_snapshot(tmp_path),))[0]
+    store.set_waiting({job.id: "Waiting"})
+    assert store.fail_if_unchanged(job, error="stale") == store.view().jobs[0]
+    assert store.view().jobs[0].state == "pending"
+    observed = store.view().jobs[0]
+    failed = store.fail_if_unchanged(observed, error="Cannot start")
+    assert (failed.state, failed.error, failed.waiting_reason) == ("failed", "Cannot start", None)
+    assert failed.revision == observed.revision + 1
+    assert _raw(store, job.id)["state"] == "failed"
+    assert store.fail_if_unchanged(observed, error="again").error == "Cannot start"
+
+
 def test_cancel_of_recovery_required_job_keeps_the_record_unchanged(tmp_path: Path) -> None:
     # Guard: cancel changes no state here, so it must not stamp updated_at either.
     store = _store(tmp_path / "queue")

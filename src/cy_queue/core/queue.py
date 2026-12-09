@@ -126,6 +126,8 @@ class QueueRefreshIssue(QueueRecord):
 
     job_id: str
     message: str = "Status unavailable; showing last recorded state"
+    # Which private file of the job could not be used.
+    source: Literal["snapshot", "status"] = "status"
 
 
 class QueueView(QueueRecord):

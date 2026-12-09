@@ -153,27 +153,32 @@ class QueueProcesses:
     def allocated_devices(self, identifier: str) -> tuple[str, ...]:
         return self.pool.allocated_devices(identifier)
 
-    def refresh(self) -> None:
+    def refresh(self) -> tuple[QueueRefreshIssue, ...]:
+        """Reconcile the owner's jobs; a job with unusable private files is reported, not fatal."""
         self._heartbeat()
         for pid, process in tuple(self._guardians.items()):
             if process.poll() is not None:
                 process.wait()
                 del self._guardians[pid]
-        for job in self.store.view().jobs:
-            if job.owner_uid == self.identity.owner_uid:
-                self._refresh_job(job)
-                self._refresh_status(job)
+        jobs = self._owned_jobs()
+        for job in jobs:
+            self._refresh_job(job)
+        return self._publish_statuses(jobs)
 
     def refresh_monitoring(self) -> tuple[QueueRefreshIssue, ...]:
         """Refresh private telemetry without changing outcomes or process ownership."""
+        return self._publish_statuses(self._owned_jobs())
+
+    def _owned_jobs(self) -> tuple[PublicJob, ...]:
+        return tuple(job for job in self.store.view().jobs if job.owner_uid == self.identity.owner_uid)
+
+    def _publish_statuses(self, jobs: Sequence[PublicJob]) -> tuple[QueueRefreshIssue, ...]:
         issues: list[QueueRefreshIssue] = []
-        for job in self.store.view().jobs:
-            if job.owner_uid != self.identity.owner_uid:
-                continue
+        for job in jobs:
             try:
                 snapshot = self.store.load_snapshot(job.id)
             except PrivateSnapshotError:
-                issues.append(QueueRefreshIssue(job_id=job.id))
+                issues.append(QueueRefreshIssue(job_id=job.id, source="snapshot"))
                 continue
             try:
                 status = self._read_status(job, snapshot)
@@ -202,11 +207,19 @@ class QueueProcesses:
             return
         if job.state not in {"starting", "running", "cancelling"}:
             return
-        directory = self.store.snapshot_path(job.id).parent
-        launch_path = directory / "launch.json"
+        launch_path = self.store.snapshot_path(job.id).parent / "launch.json"
         if launch_path.exists():
-            launch = WorkerRecord.model_validate_json(_read(launch_path, job.owner_uid, private=True))
-            if launch.identity.boot_id == self.identity.boot_id and process_birth(launch.pid) == launch.born:
+            try:
+                launch = WorkerRecord.model_validate_json(_read(launch_path, job.owner_uid, private=True))
+            except (OSError, ValueError):
+                # An unusable launch record proves no live launcher. It is this job's own
+                # problem, so the job goes to recovery and the worker keeps serving the others.
+                launch = None
+            if (
+                launch is not None
+                and launch.identity.boot_id == self.identity.boot_id
+                and process_birth(launch.pid) == launch.born
+            ):
                 return
         elif time.time() - job.updated_at < _STARTUP_WINDOW_SECONDS:
             return
@@ -215,9 +228,28 @@ class QueueProcesses:
             error=("Execution state is uncertain; owner recovery required"),
         )
 
+    def _startable_snapshot(self, job: PublicJob) -> JobSnapshot | None:
+        """Load what the job runs with; a job that cannot start fails alone.
+
+        Such a job has no process and no reservation yet, so the worker goes on to the
+        owner's next job. Failures of shared records are not caught here: they stay queue-wide.
+        """
+        try:
+            snapshot = self.store.load_snapshot(job.id)
+        except PrivateSnapshotError as error:
+            self.store.fail_if_unchanged(job, error=f"{error}; submit the job again")
+            return None
+        try:
+            check_interpreter_supervision(snapshot.interpreter)
+        except RuntimeError as error:
+            self.store.fail_if_unchanged(job, error=f"{error}; submit the job again from a working environment")
+            return None
+        return snapshot
+
     def start(self, job: PublicJob, devices: tuple[str, ...], *, expected_revision: int | None = None) -> bool:
-        snapshot = self.store.load_snapshot(job.id)
-        check_interpreter_supervision(snapshot.interpreter)
+        snapshot = self._startable_snapshot(job)
+        if snapshot is None:
+            return False
         path = self.store.snapshot_path(job.id)
         directory = path.parent
         argv = (
@@ -342,12 +374,6 @@ class QueueProcesses:
             guardian_pid=launch.pid if launch is not None else 0,
             guardian_born=launch.born if launch is not None else 0,
         )
-
-    def _refresh_status(self, job: PublicJob) -> None:
-        snapshot = self.store.load_snapshot(job.id)
-        status = self._read_status(job, snapshot)
-        if status is not None:
-            self.store.publish_status(job.id, progress=status.progress, clearml_url=status.task_url)
 
     @staticmethod
     def _read_status(job: PublicJob, snapshot: JobSnapshot) -> ChildStatus | None:

@@ -24,6 +24,11 @@ from cy_queue.core.queue import (
     waiting_reason,
 )
 
+_ISSUE_CAUSES = {
+    "snapshot": "private snapshot is missing, unreadable or changed",
+    "status": "progress file is unreadable, open to other users or too large",
+}
+
 
 class QueueStorage(Protocol):
     def submit(self, snapshots: Sequence[JobSnapshot]) -> tuple[PublicJob, ...]: ...
@@ -46,7 +51,7 @@ class QueueInventory(Protocol):
 
 
 class QueueProcessPort(Protocol):
-    def refresh(self) -> None: ...
+    def refresh(self) -> tuple[QueueRefreshIssue, ...]: ...
     def refresh_monitoring(self) -> tuple[QueueRefreshIssue, ...]: ...
     def live_owners(self) -> set[int]: ...
     def publish_inventory(self, observations: tuple[GPUObservation, ...]) -> None: ...
@@ -84,6 +89,7 @@ class QueueService:
         self.processes = processes
         self.identity = identity
         self.controls = controls
+        self._reported_issues: Mapping[str, str] = {}
 
     def gpu_list(self) -> tuple[GPUControlStatus, ...]:
         return self._gpu_controls().list()
@@ -206,9 +212,23 @@ class QueueService:
         job = resolve_job_reference(self.storage.view().jobs, job_id)
         return self._allocation(self.processes.recover(job.id))
 
+    def _report_issues(self, issues: Sequence[QueueRefreshIssue], view: QueueView) -> None:
+        """Warn once per job and cause: an unusable private file stays so on every poll."""
+        current = {issue.job_id: issue.source for issue in issues}
+        references = {job.id: f"job-{job.submission_sequence}" for job in view.jobs}
+        for job_id, source in current.items():
+            if self._reported_issues.get(job_id) != source:
+                logger.warning(
+                    "{} | {}; the worker skips its status and keeps serving the other jobs",
+                    references.get(job_id, "job"),
+                    _ISSUE_CAUSES[source],
+                )
+        self._reported_issues = current
+
     def tick(self) -> int:
-        self.processes.refresh()
+        issues = self.processes.refresh()
         view = self.storage.view()
+        self._report_issues(issues, view)
         if not any(job.state == "pending" for job in view.jobs):
             return 0
         try:
