@@ -47,9 +47,15 @@ assert not re.search(r"\]\((?!https?://|mailto:|#)", description), "relative lin
 assert f"/blob/v{version('cy-training-pipelines')}/" in description
 assert not [line for line in requires("cy-training-pipelines") or [] if " @ " in line], "direct reference in Requires-Dist"
 PY
-    # Package ownership, console scripts and both queue worker recipes (shared with task paired-check).
+    # Package ownership, console scripts, bundled documentation and both queue worker recipes
+    # (shared with task paired-check).
     CY_HOME="$PWD" "$python" -I "$project/scripts/paired_metadata.py" "$project/pyproject.toml"
-    for command in cy cy-train cy-queue; do
-        CY_HOME="$PWD" "venv/bin/$command" --help >/dev/null
+    for command in cy cy-train cy-queue cy-docs; do
+        # Help ends by naming the command's manual page inside the installed package.
+        page=$(CY_HOME="$PWD" "venv/bin/$command" --help | sed -n 's/^Documentation: //p')
+        case "$page" in
+            "$(pwd -P)"/venv/*/clearml_yolo/_documentation/docs/*.md) test -f "$page" ;;
+            *) echo "check_wheel.sh: $command --help names no installed page: $page" >&2; exit 1 ;;
+        esac
     done
 done

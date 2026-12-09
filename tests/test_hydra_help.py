@@ -1,6 +1,7 @@
 """The Hydra commands print help that names the command and lists only selectable groups."""
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,13 @@ def test_help_names_the_command_and_hides_internal_groups(command: str) -> None:
     assert "transform_overrides" not in text
     assert "== Configuration groups ==" in text
     assert "== Config ==" in text
+    # The installed command runs its own copy of the package, and its console mirror renders opaque
+    # identifiers in a path as labels, so this checks the shape; the in-process tests check the path.
+    assert re.search(
+        rf"\n\nDocumentation: \S[^\n]*/docs/commands/{re.escape(command)}\.md\nEvery page: cy-docs\n"
+        r"Use --hydra-help to view Hydra specific help\n\n\n\Z",
+        text,
+    )
 
 
 @pytest.mark.parametrize("command", _NATIVE)

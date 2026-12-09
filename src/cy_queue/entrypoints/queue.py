@@ -9,10 +9,11 @@ import time
 from collections import Counter
 from pathlib import Path
 from types import FrameType
-from typing import Never, override
+from typing import Never, Protocol, override
 
 from loguru import logger
 
+from clearml_yolo.scheduling.documentation import QUEUE_INDEX, documentation_note
 from cy_queue.application.queue import QueueGPUControlPort, QueueService
 from cy_queue.core.queue import (
     TERMINAL_JOB_STATES,
@@ -28,10 +29,47 @@ from cy_queue.entrypoints.queue_presentation import QueuePresentation
 _HEARTBEAT_SECONDS = 60
 
 
+# Manual page of each action under docs/queue/commands; the other actions share the queue index.
+_ACTION_PAGES = {
+    "config": "config",
+    "submit": "submit",
+    "worker": "worker",
+    "list": "list",
+    "tui": "list",
+    "move": "jobs",
+    "cancel": "jobs",
+    "recover": "jobs",
+    "archive": "jobs",
+    "restore": "jobs",
+    "gpu": "gpu",
+}
+
+
+def _manual_page(program: str) -> str:
+    """Return the manual page of `cy-queue` or of one of its actions, named by a parser's `prog`."""
+    action = program.split()[1:2]
+    if action and action[0] in _ACTION_PAGES:
+        return f"docs/queue/commands/{_ACTION_PAGES[action[0]]}.md"
+    return QUEUE_INDEX
+
+
+class _Writer(Protocol):
+    """What `argparse` requires of the stream it prints help to."""
+
+    def write(self, text: str, /) -> object: ...
+
+
 class _QueueParser(argparse.ArgumentParser):
     @override
     def exit(self, status: int = 0, message: str | None = None) -> Never:
         super().exit(status, QueuePresentation().text(message) if message else message)
+
+    @override
+    def print_help(self, file: _Writer | None = None) -> None:
+        super().print_help(file)
+        # As argparse prints the help itself: to stderr when stdout is closed, ignoring a failed write.
+        note = f"\n{documentation_note(_manual_page(self.prog))}"
+        self._print_message(note, sys.stdout if file is None else file)
 
 
 def _parser() -> argparse.ArgumentParser:

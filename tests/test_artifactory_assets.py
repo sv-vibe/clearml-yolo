@@ -17,6 +17,7 @@ import requests
 from loguru import logger
 
 from clearml_yolo.adapters.assets import bundles, http, resolver
+from clearml_yolo.adapters.storage.documentation import documentation_root
 from clearml_yolo.core.assets import AssetSpec, PreparationFailure, PreparationResult
 from clearml_yolo.core.weight_bundles import BundleArchive, BundleAsset, BundleManifest
 from clearml_yolo.entrypoints import download_weights
@@ -295,9 +296,7 @@ def test_manual_failure_prints_static_setup_and_retry_only_when_needed(
         assert "GH (VCS) and HF_ENDPOINT apply only to standalone" in output
         assert "CY_WEIGHTS_DOWNLOAD_TIMEOUT=3600" in output
         assert output.endswith(
-            "Retry: cy-download-weights\n"
-            "Details: https://github.com/sv-vibe/clearml-yolo/blob/master/"
-            "docs/commands/cy-download-weights.md\n"
+            f"Retry: cy-download-weights\nDetails: {documentation_root()}/docs/commands/cy-download-weights.md\n"
         )
         assert "pinned release only" in output
         assert "per-host ~/.netrc" in output
