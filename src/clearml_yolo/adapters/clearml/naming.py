@@ -1,12 +1,15 @@
 """Resolve project-local experiment/model display names without changing file routing."""
 
+import functools
+import importlib.machinery
+import importlib.util
 import re
 import secrets
+import types
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any, cast
-
-from names_generator import format_names, random_names
 
 from clearml_yolo.adapters.clearml.session import (
     ArtifactUploadError,
@@ -17,9 +20,11 @@ from clearml_yolo.adapters.clearml.session import (
 from clearml_yolo.adapters.observability.tracing import trace_operation
 
 MAX_NAME_ATTEMPTS = 20
-# The words come from names-generator (the Moby list): `<adjective>-<surname>`. No reader parses
+# The words come from names-generator (the Moby lists): `<adjective>-<surname>`. No reader parses
 # a suffix, so names issued from earlier word lists stay valid.
-_SUFFIX = re.compile(r"[a-z0-9]+-[a-z0-9]+")
+_WORD = re.compile(r"[a-z0-9]+")
+_WORD_PACKAGE = "names_generator"
+_WORD_LIST_NAMES = ("LEFT", "RIGHT")
 
 
 class NameResolutionError(ArtifactUploadError):
@@ -37,13 +42,46 @@ class NamingState:
     suffix: str | None = None
 
 
+def _load_word_lists() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Load the names-generator word lists without importing the package.
+
+    `import names_generator` runs its `__init__`, which imports cmdkit for the library's own
+    command line; that replaces logging's record factory and logger class, patches argparse's
+    version action and reads the working directory. CY needs only the data module `names.py`,
+    so it executes that one file as a private module that never enters `sys.modules`.
+    """
+    package = importlib.util.find_spec(_WORD_PACKAGE)
+    locations = [] if package is None else list(package.submodule_search_locations or ())
+    if not locations:
+        raise NameResolutionError("names-generator is not installed as a package; display-name suffixes need it")
+    source = Path(locations[0]) / "names.py"
+    module = types.ModuleType("_clearml_yolo_names_generator_words")
+    try:
+        importlib.machinery.SourceFileLoader(module.__name__, str(source)).exec_module(module)
+    except (OSError, SyntaxError) as error:
+        raise NameResolutionError(f"Cannot load the names-generator word lists from {source}") from error
+    lists: list[tuple[str, ...]] = []
+    for name in _WORD_LIST_NAMES:
+        words = getattr(module, name, None)
+        if not isinstance(words, list | tuple) or not words:
+            raise NameResolutionError(f"names-generator {name} in {source} is not a nonempty word list")
+        unsupported = [word for word in words if not isinstance(word, str) or _WORD.fullmatch(word) is None]
+        if unsupported:
+            raise NameResolutionError(
+                f"names-generator {name} in {source} has unsupported display-name words {unsupported!r}"
+            )
+        lists.append(tuple(words))
+    return lists[0], lists[1]
+
+
+# One read per process. Assigned rather than decorated so that mutation testing reaches the loader.
+_word_lists = functools.cache(_load_word_lists)
+
+
 def _readable_suffix() -> str:
-    # SystemRandom is the generator behind secrets.choice. The library redraws its one
-    # restricted pair (boring-wozniak), which CY keeps: it costs one suffix of thousands.
-    suffix = format_names(random_names(secrets.SystemRandom()), style="hyphen")
-    if _SUFFIX.fullmatch(suffix) is None:
-        raise NameResolutionError(f"names-generator produced an unsupported display-name suffix {suffix!r}")
-    return suffix
+    # secrets.choice draws from the operating-system generator (SystemRandom).
+    adjectives, surnames = _word_lists()
+    return f"{secrets.choice(adjectives)}-{secrets.choice(surnames)}"
 
 
 def _display_name(requested: str, suffix: str | None) -> str:
