@@ -240,7 +240,7 @@ def test_guard_refuses_a_criterion_without_assigners() -> None:
     model = _model()
     model.criterion = SimpleNamespace(assigner=None)
 
-    with pytest.raises(RuntimeError, match="no task-aligned assigner"):
+    with pytest.raises(RuntimeError, match=r"^Installed YOLO criterion has no task-aligned assigner to guard$"):
         batch_probe._forbid_assignment_fallback(model)
 
 
@@ -248,5 +248,14 @@ def test_guard_refuses_a_criterion_without_assigners() -> None:
 def test_guard_refuses_an_assigner_without_the_private_assignment(assignment: object) -> None:
     assigner = SimpleNamespace() if assignment is None else SimpleNamespace(_forward=assignment)
 
-    with pytest.raises(TypeError, match="no _forward assignment"):
+    with pytest.raises(TypeError, match=r"^Installed YOLO task-aligned assigner has no _forward assignment to guard$"):
         batch_probe._reraise_assignment_failure(assigner)
+
+
+def test_guard_passes_every_assignment_argument_through() -> None:
+    # Rotated and pose assigners receive batch-first keyword tensors.
+    assigner = SimpleNamespace(_forward=lambda *args, **kwargs: (args, kwargs))
+
+    batch_probe._reraise_assignment_failure(assigner)
+
+    assert assigner._forward(1, 2, angles=3) == ((1, 2), {"angles": 3})
