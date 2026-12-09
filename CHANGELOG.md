@@ -1,6 +1,28 @@
 # CHANGELOG
 
 
+## v0.57.0 (2026-12-09)
+
+### Documentation
+
+- Describe the bundled documentation, cy-docs and the AGENTS.md pointer
+  ([#275](https://github.com/sv-vibe/clearml-yolo/pull/275),
+  [`5abebed`](https://github.com/sv-vibe/clearml-yolo/commit/5abebed54781cc95fb15702f331b9c79d5e65d7c))
+
+- Name the first version with cy-docs in the manual examples
+  ([#275](https://github.com/sv-vibe/clearml-yolo/pull/275),
+  [`5abebed`](https://github.com/sv-vibe/clearml-yolo/commit/5abebed54781cc95fb15702f331b9c79d5e65d7c))
+
+- Split maintainer notes out of DOCS.md ([#275](https://github.com/sv-vibe/clearml-yolo/pull/275),
+  [`5abebed`](https://github.com/sv-vibe/clearml-yolo/commit/5abebed54781cc95fb15702f331b9c79d5e65d7c))
+
+### Features
+
+- Ship the documentation in the wheel and name it in command help
+  ([#275](https://github.com/sv-vibe/clearml-yolo/pull/275),
+  [`5abebed`](https://github.com/sv-vibe/clearml-yolo/commit/5abebed54781cc95fb15702f331b9c79d5e65d7c))
+
+
 ## v0.56.0 (2026-12-09)
 
 ### Bug Fixes
