@@ -1,6 +1,32 @@
 # CHANGELOG
 
 
+## v0.55.1 (2026-12-09)
+
+### Bug Fixes
+
+- **clearml**: Grow the display-name word lists to 64 words each
+  ([#271](https://github.com/sv-vibe/clearml-yolo/pull/271),
+  [`e50d381`](https://github.com/sv-vibe/clearml-yolo/commit/e50d38108c6a5607875b448e7328a1dbdc717be9))
+
+- **clearml**: Grow the display-name word lists to 64 words each (#257)
+  ([#271](https://github.com/sv-vibe/clearml-yolo/pull/271),
+  [`e50d381`](https://github.com/sv-vibe/clearml-yolo/commit/e50d38108c6a5607875b448e7328a1dbdc717be9))
+
+### Chores
+
+- Mark scripts/mutation.py executable to match its shebang
+  ([#271](https://github.com/sv-vibe/clearml-yolo/pull/271),
+  [`e50d381`](https://github.com/sv-vibe/clearml-yolo/commit/e50d38108c6a5607875b448e7328a1dbdc717be9))
+
+- **deps**: Bump the actions group with 2 updates
+  ([#265](https://github.com/sv-vibe/clearml-yolo/pull/265),
+  [`bc8d04f`](https://github.com/sv-vibe/clearml-yolo/commit/bc8d04f3e021689cc5c67cb2d19a34eab364ccbf))
+
+- **deps**: Update uv-build requirement ([#267](https://github.com/sv-vibe/clearml-yolo/pull/267),
+  [`886cef5`](https://github.com/sv-vibe/clearml-yolo/commit/886cef5c268279b49f066e1bc43e333015cc7abc))
+
+
 ## v0.55.0 (2026-12-07)
 
 ### Chores
