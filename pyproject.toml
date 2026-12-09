@@ -65,6 +65,7 @@ dependencies = [
     "nvidia-ml-py>=12.535.77",
     "digital-metrics==0.12.1",
     "digital-report-generator==0.7.3",
+    "names-generator>=0.4.0",
 ]
 
 [project.scripts]

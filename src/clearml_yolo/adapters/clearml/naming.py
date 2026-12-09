@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any, cast
 
+from names_generator import format_names, random_names
+
 from clearml_yolo.adapters.clearml.session import (
     ArtifactUploadError,
     invocation_resource,
@@ -15,140 +17,9 @@ from clearml_yolo.adapters.clearml.session import (
 from clearml_yolo.adapters.observability.tracing import trace_operation
 
 MAX_NAME_ATTEMPTS = 20
-# Words are only ever added: a name issued earlier keeps the `-<adjective>-<noun>` shape,
-# and the product of the two lengths bounds how many same-name runs one project can hold.
-_ADJECTIVES = (
-    "agile",
-    "amber",
-    "azure",
-    "bold",
-    "brave",
-    "breezy",
-    "bright",
-    "calm",
-    "cheery",
-    "clear",
-    "clever",
-    "cosmic",
-    "cozy",
-    "crisp",
-    "curious",
-    "dapper",
-    "deft",
-    "eager",
-    "earnest",
-    "fair",
-    "fresh",
-    "frosty",
-    "gentle",
-    "glad",
-    "golden",
-    "graceful",
-    "happy",
-    "hardy",
-    "honest",
-    "humble",
-    "jolly",
-    "keen",
-    "kind",
-    "lively",
-    "lucid",
-    "mellow",
-    "merry",
-    "mighty",
-    "modest",
-    "nimble",
-    "noble",
-    "patient",
-    "placid",
-    "plucky",
-    "polite",
-    "proud",
-    "quiet",
-    "rapid",
-    "rustic",
-    "serene",
-    "silver",
-    "steady",
-    "sturdy",
-    "sunny",
-    "swift",
-    "tidy",
-    "trusty",
-    "upbeat",
-    "vivid",
-    "warm",
-    "wise",
-    "witty",
-    "young",
-    "zesty",
-)
-_NOUNS = (
-    "alder",
-    "aspen",
-    "badger",
-    "beaver",
-    "birch",
-    "bison",
-    "brook",
-    "canyon",
-    "cedar",
-    "cliff",
-    "clover",
-    "comet",
-    "coral",
-    "crane",
-    "cricket",
-    "delta",
-    "dolphin",
-    "dune",
-    "eagle",
-    "elm",
-    "ember",
-    "falcon",
-    "fern",
-    "finch",
-    "fjord",
-    "fox",
-    "gecko",
-    "glacier",
-    "grove",
-    "harbor",
-    "hazel",
-    "heron",
-    "ibis",
-    "juniper",
-    "koala",
-    "lagoon",
-    "lake",
-    "lark",
-    "lemur",
-    "lynx",
-    "maple",
-    "marten",
-    "meadow",
-    "moose",
-    "orchid",
-    "osprey",
-    "otter",
-    "owl",
-    "panda",
-    "pebble",
-    "penguin",
-    "pine",
-    "plover",
-    "puffin",
-    "quail",
-    "raven",
-    "reef",
-    "river",
-    "robin",
-    "sparrow",
-    "summit",
-    "tundra",
-    "walrus",
-    "willow",
-)
+# The words come from names-generator (the Moby list): `<adjective>-<surname>`. No reader parses
+# a suffix, so names issued from earlier word lists stay valid.
+_SUFFIX = re.compile(r"[a-z0-9]+-[a-z0-9]+")
 
 
 class NameResolutionError(ArtifactUploadError):
@@ -167,7 +38,12 @@ class NamingState:
 
 
 def _readable_suffix() -> str:
-    return f"{secrets.choice(_ADJECTIVES)}-{secrets.choice(_NOUNS)}"
+    # SystemRandom is the generator behind secrets.choice. The library redraws its one
+    # restricted pair (boring-wozniak), which CY keeps: it costs one suffix of thousands.
+    suffix = format_names(random_names(secrets.SystemRandom()), style="hyphen")
+    if _SUFFIX.fullmatch(suffix) is None:
+        raise NameResolutionError(f"names-generator produced an unsupported display-name suffix {suffix!r}")
+    return suffix
 
 
 def _display_name(requested: str, suffix: str | None) -> str:

@@ -9,6 +9,7 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
+import names_generator
 import pytest
 
 from clearml_yolo.adapters.clearml import naming as clearml_naming
@@ -246,88 +247,53 @@ def test_repeated_post_model_write_races_exhaust_twenty_suffix_attempts(
     assert len(writes) == 21
 
 
-_ISSUED_ADJECTIVES = [
-    "amber",
-    "brave",
-    "bright",
-    "calm",
-    "clear",
-    "crisp",
-    "eager",
-    "gentle",
-    "golden",
-    "happy",
-    "kind",
-    "lively",
-    "merry",
-    "nimble",
-    "quiet",
-    "silver",
-    "steady",
-    "sunny",
-    "swift",
-    "vivid",
-    "warm",
-    "wise",
-    "young",
-    "zesty",
-]
-_ISSUED_NOUNS = [
-    "badger",
-    "birch",
-    "brook",
-    "cedar",
-    "crane",
-    "dolphin",
-    "eagle",
-    "falcon",
-    "finch",
-    "fox",
-    "heron",
-    "lake",
-    "lark",
-    "lynx",
-    "maple",
-    "meadow",
-    "otter",
-    "owl",
-    "panda",
-    "pine",
-    "raven",
-    "robin",
-    "sparrow",
-    "willow",
-]
-_WORD = re.compile(r"[a-z]+")
+_SUFFIX = re.compile(r"[a-z0-9]+-[a-z0-9]+")
 
 
-@pytest.mark.parametrize("words", [clearml_naming._ADJECTIVES, clearml_naming._NOUNS])
-def test_each_word_list_has_at_least_64_unique_lowercase_ascii_words(words: tuple[str, ...]) -> None:
-    assert len(words) >= 64
-    assert len(set(words)) == len(words)
-    assert [word for word in words if _WORD.fullmatch(word) is None] == []
+class _LastWord:
+    """Stand-in generator that always picks the last word of a list."""
+
+    choice = staticmethod(operator.itemgetter(-1))
 
 
-def test_word_lists_give_at_least_4096_distinct_suffixes() -> None:
-    suffixes = {f"{adjective}-{noun}" for adjective in clearml_naming._ADJECTIVES for noun in clearml_naming._NOUNS}
-    assert len(suffixes) == len(clearml_naming._ADJECTIVES) * len(clearml_naming._NOUNS) >= 4096
+def _library_suffixes() -> set[str]:
+    pairs = {(left, right) for left in names_generator.names.LEFT for right in names_generator.names.RIGHT}
+    return {names_generator.format_names(pair, style="hyphen") for pair in pairs - names_generator.restricted_names}
 
 
-def test_words_of_names_issued_before_the_lists_grew_are_kept() -> None:
-    assert set(_ISSUED_ADJECTIVES) <= set(clearml_naming._ADJECTIVES)
-    assert set(_ISSUED_NOUNS) <= set(clearml_naming._NOUNS)
+def test_library_gives_at_least_4096_distinct_suffixes() -> None:
+    assert len(_library_suffixes()) >= 4096
 
 
-def test_readable_suffix_is_one_adjective_then_one_noun_from_the_lists() -> None:
+def test_every_suffix_the_library_can_yield_is_two_lowercase_hyphenated_words() -> None:
+    assert [suffix for suffix in _library_suffixes() if _SUFFIX.fullmatch(suffix) is None] == []
+
+
+def test_readable_suffix_is_one_adjective_then_one_surname_from_the_library() -> None:
     drawn = {clearml_naming._readable_suffix() for _ in range(200)}
     assert len(drawn) > 1
-    for suffix in drawn:
-        adjective, separator, noun = suffix.partition("-")
-        assert separator == "-"
-        assert adjective in clearml_naming._ADJECTIVES
-        assert noun in clearml_naming._NOUNS
+    assert drawn <= _library_suffixes()
 
 
-def test_suffix_draws_each_word_from_its_own_list(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(secrets, "choice", operator.itemgetter(-1))
-    assert clearml_naming._readable_suffix() == f"{clearml_naming._ADJECTIVES[-1]}-{clearml_naming._NOUNS[-1]}"
+def test_suffix_draws_each_word_from_its_own_list_with_the_system_generator(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(secrets, "SystemRandom", _LastWord)
+    assert clearml_naming._readable_suffix() == f"{names_generator.names.LEFT[-1]}-{names_generator.names.RIGHT[-1]}"
+
+
+def test_suffix_never_is_the_pair_the_library_restricts(monkeypatch: pytest.MonkeyPatch) -> None:
+    words = iter(["boring", "wozniak", "boring", "turing"])
+
+    class Scripted:
+        @staticmethod
+        def choice(_words: list[str]) -> str:
+            return next(words)
+
+    monkeypatch.setattr(secrets, "SystemRandom", Scripted)
+    assert clearml_naming._readable_suffix() == "boring-turing"
+
+
+@pytest.mark.parametrize("word", ["Zen", "new_word", "d'arc", "", "two-part"])
+def test_library_word_outside_the_suffix_alphabet_fails_loudly(monkeypatch: pytest.MonkeyPatch, word: str) -> None:
+    monkeypatch.setattr(names_generator.names, "LEFT", [word])
+    with pytest.raises(clearml_naming.NameResolutionError, match="unsupported display-name suffix"):
+        clearml_naming._readable_suffix()
