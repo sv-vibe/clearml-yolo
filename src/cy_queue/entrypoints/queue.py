@@ -14,6 +14,7 @@ from typing import Never, Protocol, override
 from loguru import logger
 
 from clearml_yolo.scheduling.documentation import QUEUE_INDEX, documentation_note
+from cy_queue.adapters.queue.settings import QueueSettings
 from cy_queue.application.queue import QueueGPUControlPort, QueueService
 from cy_queue.core.queue import (
     TERMINAL_JOB_STATES,
@@ -25,6 +26,7 @@ from cy_queue.core.queue import (
     resolve_job_reference,
 )
 from cy_queue.entrypoints.queue_presentation import QueuePresentation
+
 
 _HEARTBEAT_SECONDS = 60
 
@@ -351,21 +353,7 @@ def _execute(arguments: argparse.Namespace) -> None:
 
     settings = load_queue_settings(arguments.root)
     if arguments.action == "config":
-        values = {
-            "name": settings.name,
-            "root": str(settings.root),
-            "coordination_root": str(settings.coordination_root),
-            "config_path": str(settings.config_path),
-            "root_source": settings.root_source,
-            "max_used_memory_gib": settings.max_used_memory_gib,
-        }
-        if arguments.json:
-            sys.stdout.write(json.dumps(values) + "\n")
-        else:
-            # The user's own paths print as is so they can be copied; only the name is free text.
-            values["name"] = QueuePresentation().text(settings.name)
-            for key, value in values.items():
-                sys.stdout.write(f"{key.replace('_', ' ')}: {value}\n")
+        _config(settings, as_json=arguments.json)
         return
 
     from cy_queue.adapters.queue.coordination import bind_coordination_root
@@ -374,7 +362,7 @@ def _execute(arguments: argparse.Namespace) -> None:
     from cy_queue.adapters.queue.locks import LocalGPULocks
 
     identity = current_identity()
-    bind_coordination_root(identity.host_id, settings.coordination_root)
+    bind_coordination_root(identity.host_id, settings.coordination_root, bootstrap_root=settings.binding_root)
     if arguments.action == "gpu":
         _gpu_operation(GPUControls(LocalGPULocks(identity, settings.coordination_root)), arguments)
         return
@@ -412,6 +400,48 @@ def _execute(arguments: argparse.Namespace) -> None:
         presentation=_presentation(identity.host_id, queue_name=settings.name),
         worker_start_message=start_message,
     )
+
+
+def _config(settings: QueueSettings, *, as_json: bool) -> None:
+    """Validate what every other subcommand relies on, creating and changing nothing."""
+    from cy_queue.adapters.queue.coordination import (
+        binding_directory,
+        binding_mismatch,
+        inspect_binding,
+        require_shared_directory,
+    )
+    from cy_queue.adapters.queue.identity import current_identity
+
+    binding_root = binding_directory(settings.binding_root)
+    for label, directory in (
+        ("Queue root", settings.root),
+        ("Queue coordination root", settings.coordination_root),
+        ("Host binding root", binding_root),
+    ):
+        require_shared_directory(directory, label)
+    binding = inspect_binding(
+        current_identity().host_id, settings.coordination_root, bootstrap_root=settings.binding_root
+    )
+    if binding.bound is not None and binding.status == "mismatch":
+        # The same refusal every other subcommand gives for these settings.
+        raise RuntimeError(binding_mismatch(binding.bound, settings.coordination_root))
+    values: dict[str, str | float] = {
+        "name": settings.name,
+        "root": str(settings.root),
+        "coordination_root": str(settings.coordination_root),
+        "config_path": str(settings.config_path),
+        "root_source": settings.root_source,
+        "max_used_memory_gib": settings.max_used_memory_gib,
+        "binding_root": str(binding_root),
+        "host_binding": binding.status,
+    }
+    if as_json:
+        sys.stdout.write(json.dumps(values) + "\n")
+    else:
+        # The user's own paths print as is so they can be copied; only the name is free text.
+        values["name"] = QueuePresentation().text(settings.name)
+        for key, value in values.items():
+            sys.stdout.write(f"{key.replace('_', ' ')}: {value}\n")
 
 
 def _queue_operation(

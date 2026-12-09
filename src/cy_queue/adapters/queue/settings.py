@@ -3,6 +3,7 @@
 import os
 import pwd
 import re
+import stat
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -13,6 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from cy_queue.core.execution import DEFAULT_MAX_USED_MEMORY_GIB
 
+# The administrator's host-wide settings. A user's queue.toml never chooses the binding
+# location: users with separate bindings could give two jobs the same GPU.
+_HOST_CONFIG = Path("/etc/clearml-yolo/queue.toml")
+_HOST_CONFIG_OWNER_UID = 0
 _MOUNTPOINT_FIELD = 4
 _SUPERBLOCK_FIELD = 2
 
@@ -48,6 +53,8 @@ class QueueSettings:
     config_path: Path
     root_source: Literal["config", "--root"]
     max_used_memory_gib: float = DEFAULT_MAX_USED_MEMORY_GIB
+    # None selects the built-in binding location.
+    binding_root: Path | None = None
 
 
 class _QueueConfiguration(BaseModel):
@@ -71,6 +78,18 @@ class _ConfigurationFile(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     queue: _QueueConfiguration
+
+
+class _HostConfiguration(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    binding_root: str
+
+
+class _HostConfigurationFile(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    host: _HostConfiguration
 
 
 def _absolute_path(value: str | Path, source: str) -> Path:
@@ -133,6 +152,37 @@ def _configuration_path(environment: Mapping[str, str]) -> Path:
     return (user_home / ".config" / "clearml-yolo" / "queue.toml").resolve()
 
 
+def load_binding_root(path: Path | None = None, *, owner_uid: int | None = None) -> Path | None:
+    """Read the administrator's binding location; without the system file the built-in one applies."""
+    path = _HOST_CONFIG if path is None else path
+    owner = _HOST_CONFIG_OWNER_UID if owner_uid is None else owner_uid
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return None
+    try:
+        status = os.fstat(descriptor)
+        if not stat.S_ISREG(status.st_mode) or status.st_uid != owner or stat.S_IMODE(status.st_mode) & 0o022:
+            raise ValueError(
+                f"System queue configuration {path} must be a regular file that belongs to UID {owner} "
+                "and that no other user can write"
+            )
+        try:
+            with os.fdopen(descriptor, "rb", closefd=False) as source:
+                config = _HostConfigurationFile.model_validate(tomllib.load(source)).host
+        except (tomllib.TOMLDecodeError, ValidationError) as error:
+            raise ValueError(f"Invalid system queue configuration {path}: expected [host] with binding_root") from error
+    finally:
+        os.close(descriptor)
+    binding_root = _absolute_path(config.binding_root, "host.binding_root")
+    if not binding_root.is_dir():
+        raise ValueError(
+            f"host.binding_root {binding_root} from {path} is not an existing directory; "
+            "the administrator creates it with mode 1777"
+        )
+    return binding_root
+
+
 def load_queue_settings(
     root_override: Path | None = None, *, environ: Mapping[str, str] | None = None
 ) -> QueueSettings:
@@ -173,4 +223,5 @@ def load_queue_settings(
         config_path=config_path,
         max_used_memory_gib=config.max_used_memory_gib,
         root_source="config" if root_override is None else "--root",
+        binding_root=load_binding_root(),
     )

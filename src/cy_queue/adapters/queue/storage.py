@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
-from cy_queue.adapters.queue.coordination import host_transaction
+from cy_queue.adapters.queue.coordination import host_transaction, require_shared_directory
 from cy_queue.core.queue import (
     TERMINAL_JOB_STATES,
     ArchiveRecord,
@@ -121,6 +121,8 @@ class NFSQueueStore:
         except FileExistsError:
             if not self.root.is_dir():
                 raise RuntimeError("Shared queue root must be a directory") from None
+            # A root someone else created keeps its mode, so an unusable one is reported here.
+            require_shared_directory(self.root, "Queue root")
         else:
             # Shared discovery must not inherit the creating user's private umask.
             self.root.chmod(0o1777)

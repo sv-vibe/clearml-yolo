@@ -23,7 +23,11 @@ coordination root: /var/lib/cy-queue
 config path: /home/user/.config/clearml-yolo/queue.toml
 root source: config
 max used memory gib: 2.0
+binding root: /tmp/clearml-yolo-queue
+host binding: bound
 ```
+
+Последние две строки относятся к [привязке хоста](setup.md#привязка-хоста-к-каталогу-координации), а не к вашему файлу. Каталог привязки задаёт только администратор в системном файле `/etc/clearml-yolo/queue.toml`, см. [setup.md](setup.md#каталог-привязки).
 
 ## Раздел `[queue]`
 
@@ -50,6 +54,7 @@ max_used_memory_gib = 2.0
 - `root` и `coordination_root` должны быть абсолютными путями. Символические ссылки в них раскрываются.
 - Если путь уже существует, это должен быть каталог. Несуществующий каталог создаётся при первом обращении к очереди (не командой `config`).
 - Файловая система `coordination_root` проверяется при каждом запуске, включая `config`.
+- Уже существующие `root` и `coordination_root` должны быть доступны на запись всем пользователям очереди; это тоже проверяется при каждом запуске, включая `config`, см. [setup.md](setup.md#несколько-пользователей-на-одном-хосте).
 
 Ключи читаются при каждом запуске `cy-queue`. Запущенный worker работает с теми значениями, которые прочитал при старте; после правки файла перезапустите его. Значение, которое применил worker, печатается в строке `Starting queue worker` его журнала (после того, как worker принят); `cy-queue config` показывает значение из файла.
 
@@ -122,7 +127,10 @@ cy-queue: CY_QUEUE_ROOT conflicts with the selected queue root; remove the legac
 | `Cannot determine the queue coordination filesystem` | Строка в `/proc/self/mountinfo` имеет неожиданный формат, и файловую систему `coordination_root` определить не удалось. Если `/proc` не смонтирован или недоступен, сообщение другое: ошибка чтения `/proc/self/mountinfo`. | Проверьте содержимое `/proc/self/mountinfo` и что `/proc` смонтирован и доступен процессу. |
 | `Queue coordination_root requires a supported host-local Linux filesystem or NFS with hard,local_lock=flock and shared cache` | `coordination_root` лежит на неподдерживаемой файловой системе. | Выберите каталог по [требованиям](setup.md#каталог-координации). |
 | `NFS coordination requires effective hard and local_lock=flock or local_lock=all with shared cache (no soft, softerr or nosharecache); check the mount options with your administrator` | `coordination_root` на NFS с неподходящими параметрами монтирования. | См. [требования к NFS](setup.md#каталог-координации). |
-| `Host coordination is already bound to <bound>, not <selected>; set coordination_root to the bound location` | На этом хосте уже используется другой `coordination_root`; в сообщении назван привязанный каталог (`<bound>`) и выбранный (`<selected>`). Проверка выполняется любой подкомандой, кроме `config`. | Укажите в `coordination_root` привязанный каталог, тот же, что у остальных пользователей хоста, см. [setup.md](setup.md#привязка-хоста-к-каталогу-координации). |
+| `Host coordination is already bound to <bound>, not <selected>; set coordination_root to the bound location` | На этом хосте уже используется другой `coordination_root`; в сообщении назван привязанный каталог (`<bound>`) и выбранный (`<selected>`). Проверка выполняется любой подкомандой, включая `config`. | Укажите в `coordination_root` привязанный каталог, тот же, что у остальных пользователей хоста, см. [setup.md](setup.md#привязка-хоста-к-каталогу-координации). |
+| `<каталог> <путь> has mode <режим>: only its owner can write to it; every queue user needs it shared, so its owner or an administrator runs: chmod 1777 <путь>` и то же с `every user can write to it, but it lacks the sticky bit` | Существующий каталог очереди, каталог координации или каталог привязки недоступен другим пользователям очереди. | Исправьте режим командой из сообщения, см. [setup.md](setup.md#несколько-пользователей-на-одном-хосте). |
+| `<каталог> <путь> is not writable by this user; check its group and access rules` | У вас нет права записи в существующий каталог. | Попросите администратора добавить вас в группу каталога или исправить режим. |
+| `System queue configuration /etc/clearml-yolo/queue.toml must be a regular file that belongs to UID 0 and that no other user can write`, `Invalid system queue configuration ...`, `host.binding_root ...` | Неверен системный файл администратора с каталогом привязки. | Обратитесь к администратору хоста, см. [setup.md](setup.md#каталог-привязки). |
 
 ## См. также
 

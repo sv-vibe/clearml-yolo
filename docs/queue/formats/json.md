@@ -58,11 +58,13 @@
 | `config_path` | строка | путь к прочитанному файлу конфигурации |
 | `root_source` | строка | откуда взят каталог очереди |
 | `max_used_memory_gib` | число | [порог занятой памяти](../GLOSSARY.md#memory-admission-threshold) в GiB |
+| `binding_root` | строка | [каталог привязки](../setup.md#каталог-привязки), абсолютный путь |
+| `host_binding` | строка | состояние [привязки хоста](../GLOSSARY.md#host-binding): `bound` — хост привязан к этому `coordination_root`, `unbound` — ещё не привязан. При привязке к другому каталогу команда завершается с ошибкой и объект не печатает |
 
 Ключи и значения `root_source` описаны в [конфигурации](../configuration.md).
 
 ```json
-{"name": "my-queue", "root": "/srv/cy-queue", "coordination_root": "/var/lib/cy-queue", "config_path": "/home/user/.config/clearml-yolo/queue.toml", "root_source": "config", "max_used_memory_gib": 2.0}
+{"name": "my-queue", "root": "/srv/cy-queue", "coordination_root": "/var/lib/cy-queue", "config_path": "/home/user/.config/clearml-yolo/queue.toml", "root_source": "config", "max_used_memory_gib": 2.0, "binding_root": "/tmp/clearml-yolo-queue", "host_binding": "bound"}
 ```
 
 ## Запись задания
