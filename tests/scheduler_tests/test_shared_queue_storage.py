@@ -221,6 +221,51 @@ def test_cancel_records_the_state_change_time(tmp_path: Path) -> None:
     assert _raw(store, active.id)["updated_at"] == cancelling.updated_at
 
 
+def test_cancelled_pending_job_says_it_was_cancelled_before_its_command_started(tmp_path: Path) -> None:
+    store = _store(tmp_path / "queue")
+    pending, active = store.submit((_snapshot(tmp_path, "pending"), _snapshot(tmp_path, "active")))
+    store.set_waiting({pending.id: "Waiting"})
+    cancelled = store.cancel(pending.id)
+    assert cancelled.error == "Job was cancelled before its command started"
+    assert cancelled.waiting_reason is None
+    assert cancelled.revision == 2
+    assert _raw(store, pending.id)["error"] == "Job was cancelled before its command started"
+    # A job that is already terminal keeps its record, error included.
+    assert store.cancel(pending.id) == cancelled
+    # The guardian writes the error of a job it has to stop, once the job is stopped.
+    store.update(active.id, "running", devices=("GPU-a",))
+    cancelling = store.cancel(active.id)
+    assert (cancelling.state, cancelling.error, cancelling.revision) == ("cancelling", None, 2)
+    assert _raw(store, active.id)["error"] is None
+
+
+def test_repeated_cancel_of_a_cancelling_job_changes_no_record_and_no_revision(tmp_path: Path) -> None:
+    store = _store(tmp_path / "queue")
+    job, pending = store.submit((_snapshot(tmp_path, "active"), _snapshot(tmp_path, "pending")))
+    store.update(job.id, "running", devices=("GPU-a",))
+    first = store.cancel(job.id)
+    stored = store.public_path(job.id).read_bytes()
+    marker = store.snapshot_path(job.id).parent / "cancel.json"
+    request = marker.stat()
+    revision = store.view().revision
+    assert store.cancel(job.id) == first
+    assert store.public_path(job.id).read_bytes() == stored
+    assert marker.stat().st_ino == request.st_ino
+    assert store.view().revision == revision
+    # A move another user prepared before the repeated cancel is still accepted.
+    other = _snapshot(tmp_path, "other")
+    store.submit((other,))
+    revision = store.view().revision
+    assert store.cancel(job.id) == first
+    assert store.move(pending.id, "bottom", revision).revision == revision + 1
+    # A lost request is written again, still without touching the public record.
+    marker.unlink()
+    assert store.cancel(job.id) == first
+    assert store.cancelled(job.id)
+    assert stat.S_IMODE(marker.stat().st_mode) == 0o600
+    assert store.public_path(job.id).read_bytes() == stored
+
+
 def test_cancel_of_recovery_required_job_keeps_the_record_unchanged(tmp_path: Path) -> None:
     # Guard: cancel changes no state here, so it must not stamp updated_at either.
     store = _store(tmp_path / "queue")

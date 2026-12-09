@@ -345,7 +345,14 @@ def _tui(service: QueueService, presentation: QueuePresentation | None = None) -
                 "The cy-queue installation is missing textual; reinstall its default dependencies"
             ) from error
         raise
-    QueueApp(service, presentation=presentation or _presentation(service.identity.host_id)).run()
+    application = QueueApp(service, presentation=presentation or _presentation(service.identity.host_id))
+    # A log line on stderr would be drawn behind the interface; the application shows the
+    # same warnings as notifications instead.
+    logger.disable("cy_queue.application.queue")
+    try:
+        application.run()
+    finally:
+        logger.enable("cy_queue.application.queue")
 
 
 def _execute(arguments: argparse.Namespace) -> None:

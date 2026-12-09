@@ -330,10 +330,13 @@ def test_move_archive_and_restore_print_the_waiting_reasons_list_prints(tmp_path
     expected = reasons(service.list())
     assert expected == {first.id: "Owner worker unavailable", second.id: "Owner worker unavailable"}
 
-    assert reasons(service.move(second.id, "top", store.view().revision)) == expected
-    assert reasons(service.archive((finished.id,))) == expected
-    assert reasons(service.restore((finished.id,))) == expected
-    assert reasons(service.list()) == expected
+    moved = service.move(second.id, "top", store.view().revision)
+    archived = service.archive((finished.id,))
+    restored = service.restore((finished.id,))
+    for view in (moved, archived, restored, service.list()):
+        assert reasons(view) == expected
+        # Current values were read, so nothing has to be flagged.
+        assert view.fallback_warning is None
 
 
 def test_move_archive_and_restore_succeed_with_the_recorded_view_when_worker_records_are_unreadable(
@@ -393,6 +396,13 @@ def test_move_archive_and_restore_succeed_with_the_recorded_view_when_worker_rec
     assert store.view().archived_job_ids == ()
     for view in (moved, archived, restored):
         assert {job.waiting_reason for job in view.jobs if job.state == "pending"} == {"Recorded reason"}
+    warning = (
+        "Change applied; showing recorded waiting reasons and devices because current values are unavailable: "
+        "RuntimeError: An incompatible worker protocol stops queue admission"
+    )
+    # The view carries the same warning the log line holds, for interfaces without a visible stderr.
+    assert [view.fallback_warning for view in (moved, archived, restored)] == [warning] * 3
+    assert messages == [f"WARNING: {warning}\n"] * 3
     assert len(messages) == 3
     assert all(message.startswith("WARNING: ") for message in messages)
     assert all("An incompatible worker protocol stops queue admission" in message for message in messages)

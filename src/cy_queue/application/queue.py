@@ -147,13 +147,13 @@ class QueueService:
             return self._current(view)
         except (OSError, ValueError, RuntimeError) as error:
             # The change is already durable, so failing here would report an applied change as failed.
-            logger.warning(
+            # The command line reads the log line on stderr; the returned flag serves the TUI.
+            warning = (
                 "Change applied; showing recorded waiting reasons and devices because current values "
-                "are unavailable: {}: {}",
-                type(error).__name__,
-                error,
+                f"are unavailable: {type(error).__name__}: {error}"
             )
-            return view
+            logger.warning("{}", warning)
+            return view.model_copy(update={"fallback_warning": warning})
 
     @staticmethod
     def _visible(view: QueueView, visibility: QueueVisibility) -> QueueView:

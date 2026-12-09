@@ -24,6 +24,9 @@ JobState = Literal[
 MoveDirection = Literal["up", "down", "top", "bottom", "before", "after"]
 QueueVisibility = Literal["main", "archived", "all"]
 TERMINAL_JOB_STATES: frozenset[JobState] = frozenset({"completed", "failed", "cancelled"})
+# Every cancel text starts with the first one, so a reader needs a single rule for cancelled jobs.
+CANCELLED_ERROR = "Job was cancelled"
+CANCELLED_BEFORE_START_ERROR = f"{CANCELLED_ERROR} before its command started"
 
 
 class QueueRecord(BaseModel):
@@ -131,6 +134,8 @@ class QueueView(QueueRecord):
     jobs: tuple[PublicJob, ...]
     archived_job_ids: tuple[str, ...] = ()
     refresh_issues: tuple[QueueRefreshIssue, ...] = ()
+    # Set when a committed change is shown with recorded values because current ones were unavailable.
+    fallback_warning: str | None = None
 
 
 class ArchiveRecord(QueueRecord):

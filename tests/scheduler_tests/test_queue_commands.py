@@ -4,7 +4,7 @@ import asyncio
 import json
 import subprocess
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 from omegaconf import OmegaConf
@@ -496,3 +496,132 @@ def test_tui_moves_and_cancels_real_pending_jobs(tmp_path: Path) -> None:
 
     asyncio.run(exercise())
     assert next(job for job in service.list().jobs if job.id == jobs[1].id).state == "pending"
+
+
+_FALLBACK = (
+    "Change applied; showing recorded waiting reasons and devices because current values are unavailable: "
+    "RuntimeError: An incompatible worker protocol stops queue admission"
+)
+
+
+def _service_with_switchable_inventory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Any, list[bool]]:
+    """A real service with three jobs whose current values can be made unreadable on demand."""
+    from cy_queue.adapters.queue.identity import current_identity
+    from cy_queue.adapters.queue.inventory import QueueGPUInventory
+    from cy_queue.adapters.queue.runtime import QueueProcesses
+    from cy_queue.adapters.queue.storage import NFSQueueStore
+    from cy_queue.application.queue import QueueService
+    from cy_queue.core.queue import ResourceRequest
+    from cy_queue.entrypoints.hydra.queue_config import compose_snapshots
+
+    identity = current_identity()
+    storage = NFSQueueStore(tmp_path / "queue", identity)
+    processes = QueueProcesses(storage, identity, local_root=tmp_path / "locks")
+    service = QueueService(storage, QueueGPUInventory(), processes, identity)
+    jobs = service.submit(
+        compose_snapshots(
+            ["-m", "ground_truth=input.csv", "ultralytics.epochs=1,2,3"],
+            ResourceRequest(gpus=1),
+            project_root=tmp_path,
+        )
+    )
+    storage.update(jobs[0].id, "completed")
+    available = processes.owner_inventory
+    failing = [False]
+
+    def inventory() -> Any:
+        if failing[0]:
+            raise RuntimeError("An incompatible worker protocol stops queue admission")
+        return available()
+
+    monkeypatch.setattr(processes, "owner_inventory", inventory)
+    return service, jobs, failing
+
+
+def test_tui_notifies_when_a_committed_change_is_shown_with_recorded_values(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("textual")
+    from textual.widgets import DataTable, Select
+
+    from cy_queue.entrypoints.queue_tui import QueueApp
+
+    service, jobs, failing = _service_with_switchable_inventory(tmp_path, monkeypatch)
+    notifications: list[tuple[str, str]] = []
+
+    async def exercise() -> None:
+        application = QueueApp(service)
+        monkeypatch.setattr(
+            application,
+            "notify",
+            lambda message, *, severity="information", **_options: notifications.append((message, severity)),
+        )
+        refresh = application.refresh_queue
+
+        def act(action: str, row: int, *, unreadable: bool = True) -> None:
+            failing[0] = False
+            refresh()
+            application.query_one("#jobs", DataTable).move_cursor(row=row)
+            failing[0] = unreadable
+            getattr(application, f"action_{action}")()
+
+        # The refresh that follows every action reads current values again.
+        monkeypatch.setattr(application, "refresh_queue", lambda: failing.__setitem__(0, False))
+        async with application.run_test(size=(150, 35)) as pilot:
+            act("move_down", 1)
+            assert notifications == [(_FALLBACK, "warning")]
+            act("archive_job", 0)
+            act("restore_job", 0)
+            assert notifications == [(_FALLBACK, "warning")] * 3
+            act("move_after", 1, unreadable=False)
+            selected = application._selected()
+            assert selected is not None
+            failing[0] = True
+            application.query_one("#relative", Select).value = next(job.id for job in jobs[1:] if job.id != selected.id)
+            await pilot.pause()
+            assert notifications == [(_FALLBACK, "warning")] * 4
+            # A change shown with current values needs no notification.
+            act("move_up", 2, unreadable=False)
+            assert notifications == [(_FALLBACK, "warning")] * 4
+            await pilot.press("q")
+
+    asyncio.run(exercise())
+
+
+def test_tui_keeps_the_fallback_log_line_off_the_terminal_it_owns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("textual")
+    from loguru import logger
+
+    from cy_queue.entrypoints import queue
+    from cy_queue.entrypoints.queue_tui import QueueApp
+
+    service, jobs, failing = _service_with_switchable_inventory(tmp_path, monkeypatch)
+
+    def run_application(application: QueueApp) -> None:
+        failing[0] = True
+        assert application.service.archive((jobs[0].id,)).fallback_warning == _FALLBACK
+        failing[0] = False
+
+    monkeypatch.setattr(QueueApp, "run", run_application)
+    logged: list[str] = []
+    sink = logger.add(logged.append, format="{message}", level="WARNING")
+    try:
+        queue._tui(service)
+        assert logged == []
+        # Outside the interface the command line still gets its stderr line.
+        failing[0] = True
+        assert service.restore((jobs[0].id,)).fallback_warning == _FALLBACK
+        assert logged == [_FALLBACK + "\n"]
+
+        def crash(_application: QueueApp) -> None:
+            raise RuntimeError("interface failed")
+
+        monkeypatch.setattr(QueueApp, "run", crash)
+        with pytest.raises(RuntimeError, match="interface failed"):
+            queue._tui(service)
+        assert service.archive((jobs[0].id,)).fallback_warning == _FALLBACK
+        assert logged == [_FALLBACK + "\n"] * 2
+    finally:
+        logger.remove(sink)
