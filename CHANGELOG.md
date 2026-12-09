@@ -1,6 +1,29 @@
 # CHANGELOG
 
 
+## v0.56.0 (2026-12-09)
+
+### Bug Fixes
+
+- **clearml**: Read the names-generator word lists without importing the package
+  ([#273](https://github.com/sv-vibe/clearml-yolo/pull/273),
+  [`4c40b51`](https://github.com/sv-vibe/clearml-yolo/commit/4c40b5156b22c86acfb04e7817c180e4e5b1c777))
+
+- **clearml**: Wrap every word-list loading failure in the naming error
+  ([#273](https://github.com/sv-vibe/clearml-yolo/pull/273),
+  [`4c40b51`](https://github.com/sv-vibe/clearml-yolo/commit/4c40b5156b22c86acfb04e7817c180e4e5b1c777))
+
+### Features
+
+- **clearml**: Draw display-name suffixes from names-generator
+  ([#273](https://github.com/sv-vibe/clearml-yolo/pull/273),
+  [`4c40b51`](https://github.com/sv-vibe/clearml-yolo/commit/4c40b5156b22c86acfb04e7817c180e4e5b1c777))
+
+- **clearml**: Draw display-name suffixes from names-generator (#272)
+  ([#273](https://github.com/sv-vibe/clearml-yolo/pull/273),
+  [`4c40b51`](https://github.com/sv-vibe/clearml-yolo/commit/4c40b5156b22c86acfb04e7817c180e4e5b1c777))
+
+
 ## v0.55.1 (2026-12-09)
 
 ### Bug Fixes
