@@ -2,6 +2,8 @@
 
 How the repository is built, checked and released. What the installed commands do is in `DOCS.md`.
 
+[Current architecture decisions](DECISIONS.md) · [Feature verification plan and implementation evidence](plans/current-state.md)
+
 ## Architecture and data flow
 
 - Dependencies point inward. Import contracts classify every package and enumerate cross-adapter exceptions. Every SDK import must have an owner.

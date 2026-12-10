@@ -1,0 +1,7 @@
+# Compare checkpoints on a shared image population with frozen thresholds
+
+A score is meaningful only with its image scope, checkpoint and threshold source. CY retains background-only images and empty prediction sets, binds prediction files to checkpoint and input identity, and fits thresholds on validation before scoring test. Confidence enters preprocessing and ranking at float32 precision. A stable tie preserves the first eligible prediction during NMS. Source row identities retain the evidence behind each decision.
+
+The pinned digital-metrics interface scores operating points on prepared predictions and AP/PR on the full ranking. CY re-infers both models on the same split with common inference settings and each model’s thresholds. Precision differences are paired by image, recall by labelled object, and the per-class tests share a multiple-testing correction family. The pooled result stays separate. This yields comparable statistics even when the detectors’ original training vocabularies differ.
+
+[Metric outputs and calibration](../commands/cy-metrics.md) · [Checkpoint comparison](../commands/cy-compare.md) · [Prediction file identity](../formats/predictions.md)
