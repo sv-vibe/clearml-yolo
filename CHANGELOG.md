@@ -1,6 +1,131 @@
 # CHANGELOG
 
 
+## v0.59.0 (2026-12-11)
+
+### Bug Fixes
+
+- Integrate queue isolation, command preflight and export compatibility
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **cache**: Remove host-specific paths from controller asset identities
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **export**: Declare CUDA 13 TensorRT and check it before task creation
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **metrics**: Adopt contributor-aware scientific reporting
+  ([#305](https://github.com/sv-vibe/clearml-yolo/pull/305),
+  [`e8d4662`](https://github.com/sv-vibe/clearml-yolo/commit/e8d4662678358396a918c9ffba9971e88b5ccfe9))
+
+- **metrics**: Adopt contributor-aware tracking means from 0.12.3
+  ([#305](https://github.com/sv-vibe/clearml-yolo/pull/305),
+  [`e8d4662`](https://github.com/sv-vibe/clearml-yolo/commit/e8d4662678358396a918c9ffba9971e88b5ccfe9))
+
+- **metrics**: Use released undefined precision in reports
+  ([#305](https://github.com/sv-vibe/clearml-yolo/pull/305),
+  [`e8d4662`](https://github.com/sv-vibe/clearml-yolo/commit/e8d4662678358396a918c9ffba9971e88b5ccfe9))
+
+- **metrics**: Use released undefined precision in reports
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **preflight**: Validate direct command inputs before task creation
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **queue**: Keep the worker running when one job's private file is unusable
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **queue**: Record every cancel as a cancel
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **queue**: Require traversal for shared directory modes
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **queue**: Resolve physical GPU labels and report absent owner holds
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **queue**: Validate submitted train settings in the CY preflight
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+### Build System
+
+- Retain the metrics version validated for scientific replay
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+### Code Style
+
+- **queue**: Normalize imports in the worker command
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+### Documentation
+
+- **preflight**: Describe the rejection of inactive YOLO settings
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+### Features
+
+- **queue**: Check the host binding and directory modes in config
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+### Refactoring
+
+- Enforce architecture and configuration behavior directly
+  ([#300](https://github.com/sv-vibe/clearml-yolo/pull/300),
+  [`ffbb644`](https://github.com/sv-vibe/clearml-yolo/commit/ffbb644b4672824d419da7e7b7163fff42d914eb))
+
+- Enforce static queue imports in import-linter
+  ([#300](https://github.com/sv-vibe/clearml-yolo/pull/300),
+  [`ffbb644`](https://github.com/sv-vibe/clearml-yolo/commit/ffbb644b4672824d419da7e7b7163fff42d914eb))
+
+- Keep executable architecture and Hydra checks (#285)
+  ([#300](https://github.com/sv-vibe/clearml-yolo/pull/300),
+  [`ffbb644`](https://github.com/sv-vibe/clearml-yolo/commit/ffbb644b4672824d419da7e7b7163fff42d914eb))
+
+- Keep Hydra defaults visible at declaration sites
+  ([#300](https://github.com/sv-vibe/clearml-yolo/pull/300),
+  [`ffbb644`](https://github.com/sv-vibe/clearml-yolo/commit/ffbb644b4672824d419da7e7b7163fff42d914eb))
+
+### Testing
+
+- Discover standalone imports from actual pytest module roots
+  ([#300](https://github.com/sv-vibe/clearml-yolo/pull/300),
+  [`ffbb644`](https://github.com/sv-vibe/clearml-yolo/commit/ffbb644b4672824d419da7e7b7163fff42d914eb))
+
+- Resolve external targets in generated Hydra commands
+  ([#300](https://github.com/sv-vibe/clearml-yolo/pull/300),
+  [`ffbb644`](https://github.com/sv-vibe/clearml-yolo/commit/ffbb644b4672824d419da7e7b7163fff42d914eb))
+
+- **metrics**: Compare the two undefined rate cells as a numeric matrix
+  ([#305](https://github.com/sv-vibe/clearml-yolo/pull/305),
+  [`e8d4662`](https://github.com/sv-vibe/clearml-yolo/commit/e8d4662678358396a918c9ffba9971e88b5ccfe9))
+
+- **metrics**: Verify undefined rates and contributor-aware scientific reports
+  ([#305](https://github.com/sv-vibe/clearml-yolo/pull/305),
+  [`e8d4662`](https://github.com/sv-vibe/clearml-yolo/commit/e8d4662678358396a918c9ffba9971e88b5ccfe9))
+
+- **preflight**: Assert the direct pipeline mode before task creation
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+- **queue**: Pin when a launch record keeps a job
+  ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
+  [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
+
+
 ## v0.58.4 (2026-12-11)
 
 ### Bug Fixes
