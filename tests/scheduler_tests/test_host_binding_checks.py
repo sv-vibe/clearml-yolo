@@ -38,6 +38,8 @@ def test_shared_and_group_restricted_directories_are_accepted(tmp_path: Path, mo
 @pytest.mark.parametrize(
     ("mode", "problem"),
     [
+        (0o760, "members of its group cannot traverse it"),
+        (0o1776, "other users cannot traverse it"),
         (0o755, "only its owner can write to it"),
         (0o700, "only its owner can write to it"),
         (0o1755, "only its owner can write to it"),

@@ -44,10 +44,16 @@ def require_shared_directory(path: Path, label: str) -> None:
     if not stat.S_ISDIR(status.st_mode):
         raise RuntimeError(f"{label} is not a directory: {path}")
     mode = stat.S_IMODE(status.st_mode)
+    problem = ""
     if mode & stat.S_IWOTH:
-        problem = "" if mode & stat.S_ISVTX else "every user can write to it, but it lacks the sticky bit"
-    else:
-        problem = "" if mode & stat.S_IWGRP else "only its owner can write to it"
+        if not mode & stat.S_IXOTH:
+            problem = "other users cannot traverse it"
+        elif not mode & stat.S_ISVTX:
+            problem = "every user can write to it, but it lacks the sticky bit"
+    elif not mode & stat.S_IWGRP:
+        problem = "only its owner can write to it"
+    elif not mode & stat.S_IXGRP:
+        problem = "members of its group cannot traverse it"
     if problem:
         raise RuntimeError(
             f"{label} {path} has mode {mode:04o}: {problem}; every queue user needs it shared, "
