@@ -222,7 +222,16 @@ def test_fresh_reserved_class_preserves_both_outputs_and_historical_footer_is_ex
     assert dev.read_bytes() == b"old"
     assert not business.exists()
 
-    historical = pd.concat([frame.iloc[[0]], frame.iloc[[0]].assign(Класс="second", f1_score=0.5), frame.iloc[[1]]])
+    frame.to_excel(path, index=False)
+    with pytest.raises(ValueError, match=r"Среднее.*Rename"):
+        build_reports(path, path, dev, business, None)
+    assert dev.read_bytes() == b"old"
+    assert not business.exists()
+
+    second = frame.iloc[[0]].assign(Класс="second", f1_score=0.5)
+    footer = frame.iloc[[0]].assign(Класс="Среднее", f1_score=0.7)
+    footer[TRAIN_COLUMN] = "NA"
+    historical = pd.concat([frame.iloc[[0]], second, footer])
     historical.to_excel(path, index=False)
     dev.unlink()
     assert build_reports(path, path, dev, business, None) == ()
