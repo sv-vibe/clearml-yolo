@@ -1,6 +1,6 @@
 [project]
 name = "cy-training-pipelines"
-version = "0.57.5"
+version = "0.58.0"
 description = "Composable hydra-zen apps for native detector training, inference, metrics and comparison reports"
 dynamic = ["readme"]
 license = "MIT"
