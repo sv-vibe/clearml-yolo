@@ -7,7 +7,6 @@ import re
 import sys
 from collections.abc import Sequence
 from importlib.metadata import distributions, version
-from importlib.util import find_spec
 from pathlib import Path
 
 from omegaconf import OmegaConf
@@ -33,19 +32,7 @@ def package_identity() -> str:
     environment = sorted((item.metadata["Name"], item.version) for item in distributions())
     digest.update(json.dumps(environment).encode())
     digest.update(version("cy-training-pipelines").encode())
-    for module in ("clearml_yolo", "cy_queue"):
-        digest.update(module.encode())
-        spec = find_spec(module)
-        if spec is None or spec.origin is None:
-            raise RuntimeError(f"Cannot locate installed module {module}")
-        root = Path(spec.origin).resolve().parent
-        for source in sorted(root.rglob("*")):
-            if not source.is_file() or "__pycache__" in source.parts:
-                continue
-            digest.update(source.relative_to(root).as_posix().encode())
-            digest.update(b"\0")
-            digest.update(hashlib.sha256(source.read_bytes()).digest())
-    return f"cy-merged-v1:{digest.hexdigest()}"
+    return f"cy-merged-v2:{digest.hexdigest()}"
 
 
 def validate_snapshot(snapshot: JobSnapshot) -> None:
@@ -53,6 +40,11 @@ def validate_snapshot(snapshot: JobSnapshot) -> None:
         raise ValueError(
             "Queued snapshot belongs to a separate CY and cy-queue installation; "
             "drain it using the original installation or cancel and resubmit"
+        )
+    if snapshot.package_identity.startswith("cy-merged-v1:"):
+        raise ValueError(
+            f"Queued snapshot {snapshot.label!r} uses a legacy source hash. Cancel it and rerun cy-queue submit "
+            "with the installed cy-training-pipelines version."
         )
     if snapshot.package_version != version("cy-training-pipelines"):
         raise ValueError("Queued package version changed; resubmit with the current installation")

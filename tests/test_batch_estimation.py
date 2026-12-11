@@ -559,3 +559,10 @@ def test_ordinary_settings_stay_readable_by_pre_force_strict_readers() -> None:
     PreForceSettings.model_validate_json(ordinary)
     assert SearchSettings.model_validate_json(ordinary) == SearchSettings()
     assert json.loads(SearchSettings(force=True).model_dump_json())["force"] is True
+
+
+def test_old_source_hashed_profile_requires_regeneration() -> None:
+    values = _profile().model_dump()
+    values["implementation_revision"] = "batch-v1:" + "a" * 64
+    with pytest.raises(ValueError, match=r"legacy source hash.*cy-batch-estimate"):
+        TrainingProfile.model_validate(values)

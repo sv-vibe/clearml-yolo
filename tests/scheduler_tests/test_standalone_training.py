@@ -53,7 +53,7 @@ def test_identity_requires_only_the_owning_distribution(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(queue_config, "version", owning_version)
     baseline = queue_config.package_identity()
-    assert baseline.startswith("cy-merged-v1:")
+    assert baseline.startswith("cy-merged-v2:")
     monkeypatch.setattr(queue_config, "version", lambda _name: "0.53.0")
     assert queue_config.package_identity() != baseline
 
@@ -76,6 +76,9 @@ def test_alias_presence_is_part_of_the_environment_identity(tmp_path: Path, monk
 
 def test_legacy_split_install_identity_requires_explicit_resubmission(tmp_path: Path) -> None:
     snapshot = compose_snapshots(["ground_truth=input.csv"], ResourceRequest(gpus=1), project_root=tmp_path)[0]
+    previous = snapshot.model_copy(update={"package_identity": "cy-merged-v1:" + "a" * 64})
+    with pytest.raises(ValueError, match=r"legacy source hash.*cy-queue submit"):
+        validate_snapshot(previous)
     for old_version in (snapshot.package_version, "0.1.0"):
         legacy = snapshot.model_copy(update={"package_version": old_version, "package_identity": "a" * 64})
         with pytest.raises(ValueError, match=r"separate CY and cy-queue installation.*resubmit"):
@@ -140,49 +143,18 @@ entry.load()()
     assert "usage: cy-queue" in result.stdout
 
 
-@pytest.mark.parametrize("package", ["clearml_yolo", "cy_queue"])
-@pytest.mark.parametrize("asset", ["runtime.py", "manifest.json"])
-def test_installation_identity_detects_code_and_packaged_data_in_either_package(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, package: str, asset: str
-) -> None:
-    from importlib.machinery import ModuleSpec
-
+def test_identity_uses_installed_version_without_reading_sources(monkeypatch: pytest.MonkeyPatch) -> None:
     from cy_queue.entrypoints.hydra import queue_config
 
-    for name in ("clearml_yolo", "cy_queue"):
-        folder = tmp_path / name
-        folder.mkdir()
-        (folder / "__init__.py").write_text("")
-        (folder / "runtime.py").write_text("VALUE = 1\n")
-        (folder / "manifest.json").write_text('{"revision":"approved"}')
+    def reject_scan(*_args: object) -> None:
+        pytest.fail("Package identity must not scan source files")
 
-    def locate(name: str) -> ModuleSpec:
-        return ModuleSpec(name, loader=None, origin=str(tmp_path / name / "__init__.py"))
-
-    monkeypatch.setattr(queue_config, "find_spec", locate)
-    baseline = queue_config.package_identity()
-    (tmp_path / package / asset).write_text("changed installation bytes")
-    assert queue_config.package_identity() != baseline
-
-
-def test_installation_identity_ignores_generated_python_bytecode(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from importlib.machinery import ModuleSpec
-
-    from cy_queue.entrypoints.hydra import queue_config
-
-    (tmp_path / "__init__.py").write_text("")
-    monkeypatch.setattr(
-        queue_config,
-        "find_spec",
-        lambda name: ModuleSpec(name, loader=None, origin=str(tmp_path / "__init__.py")),
-    )
-    baseline = queue_config.package_identity()
-    cache = tmp_path / "__pycache__"
-    cache.mkdir()
-    (cache / "runtime.cpython-312.pyc").write_bytes(b"cached code")
-    assert queue_config.package_identity() == baseline
+    monkeypatch.setattr(Path, "rglob", reject_scan)
+    monkeypatch.setattr(queue_config, "version", lambda _: "1.0")
+    original = queue_config.package_identity()
+    assert queue_config.package_identity() == original
+    monkeypatch.setattr(queue_config, "version", lambda _: "1.1")
+    assert queue_config.package_identity() != original
 
 
 @pytest.mark.parametrize("missing", ["ground_truth", "ultralytics", "clearml"])
