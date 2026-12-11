@@ -98,6 +98,7 @@ def test_one_archive_scan_for_two_members_and_new_scan_on_independent_restore(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from clearml_yolo.adapters.assets import preparation, validation
+    from clearml_yolo.adapters.storage.filesystem import file_sha256
 
     first, manifest, archive = fixture_bundle(tmp_path)
     second = first.model_copy(update={"filename": "other.pt", "preset": "other"})
@@ -124,11 +125,10 @@ def test_one_archive_scan_for_two_members_and_new_scan_on_independent_restore(
         bundles, "download", lambda url, destination, **kwargs: destination.write_bytes(archive.read_bytes())
     )
     scans: list[Path] = []
-    original = bundles.file_sha256
 
     def hash_file(path: Path) -> str:
         scans.append(path)
-        return original(path)
+        return file_sha256(path)
 
     monkeypatch.setattr(bundles, "file_sha256", hash_file)
     monkeypatch.setattr(validation, "file_sha256", hash_file)
