@@ -11,7 +11,7 @@ from clearml_yolo.adapters.assets.execution import prepare_model_assets
 from clearml_yolo.adapters.clearml.session import active_task, publish_model_assets
 from clearml_yolo.adapters.storage.checkpoint import bind_checkpoint, read_checkpoint_descriptor
 from clearml_yolo.adapters.storage.filesystem import write_path
-from clearml_yolo.adapters.storage.identity import checkpoint_sha256
+from clearml_yolo.adapters.storage.identity import CheckpointDigest, checkpoint_sha256
 from clearml_yolo.adapters.yolo.config import (
     native_defaults,
     prediction_defaults,
@@ -477,9 +477,10 @@ class DetectorRunner:
         with training_publication(task):
             self.write_native_yaml(output / "native_train.yaml", effective, "train")
             record_detector_arguments(task, effective)
-            descriptor = bind_checkpoint(result.weights, result.metadata)
+            materialized = CheckpointDigest()
+            descriptor = bind_checkpoint(result.weights, result.metadata, materialized=materialized)
             register_population_counts(task, result.weights, population_counts(prepared.ground_truth))
-            publish_detector_model(task, result.weights, descriptor, str(settings["name"]))
+            publish_detector_model(task, result.weights, descriptor, str(settings["name"]), materialized)
         return TrainResult(
             weights=result.weights,
             save_dir=output,

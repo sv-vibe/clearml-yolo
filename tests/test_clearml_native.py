@@ -40,12 +40,7 @@ class _NativeModel:
         return getattr(self._record, name)
 
     def get_local_copy(self, **kwargs: Any) -> str:
-        assert kwargs == {
-            "extract_archive": False,
-            "raise_on_error": True,
-            "force_download": True,
-        }
-        return str(self._record.local)
+        pytest.fail(f"Publication must not download model bytes: {kwargs}")
 
     def get_all_metadata(self) -> dict[str, dict[str, str]]:
         return self._record.metadata
@@ -225,18 +220,6 @@ def test_finalize_rejects_failed_native_upload_placeholder(
         finalize_native_model(task, model, trainer, "yolo11n.pt")
 
 
-def test_finalize_rejects_a_download_that_does_not_match_best(
-    native_sdk: tuple[_Task, _Record, Path], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    task, record, checkpoint = native_sdk
-    record.local.write_bytes(b"different")
-    monkeypatch.setattr("clearml_yolo.adapters.clearml.native.register_model_barrier", lambda *_args: None)
-    model, trainer = _training_objects(checkpoint)
-
-    with pytest.raises(NativeModelError, match="does not match"):
-        finalize_native_model(task, model, trainer, "yolo11n.pt")
-
-
 def test_finalize_rejects_metadata_update_failure(
     native_sdk: tuple[_Task, _Record, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -353,7 +336,7 @@ def test_finalize_requires_confirmed_flush(
         finalize_native_model(task, model, trainer, "yolo11n.pt")
 
 
-def test_completion_barrier_rechecks_downloaded_best_bytes(
+def test_completion_barrier_rechecks_registered_model_metadata(
     native_sdk: tuple[_Task, _Record, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     task, record, checkpoint = native_sdk
@@ -365,9 +348,8 @@ def test_completion_barrier_rechecks_downloaded_best_bytes(
     model, trainer = _training_objects(checkpoint)
     finalize_native_model(task, model, trainer, "yolo11n.pt")
 
-    record.local.write_bytes(b"changed-after-finalization")
-
-    with pytest.raises(NativeModelError, match="does not match"):
+    record.metadata["clearml_yolo_checkpoint_sha256"]["value"] = "changed"
+    with pytest.raises(NativeModelError):
         barriers[0]()
     assert checkpoint.read_bytes() == b"checkpoint"
 
