@@ -170,6 +170,7 @@ def _publish(
     spec = huggingface_backbone_asset(preset)
     # Generic Hub requests also serve alternate representations. This conversion
     # has one frozen source representation and therefore rechecks its full pin.
+    before = source.path.stat()
     digest = validate_asset(source.path, spec)
     if digest != source.sha256 or source.revision != spec.revision or source.revision is None:
         raise ValueError("DINOv3 source provenance differs from its pinned content")
@@ -188,7 +189,8 @@ def _publish(
     with FileLock(str(path) + ".lock", timeout=1260):
         native = _native_model(preset, source_dir)
         tensors = load_file(source.path, device="cpu")
-        if _sha256(source.path) != digest:
+        after = source.path.stat()
+        if (before.st_dev, before.st_ino, before.st_ctime_ns) != (after.st_dev, after.st_ino, after.st_ctime_ns):
             raise ValueError("DINOv3 source changed during conversion")
         expected = native_state(tensors, preset, native)
         cached = _cached(path, receipt, expected, native, derivation)
