@@ -401,7 +401,8 @@ def _list_saved(selections: str | None, requested_size: int | None) -> None:
     table = store.load()
     attempts = FileBatchEstimateStore().read().cases
     selected = {model.selection for model in models}
-    sizes = {row.image_size for row in (*table.entries, *table.failures) if row.model in selected}
+    sizes = {entry.image_size for entry in table.entries if entry.model in selected}
+    sizes.update(failure.image_size for failure in table.failures if failure.model in selected)
     sizes.update(case.profile.nominal_size[0] for case in attempts if case.profile.model.selection in selected)
     displayed: tuple[int | None, ...] = (
         (requested_size,) if requested_size is not None else tuple(sorted(sizes)) or (None,)
