@@ -1,6 +1,35 @@
 # CHANGELOG
 
 
+## v0.57.2 (2026-12-11)
+
+### Bug Fixes
+
+- **batch**: Report capacity per image size and explain unavailable GPUs
+  ([#292](https://github.com/sv-vibe/clearml-yolo/pull/292),
+  [`f1f09e9`](https://github.com/sv-vibe/clearml-yolo/commit/f1f09e9d0547810778f081edf5a5f392feeeef18))
+
+- **batch**: Report coverage per size and explain unavailable GPUs
+  ([#292](https://github.com/sv-vibe/clearml-yolo/pull/292),
+  [`f1f09e9`](https://github.com/sv-vibe/clearml-yolo/commit/f1f09e9d0547810778f081edf5a5f392feeeef18))
+
+- **evaluation**: Reject reserved report labels and isolate Hydra help tests
+  ([#291](https://github.com/sv-vibe/clearml-yolo/pull/291),
+  [`162e69a`](https://github.com/sv-vibe/clearml-yolo/commit/162e69a58097cc277b376b4db5458cbf55651018))
+
+### Documentation
+
+- **batch**: Describe background utilization on desktop and WSL GPUs
+  ([#292](https://github.com/sv-vibe/clearml-yolo/pull/292),
+  [`f1f09e9`](https://github.com/sv-vibe/clearml-yolo/commit/f1f09e9d0547810778f081edf5a5f392feeeef18))
+
+### Testing
+
+- **batch**: Use measured capacity in the size-filter regression
+  ([#292](https://github.com/sv-vibe/clearml-yolo/pull/292),
+  [`f1f09e9`](https://github.com/sv-vibe/clearml-yolo/commit/f1f09e9d0547810778f081edf5a5f392feeeef18))
+
+
 ## v0.57.1 (2026-12-11)
 
 ### Bug Fixes
