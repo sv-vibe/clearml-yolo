@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 
+from clearml_yolo.adapters.runtime import gpu_inventory
 from clearml_yolo.adapters.runtime.gpu_inventory import GPUDevice
 from clearml_yolo.adapters.storage.batch_estimates import FileBatchEstimateStore
 from clearml_yolo.adapters.storage.batch_sizes import BatchSizeStore
@@ -517,17 +518,11 @@ def test_force_reaches_case_worker_and_reports_cached_and_extrapolated_sources(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     probe, _ = _install(monkeypatch)
-    observed: list[bool] = []
-
-    def preflight(devices: tuple[GPUDevice, ...], *, force: bool = False) -> None:
-        observed.append(force)
-        if not force:
-            raise RuntimeError("GPU has unattributed activity")
-
-    monkeypatch.setattr(cli, "require_idle", preflight)
+    state = gpu_inventory.GPUState(70, 65, frozenset({42}), free_bytes=30)
+    monkeypatch.setattr(gpu_inventory, "gpu_states", lambda: {gpu.uuid: state for gpu in _available_devices()})
+    monkeypatch.setattr(cli, "require_idle", gpu_inventory.require_idle)
     arguments = ["--imgsz", "640", "--models", "yolo11n", "--search-limit", "8", "--force"]
     cli.main(arguments)
-    assert observed == [True]
     assert FileBatchEstimateStore().read().cases[0].settings.force
     calls = probe.calls
     output = capsys.readouterr().out

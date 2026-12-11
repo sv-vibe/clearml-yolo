@@ -151,7 +151,7 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
             ("--force",),
             {
                 "action": "store_true",
-                "help": ("allow unattributed GPU activity; retain telemetry and foreign-process checks"),
+                "help": "measure with background GPU processes and utilization; include their memory usage",
             },
         ),
         OptionDeclaration(
