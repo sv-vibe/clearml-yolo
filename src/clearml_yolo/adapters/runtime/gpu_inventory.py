@@ -148,14 +148,17 @@ def require_idle(devices: tuple[GPUDevice, ...], *, force: bool = False) -> tupl
         active = []
         for device in devices:
             state = states.get(device.uuid)
-            if state is None or state.pids:
-                raise RuntimeError(f"GPU {device.index} is busy or its telemetry is unavailable")
+            if state is None:
+                raise RuntimeError(f"GPU {device.index} telemetry is unavailable")
+            if state.pids:
+                raise RuntimeError(f"GPU {device.index} is busy with compute processes: {sorted(state.pids)}")
             if state.utilization and not force:
-                active.append(device.index)
+                active.append((device.index, state.utilization))
         if not active:
             return tuple(states[device.uuid].used_for(device.total_memory_bytes) for device in devices)
         if time.monotonic() >= deadline:
-            raise RuntimeError(f"GPU {active[0]} is busy or its telemetry is unavailable")
+            index, utilization = active[0]
+            raise RuntimeError(f"GPU {index} is busy with observed utilization {utilization}%")
         time.sleep(0.1)
 
 

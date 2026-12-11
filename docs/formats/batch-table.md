@@ -77,9 +77,11 @@ cy-batch-estimate --list --models ultralytics/yolo11n,ultralytics/yolo11s
 Editable table coverage across recorded GPUs and image sizes; no CUDA required.
 MODEL	STATUS	REASON	CONTEXT
 ultralytics/yolo11n	covered	Editable table entry	NVIDIA GeForce RTX 4090 [24 GiB]; imgsz=640; per_gpu_batch=64; manual
-ultralytics/yolo11n	covered	Editable table entry	NVIDIA GeForce RTX 4090 [24 GiB]; imgsz=1024; per_gpu_batch=16; manual
 ultralytics/yolo11s	covered	Editable table entry	NVIDIA GeForce RTX 4090 [24 GiB]; imgsz=640; per_gpu_batch=32; manual
-Summary: selected=2	covered=2	missing=0
+Summary: selected=2	covered=2	missing=0	imgsz=640
+ultralytics/yolo11n	covered	Editable table entry	NVIDIA GeForce RTX 4090 [24 GiB]; imgsz=1024; per_gpu_batch=16; manual
+ultralytics/yolo11s	not_attempted	No table entry or known capacity failure	imgsz=1024
+Summary: selected=2	covered=1	missing=1	imgsz=1024
 Results: /workspace/project/.config/clearml-yolo/batch-sizes.yaml
 ```
 

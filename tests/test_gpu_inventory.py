@@ -156,7 +156,7 @@ def test_idle_preflight_remains_bounded_when_unidentified_activity_persists(
     monkeypatch.setattr(time, "monotonic", lambda: elapsed)
     monkeypatch.setattr(time, "sleep", sleep)
     monkeypatch.setattr(gpu, "gpu_states", lambda: {"GPU-test": gpu.GPUState(10, 30, frozenset(), free_bytes=90)})
-    with pytest.raises(RuntimeError, match="GPU 0 is busy"):
+    with pytest.raises(RuntimeError, match="GPU 0 is busy with observed utilization 30%"):
         gpu.require_idle((_device(),))
     assert 2 <= elapsed < 2.1
     assert delays
@@ -229,7 +229,7 @@ def test_force_still_rejects_foreign_compute_and_missing_telemetry(
 ) -> None:
     states = {} if missing else {"GPU-test": gpu.GPUState(70, 65, frozenset({42}), free_bytes=30)}
     monkeypatch.setattr(gpu, "gpu_states", lambda: states)
-    with pytest.raises(RuntimeError, match=r"busy|unavailable"):
+    with pytest.raises(RuntimeError, match="telemetry is unavailable" if missing else r"compute processes: \[42\]"):
         gpu.require_idle((_device(),), force=True)
     with pytest.raises(RuntimeError, match=r"foreign PIDs|telemetry disappeared"):
         gpu.monitor_devices((_device(),), lambda: (10,), force=True)

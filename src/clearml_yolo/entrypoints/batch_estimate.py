@@ -381,7 +381,7 @@ def _list_arguments(argument_parser: argparse.ArgumentParser, tokens: Sequence[s
         flag
         for option in OPTION_DECLARATIONS["cy-batch-estimate"]
         for flag in option.flags
-        if flag not in {"--list", "--models", "--help", "-h"}
+        if flag not in {"--list", "--models", "--imgsz", "--help", "-h"}
     )
     for token in tokens:
         name = token.partition("=")[0]
@@ -395,40 +395,61 @@ def _cell(value: str) -> str:
     return "".join(char if char.isprintable() else ascii(char)[1:-1] for char in encoded)
 
 
-def _list_saved(selections: str | None) -> None:
+def _list_saved(selections: str | None, requested_size: int | None) -> None:
     models = select_models(tuple(value.strip() for value in selections.split(",")) if selections is not None else None)
     store = BatchSizeStore()
     table = store.load()
     attempts = FileBatchEstimateStore().read().cases
-    covered = 0
+    selected = {model.selection for model in models}
+    sizes = {row.image_size for row in (*table.entries, *table.failures) if row.model in selected}
+    sizes.update(case.profile.nominal_size[0] for case in attempts if case.profile.model.selection in selected)
+    displayed: tuple[int | None, ...] = (
+        (requested_size,) if requested_size is not None else tuple(sorted(sizes)) or (None,)
+    )
     sys.stdout.write(
         "Editable table coverage across recorded GPUs and image sizes; no CUDA required.\n"
         "MODEL\tSTATUS\tREASON\tCONTEXT\n"
     )
-    for model in (model for model in select_models() if model in models):
-        entries = tuple(entry for entry in table.entries if entry.model == model.selection)
-        failures = tuple(failure for failure in table.failures if failure.model == model.selection)
-        unsuccessful = tuple(
-            case for case in attempts if case.profile.model.selection == model.selection and case.status == "failed"
-        )
-        covered += bool(entries)
-        for entry in entries:
-            context = (
-                f"{entry.gpu_label}; imgsz={entry.image_size}; per_gpu_batch={entry.per_gpu_batch}; {entry.origin}"
+    for size in displayed:
+        covered = 0
+        for model in (model for model in select_models() if model in models):
+            entries = tuple(
+                entry for entry in table.entries if entry.model == model.selection and entry.image_size == size
             )
-            sys.stdout.write(f"{model.selection}\tcovered\tEditable table entry\t{_cell(context)}\n")
-        for failure in failures:
-            context = f"{failure.gpu_name} ({failure.total_memory_bytes} bytes); imgsz={failure.image_size}"
-            sys.stdout.write(f"{model.selection}\tno_capacity\tConfirmed capacity failure\t{_cell(context)}\n")
-        for case in unsuccessful:
-            context = f"imgsz={case.profile.nominal_size[0]}; GPUs={','.join(gpu.name for gpu in case.profile.gpus)}"
-            sys.stdout.write(f"{model.selection}\tfailed\t{_cell(estimate_diagnostic(case))}\t{_cell(context)}\n")
-        if not entries and not failures and not unsuccessful:
-            sys.stdout.write(f"{model.selection}\tnot_attempted\tNo table entry or known capacity failure\t-\n")
-    sys.stdout.write(
-        f"Summary: selected={len(models)}\tcovered={covered}\tmissing={len(models) - covered}"
-        f"\nResults: {_cell(str(store.path))}\n"
-    )
+            failures = tuple(
+                failure for failure in table.failures if failure.model == model.selection and failure.image_size == size
+            )
+            unsuccessful = tuple(
+                case
+                for case in attempts
+                if case.profile.model.selection == model.selection
+                and case.status == "failed"
+                and case.profile.nominal_size[0] == size
+            )
+            covered += bool(entries)
+            for entry in entries:
+                context = (
+                    f"{entry.gpu_label}; imgsz={entry.image_size}; per_gpu_batch={entry.per_gpu_batch}; {entry.origin}"
+                )
+                sys.stdout.write(f"{model.selection}\tcovered\tEditable table entry\t{_cell(context)}\n")
+            for failure in failures:
+                context = f"{failure.gpu_name} ({failure.total_memory_bytes} bytes); imgsz={failure.image_size}"
+                sys.stdout.write(f"{model.selection}\tno_capacity\tConfirmed capacity failure\t{_cell(context)}\n")
+            for case in unsuccessful:
+                context = (
+                    f"imgsz={case.profile.nominal_size[0]}; GPUs={','.join(gpu.name for gpu in case.profile.gpus)}"
+                )
+                sys.stdout.write(f"{model.selection}\tfailed\t{_cell(estimate_diagnostic(case))}\t{_cell(context)}\n")
+            if not entries and not failures and not unsuccessful:
+                sys.stdout.write(
+                    f"{model.selection}\tnot_attempted\tNo table entry or known capacity failure"
+                    f"\timgsz={size or 'unknown'}\n"
+                )
+        sys.stdout.write(
+            f"Summary: selected={len(models)}\tcovered={covered}\tmissing={len(models) - covered}"
+            f"\timgsz={size or 'unknown'}\n"
+        )
+    sys.stdout.write(f"Results: {_cell(str(store.path))}\n")
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -438,7 +459,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     try:
         if arguments.list:
             _list_arguments(argument_parser, tokens)
-            _list_saved(arguments.models)
+            _list_saved(arguments.models, arguments.imgsz)
             return
         if arguments.imgsz is None:
             argument_parser.error("--imgsz is required unless --list is used")

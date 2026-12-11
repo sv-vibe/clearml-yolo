@@ -33,8 +33,8 @@ cy-batch-estimate [-h] [--list] [--imgsz IMGSZ] [--objects-per-image OBJECTS_PER
 
 | Аргумент | По умолчанию | Описание |
 | --- | --- | --- |
-| `--list` | выключен | Показать покрытие таблицы и известные неудачи, не измеряя. Совместим только с `--models`. |
-| `--imgsz` | — | Сторона квадратного изображения для измерения, целое больше 0. Обязателен без `--list`. |
+| `--list` | выключен | Показать покрытие таблицы и известные неудачи, не измеряя. Совместим с фильтрами `--models` и `--imgsz`. |
+| `--imgsz` | — | Сторона квадратного изображения для измерения, целое больше 0. Обязателен при измерении. В режиме `--list` ограничивает отчёт указанным размером. |
 | `--models` | все модели | Модели через запятую: `backend/preset` или для Ultralytics короткое имя (`yolo11n`, `yolo11n.pt`, `ultralytics/yolo11n`). С этим флагом выбранные модели измеряются заново, даже если запись есть. Без него заполняются только пропуски таблицы. |
 | `--devices` | все видимые GPU | Логические индексы видимых CUDA-устройств через запятую, уникальные и неотрицательные. Порядок задаёт «первые N GPU» для `--gpu-counts`. |
 | `--gpu-counts` | от 1 до числа выбранных GPU | Для каких количеств первых выбранных GPU печатать рекомендацию. Каждое значение от 1 до числа выбранных GPU. Отдельных измерений не запускает. |
@@ -52,7 +52,7 @@ cy-batch-estimate [-h] [--list] [--imgsz IMGSZ] [--objects-per-image OBJECTS_PER
 ### `--list`
 
 1. Команда читает из рабочего каталога ([workspace](../../GLOSSARY.md#workspace)) таблицу batch size `CY_HOME/.config/clearml-yolo/batch-sizes.yaml` и результаты прежних измерений `CY_HOME/.config/clearml-yolo/batch-estimates.json` (см. [Рабочий каталог](../workspace.md)). Отсутствующий файл считается пустым.
-2. Для каждой выбранной модели она печатает записи таблицы, подтверждённые случаи «не помещается», неудачные измерения или `not_attempted`.
+2. Команда группирует результаты по размеру изображения и печатает отдельную строку `Summary` для каждого размера. При `--imgsz` выводится только запрошенный размер, даже если его ещё не измеряли. Для каждой выбранной модели она печатает записи таблицы, подтверждённые случаи «не помещается», неудачные измерения или `not_attempted`.
 
 GPU, CUDA и `nvidia-smi` не нужны.
 
@@ -74,9 +74,9 @@ GPU, CUDA и `nvidia-smi` не нужны.
 ```text
 Editable table coverage across recorded GPUs and image sizes; no CUDA required.
 MODEL	STATUS	REASON	CONTEXT
-ultralytics/yolo11n	not_attempted	No table entry or known capacity failure	-
-rfdetr/small	not_attempted	No table entry or known capacity failure	-
-Summary: selected=2	covered=0	missing=2
+ultralytics/yolo11n	not_attempted	No table entry or known capacity failure	imgsz=unknown
+rfdetr/small	not_attempted	No table entry or known capacity failure	imgsz=unknown
+Summary: selected=2	covered=0	missing=2	imgsz=unknown
 Results: /workspace/project/.config/clearml-yolo/batch-sizes.yaml
 ```
 
@@ -113,10 +113,10 @@ cy-batch-estimate: error: --imgsz is required unless --list is used
 Добавьте `--imgsz` или `--list`.
 
 ```text
-cy-batch-estimate: error: --imgsz cannot be used with --list
+cy-batch-estimate: error: --devices cannot be used with --list
 ```
 
-С `--list` допустим только `--models`. Та же ошибка для любого флага измерения, даже со значением по умолчанию.
+С `--list` допустимы `--models` и `--imgsz`: для каждого размера выводится отдельная строка Summary. Та же ошибка для любого флага измерения, даже со значением по умолчанию.
 
 ```text
 cy-batch-estimate: error: Unknown estimator model 'bogus'
@@ -171,7 +171,9 @@ cy-batch-estimate: error: Visible CUDA device lacks whole-GPU telemetry (MIG uns
 
 GPU в режиме MIG не поддерживаются.
 
-`No idle selected GPU for <GPU>: GPU <N> is busy or its telemetry is unavailable` в строке неудачного измерения означает, что GPU занята. Дождитесь освобождения или, если загрузка не связана с чужими процессами, добавьте `--force`.
+На GPU, которая обслуживает рабочий стол, загрузка может оставаться ненулевой. В WSL список процессов может не показывать приложения Windows. Если чужих вычислительных процессов не видно и фоновая нагрузка допустима, для измерения можно указать `--force`. Запись получит метку `forced/background-sensitive`.
+
+`GPU <N> is busy with compute processes` перечисляет PID чужих процессов. Дождитесь их завершения. При сообщении `GPU <N> is busy with observed utilization <U>%` можно задать `--force`, если фоновая нагрузка допустима. При `GPU <N> telemetry is unavailable` восстановите телеметрию: без неё измерение недоступно и с `--force`.
 
 `Invalid batch size table <путь>; repair it before retrying; file preserved` и `Invalid batch estimate catalogue <путь>; preserve or repair this file before retrying. Existing evidence has not been overwritten.` означают, что файл испорчен. Исправьте таблицу по описанию [формата](../formats/batch-table.md).
 
