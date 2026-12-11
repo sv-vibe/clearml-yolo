@@ -224,12 +224,10 @@ def _matches(spec: AssetSpec, asset: BundleAsset) -> bool:
     )
 
 
-def _flat_ready(spec: AssetSpec, path: Path, asset: BundleAsset) -> ResolvedAsset | None:
+def _flat_ready(spec: AssetSpec, path: Path) -> ResolvedAsset | None:
     try:
         digest = validate_asset(path, spec)
     except (OSError, ValueError, TypeError, tarfile.TarError, zipfile.BadZipFile):
-        return None
-    if digest != asset.sha256 or path.stat().st_size != asset.size:
         return None
     return ResolvedAsset(
         canonical_url=spec.canonical_url,
@@ -250,7 +248,7 @@ def _seed(spec: AssetSpec, manifest: BundleManifest) -> ResolvedAsset:
     if spec.hub is not None:
         if (ready := ready_bundle_record(spec)) is not None:
             return ready
-    elif (ready := _flat_ready(spec, asset_destination(spec), asset)) is not None:
+    elif (ready := _flat_ready(spec, asset_destination(spec))) is not None:
         return ready
     record = next(item for item in manifest.archives if item.name == asset.archive)
     path = _archive_path(manifest, record)
@@ -270,7 +268,7 @@ def _seed(spec: AssetSpec, manifest: BundleManifest) -> ResolvedAsset:
         destination = asset_destination(spec)
         destination.parent.mkdir(parents=True, exist_ok=True)
         with FileLock(str(destination) + ".lock", timeout=1260):
-            if (ready := _flat_ready(spec, destination, asset)) is not None:
+            if (ready := _flat_ready(spec, destination)) is not None:
                 return ready
 
             def validate_staging(item: Path) -> str:
