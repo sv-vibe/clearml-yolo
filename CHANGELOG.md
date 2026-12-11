@@ -1,6 +1,25 @@
 # CHANGELOG
 
 
+## v0.58.3 (2026-12-11)
+
+### Performance Improvements
+
+- Avoid repeated input digests in prediction and conversion
+  ([#298](https://github.com/sv-vibe/clearml-yolo/pull/298),
+  [`6c41bc4`](https://github.com/sv-vibe/clearml-yolo/commit/6c41bc4765c33455f7ff4f9022278c17c6247b60))
+
+- Remove redundant file scans in prediction, conversion and export (#283)
+  ([#298](https://github.com/sv-vibe/clearml-yolo/pull/298),
+  [`6c41bc4`](https://github.com/sv-vibe/clearml-yolo/commit/6c41bc4765c33455f7ff4f9022278c17c6247b60))
+
+### Testing
+
+- Use public digest helper for conversion read counts
+  ([#298](https://github.com/sv-vibe/clearml-yolo/pull/298),
+  [`6c41bc4`](https://github.com/sv-vibe/clearml-yolo/commit/6c41bc4765c33455f7ff4f9022278c17c6247b60))
+
+
 ## v0.58.2 (2026-12-11)
 
 ### Performance Improvements
