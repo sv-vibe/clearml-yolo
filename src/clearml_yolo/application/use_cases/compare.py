@@ -10,6 +10,7 @@ __all__ = [
 ]
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -525,18 +526,17 @@ def reject_owned_prediction_overrides(ultralytics_predict: dict[str, Any] | None
         )
 
 
-def _native_inference(
+def comparison_inference(
     inference: dict[str, Any],
     ultralytics_predict: dict[str, Any] | None,
-    *,
-    deps: WorkflowDependencies,
+    normalize: Callable[[dict[str, Any]], dict[str, Any]],
 ) -> InferenceConfig:
-    """Adapt public native groups to paired comparison's internal settings."""
+    """Validate paired inference with the selected model's native settings."""
     reject_owned_prediction_overrides(ultralytics_predict)
     unknown = set(inference) - {"reuse_existing", "image_name"}
     if unknown:
         raise ValueError(f"Unsupported inference settings: {sorted(unknown)}")
-    settings = deps.model.prediction_settings(ultralytics_predict or {})
+    settings = normalize(ultralytics_predict or {})
     fields = {key: settings[key] for key in ("conf", "iou", "imgsz", "batch", "device") if key in settings}
     owned = {
         "model",
@@ -626,7 +626,7 @@ def compare(
         validate_q(q)
         deps.model.stage_settings(ultralytics or {}, "train")
         if isinstance(inference, dict):
-            inference = _native_inference(inference, ultralytics_predict, deps=deps)
+            inference = comparison_inference(inference, ultralytics_predict, deps.model.prediction_settings)
         require_specified_candidate(candidate_model)
         task = deps.tracking.init_task(clearml, stage="compare")
         destination = deps.storage.write_path(output_dir)

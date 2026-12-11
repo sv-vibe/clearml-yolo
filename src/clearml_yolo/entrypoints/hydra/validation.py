@@ -2,8 +2,8 @@
 
 ``validate_command_configuration`` is the per-command preflight: it runs the request checks
 listed per command below and in DOCS.md, which the composed configuration alone decides,
-before the invocation creates the ClearML task. The checks that need the task, files,
-downloads or the SDK, and cy-compare's ``inference`` values, stay in the use cases alone.
+before the invocation creates the ClearML task. Direct runs may also check local file
+existence and the batch table for an explicit device.
 A removed setting fails here with the migration message, whether it comes from an override,
 saved YAML, a ClearML replay or a queued job.
 """
@@ -11,6 +11,7 @@ saved YAML, a ClearML replay or a queued job.
 import inspect
 from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
@@ -18,9 +19,10 @@ from hydra.utils import get_object
 from omegaconf import DictConfig, OmegaConf, open_dict, read_write
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from clearml_yolo.adapters.integrations.batch_resolution import check_explicit_training_batch
 from clearml_yolo.adapters.integrations.native_runtime import validate_owner_environment
 from clearml_yolo.adapters.storage.dataset_cache import dataset_cache_root
-from clearml_yolo.adapters.storage.filesystem import cy_home, runs_root, write_path
+from clearml_yolo.adapters.storage.filesystem import cy_home, model_weights_path, runs_root, write_path
 from clearml_yolo.adapters.storage.run_identity import resolve_run_dir
 from clearml_yolo.adapters.yolo.config import (
     REMOVED_GROUP_KEYS,
@@ -38,7 +40,7 @@ from clearml_yolo.application.contracts import (
 )
 from clearml_yolo.application.ground_truth import normalize_ground_truth
 from clearml_yolo.application.use_cases.compare import compare as run_comparison
-from clearml_yolo.application.use_cases.compare import reject_owned_prediction_overrides
+from clearml_yolo.application.use_cases.compare import comparison_inference
 from clearml_yolo.application.use_cases.metrics import compute_metrics, frozen_calibration_split
 from clearml_yolo.application.use_cases.pipeline import (
     pipeline_stage_settings,
@@ -47,9 +49,9 @@ from clearml_yolo.application.use_cases.pipeline import (
     routed_native,
     run_pipeline,
 )
-from clearml_yolo.application.use_cases.predict import require_prediction_model
+from clearml_yolo.application.use_cases.predict import is_filesystem_weights_path, require_prediction_model
 from clearml_yolo.application.use_cases.report import report as run_report
-from clearml_yolo.application.use_cases.train import reject_csv_resume, require_training_model
+from clearml_yolo.application.use_cases.train import reject_csv_resume, require_training_model, validate_training_paths
 from clearml_yolo.core.comparison.results import validate_q
 from clearml_yolo.core.datasets import csv_dataset_policy
 from clearml_yolo.core.evaluation.models import EvaluationConfig, FixedEvaluationConfig
@@ -248,7 +250,7 @@ def _validate_pipeline_types(values: dict[str, Any]) -> None:
             raise ValueError(f"Invalid pipeline setting {name}: {error}") from error
 
 
-def validate_pipeline_configuration(config: DictConfig, *, direct: bool = False) -> None:
+def validate_pipeline_configuration(config: DictConfig, *, direct: bool = False, queue_admission: bool = False) -> None:
     """Validate known requests and cross-field rules without instantiating SDK effects.
 
     The one-argument call is cy-queue's admission: strict types, every key present,
@@ -303,6 +305,8 @@ def validate_pipeline_configuration(config: DictConfig, *, direct: bool = False)
     if direct:
         frozen_calibration_split(values["splits"] or (), metrics["calibration_split"])
         _validate_train(values)
+        if not queue_admission and not values["skip_train"]:
+            _check_direct_batch(values)
     _validate_pipeline_routes(values, strict=not direct)
 
 
@@ -510,6 +514,19 @@ def _validate_train(values: dict[str, Any]) -> None:
         settings = execution_settings(values["ultralytics"], "train")
         require_training_model(settings)
         reject_csv_resume(settings)
+        if settings.get("project") is not None:
+            project = write_path(settings["project"]).resolve()
+            output = (project / str(settings.get("name") or "training")).resolve()
+            validate_training_paths(project, output, dataset_cache_root(values.get("dataset_cache_dir")))
+
+
+def _check_direct_batch(values: dict[str, Any]) -> None:
+    settings = values.get("ultralytics") or {}
+    if _uses_ultralytics(values):
+        check_explicit_training_batch(settings, str(settings.get("model")))
+    else:
+        model = values["model"]
+        check_explicit_training_batch(settings, f"{model['backend']}/{model['preset']}")
 
 
 def _validate_train_command(values: dict[str, Any]) -> None:
@@ -518,7 +535,15 @@ def _validate_train_command(values: dict[str, Any]) -> None:
 
 
 def _validate_predict(values: dict[str, Any]) -> None:
-    _validate_prediction_model(values)
+    settings = _prediction_settings(values, values["ultralytics_predict"] or {}, values["weights"])
+    require_prediction_model(settings)
+    selected = settings["model"]
+    if is_filesystem_weights_path(selected):
+        local = Path(model_weights_path(selected)).expanduser()
+        if local.is_dir():
+            raise FileNotFoundError(f"Weights path is a directory, not a file: {selected}")
+        if not local.is_file():
+            raise FileNotFoundError(f"Weights file does not exist: {selected}")
     _validate_fiftyone(values)
 
 
@@ -537,9 +562,11 @@ def _validate_metrics(values: dict[str, Any]) -> None:
 def _validate_compare(values: dict[str, Any]) -> None:
     # The comparison settings cy-queue admission checks in cy's compare group.
     _validate_comparison(values)
-    if _uses_ultralytics(values):
-        reject_owned_prediction_overrides(values["ultralytics_predict"])
-        prediction_settings(values["ultralytics_predict"] or {})
+    comparison_inference(
+        values["inference"],
+        values.get("ultralytics_predict"),
+        lambda native: _prediction_settings(values, native, None),
+    )
     require_specified_candidate(ModelRef.model_validate(_request_fields(values["candidate_model"], ModelRef)))
     if values["evaluation"] is not None:
         # A removed evaluation group takes the use case's defaults.
@@ -547,9 +574,12 @@ def _validate_compare(values: dict[str, Any]) -> None:
 
 
 def _validate_export_inputs(values: dict[str, Any]) -> None:
-    ExportSettings.model_validate(values["export"]).validate_input_presence(
+    settings = ExportSettings.model_validate(values["export"])
+    settings.validate_input_presence(
         has_weights=values["weights"] is not None, has_ground_truth=values["ground_truth"] is not None
     )
+    if settings.operation in {"build", "verify"} and find_spec("tensorrt") is None:
+        raise ValueError("TensorRT is required for build and verify. Install cy-training-pipelines[tensorrt].")
 
 
 def _validate_ground_truth(values: dict[str, Any]) -> None:
@@ -573,15 +603,48 @@ _COMMAND_CHECKS: dict[str, Callable[[dict[str, Any]], None]] = {
 }
 
 
-def validate_command_configuration(config: DictConfig, function: Callable[..., Any]) -> None:
+def _validate_train_arguments(values: dict[str, Any], function: Callable[..., Any]) -> None:
+    """Validate strict train admission before a queue record is created."""
+    for name, parameter in inspect.signature(function).parameters.items():
+        # Detector settings were validated as model.train/model.predict. Their
+        # translation into workflow argument names belongs to the CY worker.
+        if name == "deps" or (not _uses_ultralytics(values) and name in {"ultralytics", "ultralytics_predict"}):
+            continue
+        if name not in values and parameter.default is inspect.Parameter.empty:
+            raise ValueError(f"Missing required train setting {name}")
+        if name == "clearml":
+            continue
+        value = values.get(name, parameter.default)
+        try:
+            TypeAdapter(parameter.annotation).validate_python(value, strict=True)
+        except ValidationError as error:
+            raise ValueError(f"Invalid train setting {name}: {error}") from error
+    tracking = values["clearml"]
+    if not isinstance(tracking, dict):
+        raise TypeError("ClearML settings must be a mapping")
+    tracking = dict(tracking)
+    target = f"{ClearMLConfig.__module__}.{ClearMLConfig.__qualname__}"
+    if tracking.pop("_target_", target) != target:
+        raise ValueError(f"Submission requires the supported configuration target {target}")
+    ClearMLConfig.model_validate(tracking)
+
+
+def validate_command_configuration(
+    config: DictConfig, function: Callable[..., Any], *, queue_admission: bool = False
+) -> None:
     """Run the command's effect-free request checks before its ClearML task is created."""
     if function.__name__ == "run_pipeline":
-        validate_pipeline_configuration(config, direct=True)
+        validate_pipeline_configuration(config, direct=True, queue_admission=queue_admission)
         return
-    values = _direct_values(_resolved_values(config), function)
+    raw = _resolved_values(config)
+    if queue_admission and function.__name__ == "train":
+        _validate_train_arguments(raw, function)
+    values = _direct_values(raw, function)
     check = _COMMAND_CHECKS.get(function.__name__)
     if check is not None:
         check(values)
+    if function.__name__ == "train" and not queue_admission:
+        _check_direct_batch(values)
 
 
 def _removed_settings(name: str) -> frozenset[str]:

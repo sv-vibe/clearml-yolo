@@ -95,7 +95,7 @@ def _metadata() -> Any:
         },
         graph_sha256="b" * 64,
         inference={"conf": 0.05, "iou": 0.5, "max_det": 2},
-        runtime_versions={"tensorrt": "10.13.0.35"},
+        runtime_versions={"tensorrt": "10.13.3.9"},
         plugins=("ROIAlign_TRT:2",),
     )
 
@@ -375,7 +375,7 @@ def test_runner_constructor_binds_profiles_device_and_context_memory(
             pass
 
     sdk = SimpleNamespace(
-        __version__="10.13.0.35",
+        __version__="10.13.3.9",
         Logger=FakeLogger,
         init_libnvinfer_plugins=lambda *_args: True,
         get_plugin_registry=lambda: SimpleNamespace(get_creator=lambda *_args: object()),

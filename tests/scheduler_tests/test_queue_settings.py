@@ -331,7 +331,17 @@ def test_cli_requires_filled_default_settings_but_help_needs_no_configuration(
 ) -> None:
     environment = dict(os.environ, HOME=str(tmp_path), XDG_CONFIG_HOME="", CY_QUEUE_CONFIG="")
     environment.pop("CY_QUEUE_ROOT", None)
-    command = [sys.executable, "-c", "from cy_queue.entrypoints.queue import main; main()"]
+    # `config` reads the host binding, so the built-in binding directory is relocated as well.
+    command = [
+        sys.executable,
+        "-c",
+        (
+            "import sys; from pathlib import Path; from cy_queue.adapters.queue import coordination; "
+            "from cy_queue.entrypoints.queue import main; "
+            "coordination._DEFAULT_ROOT = Path(sys.argv.pop(1)); main()"
+        ),
+        str(tmp_path / "bootstrap"),
+    ]
 
     def run(*arguments: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(  # noqa: S603 - fixed CLI and isolated user configuration

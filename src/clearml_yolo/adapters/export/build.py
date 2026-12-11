@@ -75,8 +75,8 @@ def build_engine(
         raise ValueError("CUDA device must be a nonnegative integer index")
     import tensorrt as trt  # deptry: ignore[DEP001]  # Provided by the NVIDIA runtime.
 
-    if not trt.__version__.startswith("10.13.0."):
-        raise RuntimeError(f"TensorRT 10.13.0 is required, got {trt.__version__}")
+    if trt.__version__ not in {"10.13.3.9", "10.13.3.9.post1"}:
+        raise RuntimeError(f"TensorRT 10.13.3.9 is required, got {trt.__version__}")
     cuda = initialize_cuda(device)
     logger = trt.Logger(trt.Logger.WARNING)
     if not trt.init_libnvinfer_plugins(logger, ""):

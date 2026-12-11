@@ -16,7 +16,7 @@
 | `restore --json` | один объект [вида очереди](#вид-очереди) после изменения; строка `Restored N job(s)` не печатается |
 | `gpu list --json` | список [записей GPU](#запись-gpu), по одной на каждый GPU |
 | `gpu disable --json` | одна [запись удержания](#запись-удержания) |
-| `gpu enable --json` | объект `{"status": "hold removed"}` |
+| `gpu enable --json` | объект со статусом `hold removed` или `no own hold` |
 | `gpu free --json`, `gpu release --json` | одна [запись освобождения GPU](#запись-освобождения-gpu) |
 
 `worker` и `tui` флага `--json` не имеют.
@@ -58,11 +58,13 @@
 | `config_path` | строка | путь к прочитанному файлу конфигурации |
 | `root_source` | строка | откуда взят каталог очереди |
 | `max_used_memory_gib` | число | [порог занятой памяти](../GLOSSARY.md#memory-admission-threshold) в GiB |
+| `binding_root` | строка | [каталог привязки](../setup.md#каталог-привязки), абсолютный путь |
+| `host_binding` | строка | состояние [привязки хоста](../GLOSSARY.md#host-binding): `bound` — хост привязан к этому `coordination_root`, `unbound` — ещё не привязан. При привязке к другому каталогу команда завершается с ошибкой и объект не печатает |
 
 Ключи и значения `root_source` описаны в [конфигурации](../configuration.md).
 
 ```json
-{"name": "my-queue", "root": "/srv/cy-queue", "coordination_root": "/var/lib/cy-queue", "config_path": "/home/user/.config/clearml-yolo/queue.toml", "root_source": "config", "max_used_memory_gib": 2.0}
+{"name": "my-queue", "root": "/srv/cy-queue", "coordination_root": "/var/lib/cy-queue", "config_path": "/home/user/.config/clearml-yolo/queue.toml", "root_source": "config", "max_used_memory_gib": 2.0, "binding_root": "/tmp/clearml-yolo-queue", "host_binding": "bound"}
 ```
 
 ## Запись задания
@@ -83,11 +85,11 @@
 | `request` | объект | [запрос GPU](../GLOSSARY.md#gpu-request): `gpus` — число GPU или `null`; `devices` — список GPU по порядку или `null`. Заполнено ровно одно из двух |
 | `submitted_at` | число | время постановки в очередь, Unix time в секундах |
 | `submission_sequence` | число | номер `<N>` из `job-<N>` |
-| `updated_at` | число | время последней записи состояния задания, Unix time. Его ставят запуск, возврат в очередь, освобождение неиспользуемых GPU после этапа обучения пайплайна (задание остаётся `running`), завершение, `cancel` (переход в `cancelled` или `cancelling`), перевод в `recovery_required` и `recover`; `0`, пока состояние задания не менялось. Повторный `cancel` задания в `cancelling`, причина ожидания и прогресс его не меняют |
+| `updated_at` | число | время последней записи состояния задания, Unix time. Его ставят запуск, возврат в очередь, освобождение неиспользуемых GPU после этапа обучения пайплайна (задание остаётся `running`), завершение, `cancel` (переход в `cancelled` или `cancelling`), перевод в `recovery_required` и `recover`; `0`, пока состояние задания не менялось. Повторный `cancel` задания в `cancelling` запись не меняет совсем (ни `updated_at`, ни `revision`); причина ожидания и прогресс `updated_at` не меняют |
 | `state` | строка | [состояние](../commands/list.md): `pending`, `starting`, `running`, `cancelling`, `completed`, `failed`, `cancelled`, `recovery_required` |
 | `revision` | число | счётчик изменений этой записи задания (не путать с `revision` вида очереди) |
 | `devices` | список строк | [выделенные GPU (allocation)](../GLOSSARY.md#allocation); пустой, пока задание их не держит |
-| `error` | строка или `null` | сообщение об ошибке задания. У задания, которое отменили после запуска его процесса, здесь `Job was cancelled`; у задания, отменённого до запуска (в `pending`, при подготовке, при отложенном старте или при проверке guardian перед запуском), `error` остаётся `null` (см. [Отмену](../commands/worker.md#отмена)) |
+| `error` | строка или `null` | сообщение об ошибке задания. У задания `cancelled` оно начинается с `Job was cancelled`: `Job was cancelled` — отмена после запуска команды CY, `Job was cancelled before its command started` — до него (в `pending`, при подготовке, при отложенном старте или при проверке guardian перед запуском). Исключения: сбой guardian (`Guardian operation failed: <тип ошибки>`), `recover` (`Owner recovered abandoned execution after verified descendant cleanup`) и задания, отменённые до запуска прежней версией очереди (`null`); см. [Отмену](../commands/worker.md#отмена) |
 | `waiting_reason` | строка или `null` | [причина ожидания (waiting reason)](../GLOSSARY.md#waiting-reason) задания `pending`; у задания в другом состоянии `null`. Откуда берётся причина, см. ниже |
 | `progress` | строка, число или `null` | прогресс, который сообщает запущенное задание |
 | `clearml_url` | строка или `null` | ссылка на задачу ClearML |
@@ -110,7 +112,7 @@
 | `warning_count` | число | сколько элементов в `refresh_issues` |
 | `refresh_issues` | список | задания из `jobs`, чьё текущее состояние сейчас не удалось прочитать: `job_id` (полный ID), `reference` (`job-<N>`), `message` (текст, по умолчанию `Status unavailable; showing last recorded state`) |
 
-Какие задания попадают в `jobs`: `list` показывает вид, выбранный флагами `--archived` и `--all` (см. [list](../commands/list.md)); `move`, `archive` и `restore` всегда показывают обычный вид, без заданий в архиве. `waiting_reason`: `list`, `move`, `archive` и `restore` для своего хоста вычисляют текущую причину каждого задания `pending`, а `devices` заданий `starting`, `running`, `cancelling` и `recovery_required` берут из резервов в каталоге координации. `list --host` для другого хоста, а также `list` для задания с предупреждением обновления печатают причину, которую последней записал worker владельца, или `null`, если worker её ещё не записывал. Если `move`, `archive` или `restore` уже записали изменение, а текущие значения прочитать не удалось (для `move`, например, из-за записи worker другой версии), изменение остаётся в силе, код завершения `0`, команда печатает записанные причины и GPU, а на stderr — одну строку журнала `<время> | WARNING  | cy_queue.application.queue:_committed:<строка> - Change applied; showing recorded waiting reasons and devices because current values are unavailable: <тип ошибки>: <сообщение>`. `archive` и `restore` читают очередь ещё и до записи; если не удалось это чтение, команда ничего не меняет, не выводит очередь, печатает на stderr `cy-queue: <ошибка>` и завершается с кодом `1`. У задания не в `pending` поле всегда `null`.
+Какие задания попадают в `jobs`: `list` показывает вид, выбранный флагами `--archived` и `--all` (см. [list](../commands/list.md)); `move`, `archive` и `restore` всегда показывают обычный вид, без заданий в архиве. `waiting_reason`: `list`, `move`, `archive` и `restore` для своего хоста вычисляют текущую причину каждого задания `pending`, а `devices` заданий `starting`, `running`, `cancelling` и `recovery_required` берут из резервов в каталоге координации. `list --host` для другого хоста, а также `list` для задания с предупреждением обновления печатают причину, которую последней записал worker владельца, или `null`, если worker её ещё не записывал. Если `move`, `archive` или `restore` уже записали изменение, а текущие значения прочитать не удалось (для `move`, например, из-за записи worker другой версии), изменение остаётся в силе, код завершения `0`, команда печатает записанные причины и GPU, а на stderr — одну строку журнала `<время> | WARNING  | cy_queue.application.queue:_committed:<строка> - Change applied; showing recorded waiting reasons and devices because current values are unavailable: <тип ошибки>: <сообщение>`. В JSON этого предупреждения нет; `tui` показывает его уведомлением. `archive` и `restore` читают очередь ещё и до записи; если не удалось это чтение, команда ничего не меняет, не выводит очередь, печатает на stderr `cy-queue: <ошибка>` и завершается с кодом `1`. У задания не в `pending` поле всегда `null`.
 
 ```json
 {"protocol": 1, "host_id": "<host-id>", "revision": 2, "jobs": [{"protocol": 1, "id": "<job-id>", "reference": "job-17", "state": "pending", "waiting_reason": "Owner worker unavailable", "archived": false}], "archived_count": 0, "warning_count": 0, "refresh_issues": []}
@@ -153,7 +155,7 @@
 
 ## Ответ `gpu enable`
 
-`gpu enable --json` печатает `{"status": "hold removed"}`, в том числе когда вашего удержания на этом GPU не было.
+`gpu enable --json` печатает `{"status": "hold removed"}` после удаления. Если вашего удержания не было, статус — `no own hold`.
 
 ## Запись освобождения GPU
 

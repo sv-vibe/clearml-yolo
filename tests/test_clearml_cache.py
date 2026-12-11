@@ -494,7 +494,7 @@ def test_literal_backslash_sequences_remain_normalizable(value: str, sdk_hash: C
         representation["configs"]["run"] = json.dumps(run, ensure_ascii=False)
         assert text_to_config_dict(representation["configs"]["run"])["scientific_literal"] == value
         normalized = normalize_task_hash(representation)
-        assert normalized["_clearml_yolo_cache_policy"] == 1
+        assert normalized["_clearml_yolo_cache_policy"] == 2
         assert json.loads(normalized["configs"]["run"])["scientific_literal"] == value
         assert normalize_task_hash(normalized) == normalized
         representations.append(representation)
@@ -867,3 +867,18 @@ def test_derived_overrides_stay_informational_when_recognized_projection_is_unsa
     assert normalize_task_hash(first) == normalize_task_hash(second)
     assert normalize_task_hash(first) == first
     assert "run_overrides" in second["configs"]
+
+
+def test_asset_cache_identity_projects_only_the_local_path() -> None:
+    representation = _representation("/cache")
+    record = {"path": "/first/weights.pt", "sha256": "abc", "source": "fixture"}
+    representation["configs"]["model_assets"] = json.dumps({"assets": [record]})
+    first = normalize_task_hash(representation)
+    record["path"] = "/another/weights.pt"
+    representation["configs"]["model_assets"] = json.dumps({"assets": [record]})
+    assert normalize_task_hash(representation) == first
+    record["sha256"] = "changed"
+    representation["configs"]["model_assets"] = json.dumps({"assets": [record]})
+    assert normalize_task_hash(representation) != first
+    representation["configs"]["model_assets"] = "{unparseable"
+    assert normalize_task_hash(representation)["configs"]["model_assets"] == "{unparseable"

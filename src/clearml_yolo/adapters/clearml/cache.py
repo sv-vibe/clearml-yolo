@@ -34,7 +34,7 @@ from yaml.nodes import MappingNode
 from clearml_yolo.adapters.clearml.parameters import NATIVE_EXECUTION_KEYS
 
 _POLICY_KEY = "_clearml_yolo_cache_policy"
-_POLICY_VERSION = 1
+_POLICY_VERSION = 2
 _MAX_DOCUMENT_DEPTH = 80
 _DATASET_PREFIX = "clearml-yolo-dataset://"
 _COMMANDS = frozenset(
@@ -376,6 +376,16 @@ def _dataset_document(document: dict[str, Any], binding: tuple[str, str]) -> str
     return yaml.safe_dump(_ordered_tree(document), sort_keys=False, allow_unicode=True)
 
 
+def _project_asset_paths(configs: dict[str, Any]) -> None:
+    assets = _document(configs.get("model_assets"))
+    if assets is None or not isinstance(records := assets.get("assets"), list):
+        return
+    if all(isinstance(record, dict) for record in records):
+        for record in records:
+            record.pop("path", None)
+        configs["model_assets"] = json.dumps(assets, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
 def normalize_task_hash(representation: dict[str, Any]) -> dict[str, Any]:
     """Detach and normalize a recognized task's cache identity, retaining unknown data.
 
@@ -410,6 +420,8 @@ def normalize_task_hash(representation: dict[str, Any]) -> dict[str, Any]:
         if run is not None and isinstance(configs, dict):
             _run_document(run, binding, command)
             configs["run"] = json.dumps(run, sort_keys=True, separators=(",", ":"), allow_nan=False, ensure_ascii=False)
+        if isinstance(configs, dict):
+            _project_asset_paths(configs)
         if isinstance(configs, dict) and binding is not None:
             dataset = _document(configs.get("dataset"), dataset=True)
             if dataset is not None:

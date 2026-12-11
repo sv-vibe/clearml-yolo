@@ -25,12 +25,11 @@ from cy_queue.adapters.queue.inventory import allocation_available
 from cy_queue.adapters.queue.locks import GPULease, LocalGPULocks
 from cy_queue.adapters.queue.records import GuardianPayload
 from cy_queue.adapters.queue.storage import NFSQueueStore, atomic_write
-from cy_queue.core.queue import GuardianClaim, JobState
+from cy_queue.core.queue import CANCELLED_BEFORE_START_ERROR, CANCELLED_ERROR, GuardianClaim, JobState
 
 # Owner shutdown includes bounded SDK publication, console drain and native cleanup.
 # Keep this independent of those adapters so queue admission stays SDK-free.
 _OWNER_SHUTDOWN_GRACE_SECONDS = 90.0
-_CANCELLED_ERROR = "Job was cancelled"
 
 
 class _CancelledBeforeExecutionError(InterruptedError):
@@ -115,7 +114,7 @@ class _Guardian:
                 return False
             time.sleep(0.02)
         if self.store.cancelled(self.payload.job_id):
-            self.store.update(self.payload.job_id, "cancelled")
+            self.store.update(self.payload.job_id, "cancelled", error=CANCELLED_BEFORE_START_ERROR)
             return False
         establish_subreaper()
         born = process_birth(os.getpid())
@@ -140,8 +139,7 @@ class _Guardian:
         pool.ensure_control_fence()
         self.lease = pool.acquire(self.claim)
         if self.lease is None:
-            state: JobState = "cancelled" if self.store.cancelled(self.payload.job_id) else "pending"
-            self.store.update(self.payload.job_id, state, devices=())
+            self._return_unstarted(cancelled=self.store.cancelled(self.payload.job_id))
             return False
         self.claim = self.lease.claim
         return True
@@ -151,6 +149,17 @@ class _Guardian:
             raise RuntimeError("Guardian capacity claim has not been established")
         self.lease.persist(self.claim)
         atomic_write(self.directory / "claim.json", self.claim.model_dump_json(), 0o600)
+
+    def _return_unstarted(self, *, cancelled: bool) -> JobState:
+        """Record a job whose command never ran: cancelled with its reason, else pending again."""
+        state: JobState = "cancelled" if cancelled else "pending"
+        self.store.update(
+            self.payload.job_id,
+            state,
+            devices=(),
+            error=CANCELLED_BEFORE_START_ERROR if cancelled else None,
+        )
+        return state
 
     def _log_path(self) -> Path:
         project = Path(self.payload.project_root).resolve()
@@ -227,6 +236,10 @@ class _Guardian:
             raise RuntimeError("Guardian launch is missing its capacity lease")
         # Match NFS -> host transaction order; free cannot race the final gate.
         with self.store.transaction(), self.lease.pool.transaction():
+            # `cancel` writes its request under the same NFS transaction, so a cancel that
+            # landed after the check above is seen here, before the job becomes running.
+            if self.store.cancelled(self.payload.job_id) or self.cancelled:
+                raise _CancelledBeforeExecutionError("Queue job cancelled before native execution")
             current = self.lease.is_current_in_transaction()
             if current:
                 self.store.transaction_update(
@@ -258,8 +271,7 @@ class _Guardian:
             raise RuntimeError("Deferred startup is missing its capacity lease")
         self.lease.release_verified()
         self.lease.close()
-        state: JobState = "cancelled" if self.cancelled or self.store.cancelled(self.payload.job_id) else "pending"
-        self.store.update(self.payload.job_id, state, devices=())
+        state = self._return_unstarted(cancelled=self.cancelled or self.store.cancelled(self.payload.job_id))
         if state == "pending":
             self.store.set_waiting({self.payload.job_id: reason})
 
@@ -345,13 +357,13 @@ class _Guardian:
             else ("completed" if self.failure is None and self.exit_code == 0 else "failed")
         )
         error = (
-            # Like every other cancel before exec, a cancel caught by the launch check is no failure.
-            None
+            # A cancel caught by a launch check is no guardian failure: the command never ran.
+            CANCELLED_BEFORE_START_ERROR
             if isinstance(self.failure, _CancelledBeforeExecutionError) and state == "cancelled"
             else f"Guardian operation failed: {type(self.failure).__name__}"
             if self.failure is not None
             # Cancellation decides the outcome; the exit status after SIGTERM or tree cleanup says nothing more.
-            else _CANCELLED_ERROR
+            else CANCELLED_ERROR
             if state == "cancelled"
             else f"Native process exited with status {self.exit_code}"
             if self.exit_code

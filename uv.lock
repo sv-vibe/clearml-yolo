@@ -800,7 +800,7 @@ cublas = [
     { name = "nvidia-cuda-nvrtc", marker = "platform_machine == 'aarch64' or platform_machine == 'x86_64'" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "platform_machine == 'aarch64' or platform_machine == 'x86_64'" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform != 'win32' or platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 cufft = [
     { name = "nvidia-cufft", marker = "platform_machine == 'aarch64' or platform_machine == 'x86_64'" },
@@ -884,6 +884,11 @@ dependencies = [
     { name = "ultralytics" },
 ]
 
+[package.optional-dependencies]
+tensorrt = [
+    { name = "tensorrt-cu13", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "deptry" },
@@ -947,6 +952,7 @@ requires-dist = [
     { name = "safetensors", specifier = ">=0.8.0,<0.9" },
     { name = "scipy", specifier = ">=1.14.1" },
     { name = "tensorboard", specifier = ">=2.20.0" },
+    { name = "tensorrt-cu13", marker = "(sys_platform == 'linux' or sys_platform == 'win32') and extra == 'tensorrt'", specifier = "==10.13.3.9.post1" },
     { name = "textual", specifier = ">=0.89.0" },
     { name = "timm", specifier = "==1.0.31" },
     { name = "torch", specifier = ">=2.13.0" },
@@ -954,6 +960,7 @@ requires-dist = [
     { name = "tqdm", specifier = ">=4.66.0" },
     { name = "ultralytics", specifier = ">=8.4.184" },
 ]
+provides-extras = ["tensorrt"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2496,6 +2503,7 @@ source = { registry = "https://pypi.org/simple" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/87/4f/17d7b9b8e285199c58ce28e31b5c5bbaa4d8271af06a89b6405258245de2/nvidia_cuda_runtime-13.0.96-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:ef9bcbe90493a2b9d810e43d249adb3d02e98dd30200d86607d8d02687c43f55", size = 2261060, upload-time = "2025-10-09T08:55:15.78Z" },
     { url = "https://files.pythonhosted.org/packages/2e/24/d1558f3b68b1d26e706813b1d10aa1d785e4698c425af8db8edc3dced472/nvidia_cuda_runtime-13.0.96-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:7f82250d7782aa23b6cfe765ecc7db554bd3c2870c43f3d1821f1d18aebf0548", size = 2243632, upload-time = "2025-10-09T08:55:36.117Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/94/6b867483bec07da24ffa32736c79fabb94ef3a7af4d787a9d4a974868576/nvidia_cuda_runtime-13.0.96-py3-none-win_amd64.whl", hash = "sha256:f79298c8a098cec150a597c8eba58ecdab96e3bdc4b9bc4f9983635031740492", size = 2927037, upload-time = "2025-10-09T09:04:23.782Z" },
 ]
 
 [[package]]
@@ -4402,6 +4410,38 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/85/dabeaf902892922777492e1d253bb7e1264cadce3cea932f7ff599e53fea/tensorboard_data_server-0.7.2-py3-none-macosx_10_9_x86_64.whl", hash = "sha256:9fe5d24221b29625dbc7328b0436ca7fc1c23de4acf4d272f1180856e32f9f60", size = 4823598, upload-time = "2023-10-23T21:23:33.714Z" },
     { url = "https://files.pythonhosted.org/packages/73/c6/825dab04195756cf8ff2e12698f22513b3db2f64925bdd41671bfb33aaa5/tensorboard_data_server-0.7.2-py3-none-manylinux_2_31_x86_64.whl", hash = "sha256:ef687163c24185ae9754ed5650eb5bc4d84ff257aabdc33f0cc6f74d8ba54530", size = 6590363, upload-time = "2023-10-23T21:23:35.583Z" },
 ]
+
+[[package]]
+name = "tensorrt-cu13"
+version = "10.13.3.9.post1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "tensorrt-cu13-bindings" },
+    { name = "tensorrt-cu13-libs" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e4/8b/b9b7f5235e759199cbe4048a3b6145da6c9169ea880329eaa3676d98a983/tensorrt_cu13-10.13.3.9.post1.tar.gz", hash = "sha256:fbfb1c9951e50a6d4020c65a65fa6282aa5240ca42484ec7cd0501407c0bcac7", size = 18187, upload-time = "2025-11-07T18:04:38.428Z" }
+
+[[package]]
+name = "tensorrt-cu13-bindings"
+version = "10.13.3.9.post1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/44/f0/83e5be4fcdf8d2b2512edabceb92743a030f92937a0bc5cf4822838255f9/tensorrt_cu13_bindings-10.13.3.9.post1-cp312-none-manylinux_2_28_x86_64.whl", hash = "sha256:4c50bd67de7eeabc4ade9d7e7a3614b948912aedaec00d53b88e9147aa2163d9", size = 1184624, upload-time = "2025-11-07T18:05:39.902Z" },
+    { url = "https://files.pythonhosted.org/packages/40/53/b88011c5dcfd776aa7f674dbe896e33dd357ca3f019ec071a405132be279/tensorrt_cu13_bindings-10.13.3.9.post1-cp312-none-manylinux_2_35_aarch64.whl", hash = "sha256:6c6cb30008273bc88bdd8ecbd59e130034944dc9a62e6e92e295c42be0d9cf5c", size = 1153884, upload-time = "2025-11-07T18:47:23.356Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/8f/c5b659a55e15bb1ef9295717d6289937ea1ecfea1cbce953faccff40d376/tensorrt_cu13_bindings-10.13.3.9.post1-cp312-none-win_amd64.whl", hash = "sha256:352a9668758c2d069b6a351d22602f1021d307c0d50b027f683110e0f4a435c3", size = 877104, upload-time = "2025-11-07T19:34:19.682Z" },
+    { url = "https://files.pythonhosted.org/packages/b8/38/472cb12db9f280dedabe0b981d76dbd455c0dc2a64611d0ffc40fa28c488/tensorrt_cu13_bindings-10.13.3.9.post1-cp313-none-manylinux_2_28_x86_64.whl", hash = "sha256:b4297fe61adeb726d33442b6e5b4b192f715ae9902975d46b1c948e2566709ff", size = 1184535, upload-time = "2025-11-07T18:07:33.462Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/5a/c51dea941dedfa824c64b993efe9265fe62351816f138fab79a30dea6308/tensorrt_cu13_bindings-10.13.3.9.post1-cp313-none-manylinux_2_35_aarch64.whl", hash = "sha256:09104bfa6380202804827aea6042afe530d9028805b5aa928de3f5e9a277aefc", size = 1153933, upload-time = "2025-11-07T18:52:00.917Z" },
+    { url = "https://files.pythonhosted.org/packages/99/e4/e301fe184586b3e7c05da0172708df4ce206d60ae850945dad1c6e335020/tensorrt_cu13_bindings-10.13.3.9.post1-cp313-none-win_amd64.whl", hash = "sha256:8ddd8bc91aade9dd21e6b148bb60b2b9b3241dd387f3b30b2ffd0280198c9abd", size = 877085, upload-time = "2025-11-07T19:36:09.219Z" },
+]
+
+[[package]]
+name = "tensorrt-cu13-libs"
+version = "10.13.3.9.post1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cuda-toolkit", extra = ["cudart"] },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f3/cf/667d8387130ed60d1e44a47a76f5f18fca73346b2e8f93bc0955f4ada0eb/tensorrt_cu13_libs-10.13.3.9.post1.tar.gz", hash = "sha256:6d44834e596ce0cf9f513dae425df3431079d5b7d2516d7ad441144583bfb2dc", size = 728, upload-time = "2025-11-07T17:29:27.878Z" }
 
 [[package]]
 name = "texttable"
