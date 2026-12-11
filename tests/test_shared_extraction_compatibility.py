@@ -157,14 +157,10 @@ def _scientific_observation(strategy: str, method: str, empty: bool) -> dict[str
 def test_scientific_outputs_equal_versioned_baseline(strategy: str, method: str, empty: bool) -> None:
     key = f"{strategy}/{method}/{empty}"
     observed = _scientific_observation(strategy, method, empty)
-    if empty:
-        assert observed == _expected("science")[key]
-        return
-
-    # CY 0.53.3 reproduced each original snapshot. The same installed wheel then scored
-    # explicitly cast raw and prepared frames. Only exported source confidence cells were
-    # restored from the original observations by source_row_id before hashing the result.
-    fixture = BASELINE.with_name("shared-extraction-science-float32.json")
+    # Derived from the original empty snapshots and shared-extraction-science-float32.json.
+    # A zero precision or recall denominator makes that rate, its bounds, its complement
+    # and F1 undefined in digital-metrics 0.12.3. All other fields retain the earlier values.
+    fixture = BASELINE.with_name("shared-extraction-science-undefined-rates.json")
     expected = json.loads(fixture.read_text(encoding="utf-8"))[key]
     canonical = json.dumps(observed, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     actual = hashlib.sha256(canonical.encode("utf-8")).hexdigest()

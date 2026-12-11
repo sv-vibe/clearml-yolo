@@ -922,7 +922,7 @@ requires-dist = [
     { name = "clearml", specifier = ">=2.1.6" },
     { name = "cloudpickle", specifier = ">=3.1.1" },
     { name = "detection-dataset-contract", specifier = "==1.0.2" },
-    { name = "digital-metrics", specifier = "==0.12.1" },
+    { name = "digital-metrics", specifier = "==0.12.3" },
     { name = "digital-report-generator", specifier = "==0.7.3" },
     { name = "faster-coco-eval", specifier = "==1.8.0" },
     { name = "fiftyone", specifier = ">=1.22.0,<2" },
@@ -1060,7 +1060,7 @@ wheels = [
 
 [[package]]
 name = "digital-metrics"
-version = "0.12.1"
+version = "0.12.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "loguru" },
@@ -1074,9 +1074,9 @@ dependencies = [
     { name = "scipy" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9f/ae/26338bef3db508c92c5acbe2b4cb79dbdd3547d136a8090c8a54096c7510/digital_metrics-0.12.1.tar.gz", hash = "sha256:3e7ade0a663f88680aea54f06ede14d219cd344a7640326efed9c4ebcd3f4909", size = 98552, upload-time = "2026-12-05T15:46:46.973Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9b/e5/4db601890a438a70a31201d40d8a80b0286ee026ed0756900cb474a4d2bd/digital_metrics-0.12.3.tar.gz", hash = "sha256:4857052100c90b8d9310663f2694965c81f07cf161d060a9208eeb39a1d02a71", size = 101683, upload-time = "2026-12-11T17:28:23.808Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0c/88/b0ad9ce6fdef1696acd438048baca66f33a6566764a9075a571c421ed7bd/digital_metrics-0.12.1-py3-none-any.whl", hash = "sha256:810fcb0c5546cf3c5f0d77f0ca88bcf15991f24c81fed054193471242caceab8", size = 103286, upload-time = "2026-12-05T15:46:45.805Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/6b/947df26b75d7f4051b0c88ec3e383b98a697a431821d58066b1e302e5bd8/digital_metrics-0.12.3-py3-none-any.whl", hash = "sha256:3a0870b5a57475a129c04a7e5e924892f5ded4fca2c5bf25d2b382872559fc17", size = 103559, upload-time = "2026-12-11T17:28:22.378Z" },
 ]
 
 [[package]]
