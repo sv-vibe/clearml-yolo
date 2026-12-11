@@ -26,7 +26,7 @@ __all__ = [
 
 
 def package_identity() -> str:
-    """Hash actual installed/editable code, so equal versions cannot mask changed code."""
+    """Bind a queue snapshot to its Python runtime and installed distribution versions."""
     digest = hashlib.sha256()
     digest.update(sys.version.encode())
     environment = sorted((item.metadata["Name"], item.version) for item in distributions())

@@ -149,6 +149,8 @@ def test_identity_uses_installed_version_without_reading_sources(monkeypatch: py
     def reject_scan(*_args: object) -> None:
         pytest.fail("Package identity must not scan source files")
 
+    installed = (distribution("cy-training-pipelines"),)
+    monkeypatch.setattr(queue_config, "distributions", lambda: installed)
     monkeypatch.setattr(Path, "rglob", reject_scan)
     monkeypatch.setattr(queue_config, "version", lambda _: "1.0")
     original = queue_config.package_identity()
