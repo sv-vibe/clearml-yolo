@@ -25,6 +25,8 @@ Install the three Git hooks with `uv run --locked prek install --hook-type pre-c
 - Vulture's 80% gate and 60% advisory audit do not establish reachability for framework members.
 - import-linter checks layers including function-local and type-only imports; the architecture tests discover standalone test modules directly from the test tree. Static queue layers are enforced by import-linter. The scheduler architecture test checks literal dynamic imports and subprocess targets.
 
+Hydra declarations supply defaults for composition. The configuration tests exercise public overrides, generated targets and utility option parsing. Argparse options retain their flags, converters, defaults and English help for the installed CLIs. Public Pydantic field descriptions, examples and source/classification information are emitted by the JSON Schema API.
+
 ## Dependencies
 
 - timm is pinned exactly (`timm==1.0.31`) and changes only together with a new weight release.
@@ -43,5 +45,3 @@ Install the three Git hooks with `uv run --locked prek install --hook-type pre-c
 - `tests/integration/lifecycle.py` creates a namespace `cy-it-<6 hex>` on the `docker-desktop` Kubernetes context with ClearML and FiftyOne via loopback port-forwards (no web UI, no Agent). `infra-check` exits 0 available, 3 unavailable, 1 error. Ownership record: `tests/integration/.run-tag`; `INTEGRATION_KEEP_DATA=1` keeps it (48-hour lifetime).
 - Severstal suite: `--run-severstal-gpu`, `--severstal-dataset` (from `scripts/severstal.py`, seed-0 160/40/40 subset), `--severstal-artifacts`, `--severstal-clearml-project`, `--severstal-tags`, `--severstal-device`, `--severstal-free-vram-mib`, `--severstal-timeout` (1800 s). Each scenario trains two FP32 epochs with the largest valid batch (cap 160) and checks execution, reload, predictions and ClearML records, not accuracy.
 - Not automated, check by hand when affected: native CPU/GPU and queued runs, publication readback with forced downloads, `cy-batch-estimate --imgsz 640 --models <model> --devices <index> --search-limit 3` with an isolated `CY_HOME`, chart HTML, FiftyOne App views, detector-family and export matrices.
-
-Hydra declarations supply defaults for composition. The configuration tests exercise public overrides, generated targets and utility option parsing. Argparse options retain their flags, converters, defaults and English help for the installed CLIs. Public Pydantic field descriptions, examples and source/classification information are emitted by the JSON Schema API.

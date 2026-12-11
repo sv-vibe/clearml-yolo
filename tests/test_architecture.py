@@ -101,11 +101,14 @@ def _config_targets(value: object) -> set[str]:
 def test_generated_hydra_targets_resolve_after_export_and_composition(
     tmp_path: Path,
 ) -> None:
-    from hydra import compose, initialize_config_dir
+    from hydra import compose, initialize_config_dir, initialize_config_module
     from hydra.utils import get_object
+    from hydra_zen import store
     from omegaconf import OmegaConf
 
     from clearml_yolo.entrypoints.hydra.config_tree import COMMAND_OF_CONFIG, dump_config_tree
+    from clearml_yolo.entrypoints.hydra.configs import CONFIG_MODULE, NATIVE_COMMANDS
+    from clearml_yolo.entrypoints.hydra.transforms import TRAINING_COMMANDS, model_selections
 
     for command in COMMAND_OF_CONFIG.values():
         dump_config_tree(tmp_path, command=command, overwrite=True)
@@ -116,12 +119,6 @@ def test_generated_hydra_targets_resolve_after_export_and_composition(
         targets.update(_config_targets(OmegaConf.to_container(config)))
     # Exported command defaults above exercise editable YAML. Registered model and
     # transform groups also supply targets that are absent from default selections.
-    from hydra import initialize_config_module
-    from hydra_zen import store
-
-    from clearml_yolo.entrypoints.hydra.configs import CONFIG_MODULE, NATIVE_COMMANDS
-    from clearml_yolo.entrypoints.hydra.transforms import TRAINING_COMMANDS, model_selections
-
     store.add_to_hydra_store(overwrite_ok=True)
     with initialize_config_module(config_module=CONFIG_MODULE, version_base="1.3"):
         for command in sorted(NATIVE_COMMANDS):

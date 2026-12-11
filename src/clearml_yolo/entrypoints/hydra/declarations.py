@@ -32,17 +32,13 @@ def _values(declaration: type[CommandDeclaration]) -> dict[str, Any]:
 
 @dataclass
 class PipelineMetricsConfig(CommandDeclaration):
-    evaluation: Any = field(
-        default_factory=lambda: builds(EvaluationConfig, populate_full_signature=True),
-    )
+    evaluation: Any = field(default_factory=lambda: builds(EvaluationConfig, populate_full_signature=True))
     calibration_split: Any = "val"
 
 
 @dataclass
 class PipelineCompareConfig(CommandDeclaration):
-    baseline_model: Any = field(
-        default_factory=lambda: builds(ModelRef, populate_full_signature=True),
-    )
+    baseline_model: Any = field(default_factory=lambda: builds(ModelRef, populate_full_signature=True))
     q: Any = 0.05
     bootstrap_iterations: Any = 10000
     seed: Any = 0
@@ -55,50 +51,28 @@ class PipelineReportConfig(CommandDeclaration):
 
 @dataclass
 class ComparisonInferenceConfig(CommandDeclaration):
-    reuse_existing: Any = field(
-        default=True,
-    )
-    image_name: Any = field(
-        default="name",
-    )
+    reuse_existing: Any = True
+    image_name: Any = "name"
 
 
 @dataclass
 class ExportConfig(CommandDeclaration):
-    model: Any = field(
-        default_factory=dict,
-    )
-    export: Any = field(
-        default_factory=lambda: ExportSettings().model_dump(mode="json"),
-    )
+    model: Any = field(default_factory=dict)
+    export: Any = field(default_factory=lambda: ExportSettings().model_dump(mode="json"))
     weights: Any = None
     ground_truth: Any = None
     output_dir: Any = None
-    clearml: Any = field(
-        default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True),
-    )
+    clearml: Any = field(default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True))
 
 
 @dataclass
 class TrainConfig(CommandDeclaration):
-    model: Any = field(
-        default_factory=dict,
-    )
-    ultralytics: Any = field(
-        default_factory=lambda: stage_settings(native_defaults(), "train"),
-    )
-    ultralytics_predict: Any = field(
-        default_factory=prediction_defaults,
-    )
-    transforms: Any = field(
-        default_factory=lambda: profile_values("default"),
-    )
-    clearml: Any = field(
-        default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True),
-    )
-    ground_truth: Any = field(
-        default_factory=lambda: MISSING,
-    )
+    model: Any = field(default_factory=dict)
+    ultralytics: Any = field(default_factory=lambda: stage_settings(native_defaults(), "train"))
+    ultralytics_predict: Any = field(default_factory=prediction_defaults)
+    transforms: Any = field(default_factory=lambda: profile_values("default"))
+    clearml: Any = field(default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True))
+    ground_truth: Any = MISSING
     dataset_format: Any = "${cy_dataset_format:${model.backend}}"
     dataset_cache_dir: Any = None
     required_splits: Any = None
@@ -106,179 +80,95 @@ class TrainConfig(CommandDeclaration):
 
 @dataclass
 class PredictConfig(CommandDeclaration):
-    model: Any = field(
-        default_factory=dict,
-    )
-    ultralytics: Any = field(
-        default_factory=lambda: stage_settings(native_defaults(), "train"),
-    )
-    ultralytics_predict: Any = field(
-        default_factory=prediction_defaults,
-    )
+    model: Any = field(default_factory=dict)
+    ultralytics: Any = field(default_factory=lambda: stage_settings(native_defaults(), "train"))
+    ultralytics_predict: Any = field(default_factory=prediction_defaults)
     weights: Any = None
     model_label: Any = None
-    ground_truth: Any = field(
-        default_factory=lambda: MISSING,
-    )
+    ground_truth: Any = MISSING
     output: Any = None
     splits: Any = None
     image_name: Any = "name"
-    clearml: Any = field(
-        default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True),
-    )
-    fiftyone: Any = field(
-        default_factory=lambda: builds(FiftyOneConfig, populate_full_signature=True),
-    )
+    clearml: Any = field(default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True))
+    fiftyone: Any = field(default_factory=lambda: builds(FiftyOneConfig, populate_full_signature=True))
 
 
 @dataclass
 class ValConfig(CommandDeclaration):
-    model: Any = field(
-        default_factory=dict,
-    )
-    ultralytics: Any = field(
-        default_factory=lambda: stage_settings(native_defaults(), "train"),
-    )
-    ultralytics_predict: Any = field(
-        default_factory=prediction_defaults,
-    )
+    model: Any = field(default_factory=dict)
+    ultralytics: Any = field(default_factory=lambda: stage_settings(native_defaults(), "train"))
+    ultralytics_predict: Any = field(default_factory=prediction_defaults)
     weights: Any = None
     model_label: Any = None
-    ground_truth: Any = field(
-        default_factory=lambda: MISSING,
-    )
+    ground_truth: Any = MISSING
     output_dir: Any = None
-    splits: Any = field(
-        default_factory=lambda: ["train", "val", "test"],
-    )
-    evaluation: Any = field(
-        default_factory=lambda: builds(EvaluationConfig, populate_full_signature=True),
-    )
-    clearml: Any = field(
-        default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True),
-    )
+    splits: Any = field(default_factory=lambda: ["train", "val", "test"])
+    evaluation: Any = field(default_factory=lambda: builds(EvaluationConfig, populate_full_signature=True))
+    clearml: Any = field(default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True))
 
 
 @dataclass
 class MetricsConfig(CommandDeclaration):
-    predictions: Any = field(
-        default_factory=lambda: MISSING,
-    )
+    predictions: Any = MISSING
     model_label: Any = None
-    ground_truth: Any = field(
-        default_factory=lambda: MISSING,
-    )
+    ground_truth: Any = MISSING
     output_dir: Any = None
-    splits: Any = field(
-        default_factory=lambda: ["train", "val", "test"],
-    )
+    splits: Any = field(default_factory=lambda: ["train", "val", "test"])
     calibration_split: Any = "val"
-    evaluation: Any = field(
-        default_factory=lambda: builds(EvaluationConfig, populate_full_signature=True),
-    )
-    clearml: Any = field(
-        default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True),
-    )
-    fiftyone: Any = field(
-        default_factory=lambda: builds(FiftyOneConfig, populate_full_signature=True),
-    )
+    evaluation: Any = field(default_factory=lambda: builds(EvaluationConfig, populate_full_signature=True))
+    clearml: Any = field(default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True))
+    fiftyone: Any = field(default_factory=lambda: builds(FiftyOneConfig, populate_full_signature=True))
 
 
 @dataclass
 class ReportConfig(CommandDeclaration):
-    comparison_dir: Any = field(
-        default_factory=lambda: MISSING,
-    )
+    comparison_dir: Any = MISSING
     baseline_label: Any = None
     candidate_label: Any = None
     output_dir: Any = None
     report_config_path: Any = None
-    clearml: Any = field(
-        default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True),
-    )
+    clearml: Any = field(default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True))
 
 
 @dataclass
 class CompareConfig(CommandDeclaration):
-    baseline_model: Any = field(
-        default_factory=lambda: builds(ModelRef, populate_full_signature=True),
-    )
-    candidate_model: Any = field(
-        default_factory=lambda: builds(ModelRef, populate_full_signature=True),
-    )
-    ground_truth: Any = field(
-        default_factory=lambda: MISSING,
-    )
+    baseline_model: Any = field(default_factory=lambda: builds(ModelRef, populate_full_signature=True))
+    candidate_model: Any = field(default_factory=lambda: builds(ModelRef, populate_full_signature=True))
+    ground_truth: Any = MISSING
     output_dir: Any = None
     split: Any = "test"
-    model: Any = field(
-        default_factory=dict,
-    )
-    ultralytics: Any = field(
-        default_factory=lambda: stage_settings(native_defaults(), "train"),
-    )
-    ultralytics_predict: Any = field(
-        default_factory=prediction_defaults,
-    )
-    inference: Any = field(
-        default_factory=lambda: _values(ComparisonInferenceConfig),
-    )
+    model: Any = field(default_factory=dict)
+    ultralytics: Any = field(default_factory=lambda: stage_settings(native_defaults(), "train"))
+    ultralytics_predict: Any = field(default_factory=prediction_defaults)
+    inference: Any = field(default_factory=lambda: _values(ComparisonInferenceConfig))
     q: Any = 0.05
     bootstrap_iterations: Any = 10000
     seed: Any = 0
-    evaluation: Any = field(
-        default_factory=lambda: builds(FixedEvaluationConfig, populate_full_signature=True),
-    )
-    clearml: Any = field(
-        default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True),
-    )
+    evaluation: Any = field(default_factory=lambda: builds(FixedEvaluationConfig, populate_full_signature=True))
+    clearml: Any = field(default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True))
 
 
 @dataclass
 class GroundTruthConfig(CommandDeclaration):
-    data_yaml: Any = field(
-        default_factory=lambda: MISSING,
-    )
+    data_yaml: Any = MISSING
     output: Any = None
     test_fraction: Any = 0.5
     seed: Any = 0
-    clearml: Any = field(
-        default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True),
-    )
+    clearml: Any = field(default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True))
 
 
 @dataclass
 class PipelineConfig(CommandDeclaration):
-    model: Any = field(
-        default_factory=dict,
-    )
-    ultralytics: Any = field(
-        default_factory=lambda: stage_settings(native_defaults(), "train"),
-    )
-    ultralytics_predict: Any = field(
-        default_factory=prediction_defaults,
-    )
-    transforms: Any = field(
-        default_factory=lambda: profile_values("default"),
-    )
-    metrics: Any = field(
-        default_factory=lambda: make_config(**_values(PipelineMetricsConfig)),
-    )
-    compare: Any = field(
-        default_factory=lambda: make_config(**_values(PipelineCompareConfig)),
-    )
-    report: Any = field(
-        default_factory=lambda: make_config(**_values(PipelineReportConfig)),
-    )
-    clearml: Any = field(
-        default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True),
-    )
-    ground_truth: Any = field(
-        default_factory=lambda: MISSING,
-    )
-    splits: Any = field(
-        default_factory=lambda: ["train", "val", "test"],
-    )
+    model: Any = field(default_factory=dict)
+    ultralytics: Any = field(default_factory=lambda: stage_settings(native_defaults(), "train"))
+    ultralytics_predict: Any = field(default_factory=prediction_defaults)
+    transforms: Any = field(default_factory=lambda: profile_values("default"))
+    metrics: Any = field(default_factory=lambda: make_config(**_values(PipelineMetricsConfig)))
+    compare: Any = field(default_factory=lambda: make_config(**_values(PipelineCompareConfig)))
+    report: Any = field(default_factory=lambda: make_config(**_values(PipelineReportConfig)))
+    clearml: Any = field(default_factory=lambda: builds(ClearMLConfig, populate_full_signature=True))
+    ground_truth: Any = MISSING
+    splits: Any = field(default_factory=lambda: ["train", "val", "test"])
     dataset_format: Any = "${cy_dataset_format:${model.backend}}"
     dataset_cache_dir: Any = None
     weights: Any = None
@@ -290,9 +180,7 @@ class PipelineConfig(CommandDeclaration):
     skip_metrics: Any = False
     skip_report: Any = False
     skip_compare: Any = False
-    fiftyone: Any = field(
-        default_factory=lambda: builds(FiftyOneConfig, populate_full_signature=True),
-    )
+    fiftyone: Any = field(default_factory=lambda: builds(FiftyOneConfig, populate_full_signature=True))
 
 
 COMMAND_DECLARATIONS: dict[str, type[CommandDeclaration]] = {
