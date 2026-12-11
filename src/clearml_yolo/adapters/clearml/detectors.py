@@ -19,7 +19,6 @@ from clearml_yolo.adapters.clearml.native import (
     _output_models,
     _package_version,
     _register_owned_model,
-    _sha256,
     _validate_association,
     _verify_model,
     owned_native_model,
@@ -27,7 +26,7 @@ from clearml_yolo.adapters.clearml.native import (
 from clearml_yolo.adapters.clearml.session import prepare_native_parameters, register_model_barrier
 from clearml_yolo.adapters.observability.capture import append_scalar
 from clearml_yolo.adapters.observability.tracing import trace_operation
-from clearml_yolo.adapters.storage.identity import write_checkpoint_identity
+from clearml_yolo.adapters.storage.identity import CheckpointDigest, write_checkpoint_identity
 from clearml_yolo.application.ports import TaskHandle
 from clearml_yolo.core.identity import ModelIdentity
 from clearml_yolo.core.models import CheckpointDescriptor
@@ -90,12 +89,13 @@ def _validate_publication(
     weights: Path,
     descriptor: CheckpointDescriptor,
     requested_name: str,
+    materialized: CheckpointDigest,
 ) -> None:
     if owner is None:
         raise NativeModelError("Detector publication requires an invocation-owned task")
     if not weights.is_file() or weights.stat().st_size == 0:
         raise FileNotFoundError(f"Training finished without nonempty checkpoint {weights}")
-    if _sha256(weights) != descriptor.checkpoint_sha256:
+    if materialized.digest(weights) != descriptor.checkpoint_sha256:
         raise NativeModelError("Local detector checkpoint does not match its descriptor hash")
     if owned_native_model(owner) is not None or _output_models(owner):
         raise NativeModelError("Detector publication requires no existing output model")
@@ -109,11 +109,13 @@ def publish_detector_model(
     weights: Path,
     descriptor: CheckpointDescriptor,
     requested_name: str,
+    materialized: CheckpointDigest | None = None,
 ) -> str:
     """Create, upload, read back and register exactly one native detector model."""
     owner: Any = task
     weights = weights.resolve()
-    _validate_publication(owner, weights, descriptor, requested_name)
+    materialized = materialized or CheckpointDigest()
+    _validate_publication(owner, weights, descriptor, requested_name, materialized)
 
     from clearml import OutputModel
     from clearml.model import Framework
@@ -183,7 +185,7 @@ def publish_detector_model(
         checkpoint_sha256=descriptor.checkpoint_sha256,
         model_id=model_id,
     )
-    write_checkpoint_identity(weights, identity)
+    write_checkpoint_identity(weights, identity, materialized=materialized)
     _register_owned_model(
         owner,
         OwnedNativeModel(

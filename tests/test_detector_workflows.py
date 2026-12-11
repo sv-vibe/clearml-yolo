@@ -20,6 +20,7 @@ from clearml_yolo.adapters.clearml.session import prepare_native_parameters
 from clearml_yolo.adapters.integrations.detectors import DetectorRunner
 from clearml_yolo.adapters.storage.checkpoint import bind_checkpoint
 from clearml_yolo.adapters.storage.identity import (
+    CheckpointDigest,
     checkpoint_sha256,
     write_checkpoint_identity,
 )
@@ -189,6 +190,7 @@ def detector_harness(
             weights: Path,
             descriptor: CheckpointDescriptor,
             name: str,
+            materialized: CheckpointDigest,
         ) -> None:
             harness.published.append(weights)
             write_checkpoint_identity(
@@ -199,6 +201,7 @@ def detector_harness(
                     model_id="published-best",
                     checkpoint_sha256=descriptor.checkpoint_sha256,
                 ),
+                materialized=materialized,
             )
 
         for package in ("deim", "rfdetr", "fasterrcnn"):
