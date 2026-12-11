@@ -147,7 +147,7 @@ def test_list_escapes_controls_in_hardware_names(
 def test_list_filters_coverage_by_requested_image_size(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    case = _case(_search(0))
+    case = _case(_search(3))
     BatchSizeStore().publish((case,))
     _forbid_measurement(monkeypatch)
     size = case.profile.nominal_size[0]
