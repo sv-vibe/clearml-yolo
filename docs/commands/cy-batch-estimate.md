@@ -171,6 +171,8 @@ cy-batch-estimate: error: Visible CUDA device lacks whole-GPU telemetry (MIG uns
 
 GPU в режиме MIG не поддерживаются.
 
+На GPU, которая обслуживает рабочий стол, загрузка может оставаться ненулевой. В WSL список процессов может не показывать приложения Windows. Если чужих вычислительных процессов не видно и фоновая нагрузка допустима, для измерения можно указать `--force`. Запись получит метку `forced/background-sensitive`.
+
 `GPU <N> is busy with compute processes` перечисляет PID чужих процессов. Дождитесь их завершения. При сообщении `GPU <N> is busy with observed utilization <U>%` можно задать `--force`, если фоновая нагрузка допустима. При `GPU <N> telemetry is unavailable` восстановите телеметрию: без неё измерение недоступно и с `--force`.
 
 `Invalid batch size table <путь>; repair it before retrying; file preserved` и `Invalid batch estimate catalogue <путь>; preserve or repair this file before retrying. Existing evidence has not been overwritten.` означают, что файл испорчен. Исправьте таблицу по описанию [формата](../formats/batch-table.md).
