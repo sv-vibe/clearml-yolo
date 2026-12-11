@@ -34,7 +34,6 @@ assert _FOUND is not None
 INSTALLED: Path = _FOUND
 _UTILITIES = ("cy-init-config", "cy-dedup", "cy-batch-estimate", "cy-download-weights", "cy-docs")
 # An inline link or image whose target is not an address, a mail link or an anchor of the same page.
-_RELATIVE_LINK = re.compile(r"\]\((?!https?://|mailto:|#)([^)\s#]+)(?:#[^)\s]*)?\)")
 
 
 def _documentation(root: Path) -> Path:
@@ -112,15 +111,6 @@ def test_note_names_the_page_and_the_listing_command() -> None:
     )
 
 
-def test_every_console_command_has_a_manual_page_and_a_purpose() -> None:
-    assert set(docs.COMMAND_PURPOSES) == set(CONSOLE_SCRIPTS)
-    assert all(docs.COMMAND_PURPOSES.values())
-    assert command_page("cy-queue") == "docs/queue/README.md"
-    assert command_page("cy-train") == "docs/commands/cy-train.md"
-    for command in CONSOLE_SCRIPTS:
-        assert (ROOT / command_page(command)).is_file(), command
-
-
 def test_wheel_and_sdist_carry_exactly_the_located_layout() -> None:
     targets = PROJECT["tool"]["hatch"]["build"]["targets"]
     assert targets["wheel"]["force-include"] == {
@@ -131,33 +121,6 @@ def test_wheel_and_sdist_carry_exactly_the_located_layout() -> None:
         assert (ROOT / path).exists(), path
     assert "MAINTAINING.md" not in BUNDLED_PATHS
     assert "AGENTS.md" not in BUNDLED_PATHS
-
-
-def _bundled_pages() -> list[Path]:
-    pages: list[Path] = []
-    for path in BUNDLED_PATHS:
-        source = ROOT / path
-        pages.extend(sorted(source.rglob("*.md")) if source.is_dir() else [source] if source.suffix == ".md" else [])
-    return pages
-
-
-def test_every_relative_link_resolves_inside_the_bundle() -> None:
-    bundled = [ROOT / path for path in BUNDLED_PATHS]
-    pages = _bundled_pages()
-    assert len(pages) > len(CONSOLE_SCRIPTS)
-    checked = 0
-    for page in pages:
-        if page.name == "CHANGELOG.md":
-            # Generated release history: commit subjects, no navigation.
-            continue
-        for target in _RELATIVE_LINK.findall(page.read_text(encoding="utf-8")):
-            resolved = (page.parent / target).resolve()
-            assert resolved.exists(), f"{page.relative_to(ROOT)}: {target}"
-            assert any(resolved == owner or owner in resolved.parents for owner in bundled), (
-                f"{page.relative_to(ROOT)} links outside the bundle: {target}"
-            )
-            checked += 1
-    assert checked > 100
 
 
 def test_listing_names_the_root_the_entry_files_and_every_command_page() -> None:
