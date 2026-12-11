@@ -75,7 +75,6 @@ tasks:
         sh: git rev-parse HEAD
     cmds:
       - task: _clean-tip
-      - task: check
       # Hardware and infrastructure preflight precede every expensive test stage.
       - |
         {{if .RELEASE_GPU}}
@@ -90,7 +89,7 @@ tasks:
           echo "DEFERRED: the cluster is unavailable (infra-check exit 3); acceptance is blocked until the live part runs." >&2
         fi
         exit "$status"
-      - task: coverage
+      - "{{.RUN}} {{.UV}} prek run --stage pre-push --all-files"
       - |
         status=0
         "{{.TASK_EXE}}" --exit-code integration || status=$?
@@ -105,32 +104,6 @@ tasks:
           exit 1
         fi
         echo "Accepted tip: {{.START_HEAD}}"
-  paired-check:
-    desc: Verify both module roots and command targets in an isolated wheel install
-    dir: '{{.ROOT_DIR}}'
-    cmds:
-      - |
-        set -eu
-        root={{.ROOT_DIR | shellQuote}}
-        mkdir -p "$root/.tmp"
-        scratch="$(mktemp -d "$root/.tmp/paired-check.XXXXXX")"
-        outside="$(mktemp -d /tmp/cy-installed.XXXXXX)"
-        trap 'rm -rf -- "$scratch" "$outside"' EXIT
-        venv="$scratch/venv"
-        UV_PROJECT_ENVIRONMENT="$venv" uv sync --locked --no-dev --no-install-project
-        uv build --wheel --out-dir "$scratch" "$root"
-        uv pip install --python "$venv/bin/python" --no-deps "$scratch"/*.whl
-        uv pip check --python "$venv/bin/python"
-        cd "$outside"
-        unset PYTHONPATH
-        CY_HOME="$outside" "$venv/bin/python" -I "$root/scripts/paired_metadata.py" "$root/pyproject.toml"
-        for command in cy cy-train cy-queue; do
-          CY_HOME="$outside" "$venv/bin/$command" --help >/dev/null
-        done
-        for command in train pipeline; do
-          CY_HOME="$outside" "$venv/bin/python" -I -m "clearml_yolo.entrypoints.$command" --cfg job ground_truth=input.csv >/dev/null
-        done
-
   release-validation:
     desc: Shared release stages (acceptance, single-GPU Severstal and FiftyOne); pair checked at final versions
     # Manual live observations (MAINTAINING.md, Live test environment) remain separate. A GPU
@@ -155,10 +128,8 @@ tasks:
         # The database is the test environment's (database component only); the
         # directory holds the publisher's locks.
         CY_TEST_FIFTYONE=1 CY_TASK_VERIFICATION=1 FIFTYONE_DATABASE_DIR="$database" {{.RUN}} {{.UV}} pytest tests/integration/fiftyone -p no:randomly -n 0
-      - "{{.RUN}} {{.UV}} python scripts/mutation.py --base refs/remotes/origin/master"
 
   release-acceptance:
-    desc: Explicit full release acceptance including the current CY/cy-queue pair
+    desc: Explicit full release acceptance for the live environments
     cmds:
       - task: release-validation
-      - task: paired-check

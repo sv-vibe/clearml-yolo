@@ -90,12 +90,10 @@ ignore = [
 # Workbook fixtures parse XML generated in the test.
 "tests/test_shared_extraction_compatibility.py" = ["S405"]
 # Command-line tools print results. Only process-launching scripts need PATH-based git/uv.
-"scripts/{hygiene,mutation,release,release_lock_guard,severstal,testmon_environment,verification}.py" = ["T201"]
-"scripts/{hygiene,mutation,release,release_lock_guard,verification}.py" = ["S404", "S603"]
-"scripts/{hygiene,mutation,release_lock_guard,release_metadata,testmon_environment,verification}.py" = ["S607"]
-"scripts/{release_metadata,testmon_environment}.py" = ["S404"]
-# Optional psutil and pytest collection are loaded only by the tools that need them.
-"scripts/{mutation,verification}.py" = ["PLC0415"]
+"scripts/{release_lock_guard,severstal}.py" = ["T201"]
+"scripts/release_lock_guard.py" = ["S404", "S603", "S607", "T201"]
+"scripts/release_metadata.py" = ["S404", "S603", "S607"]
+
 # Load optional SDKs and platform dependencies at the adapter and CLI composition boundaries.
 "src/clearml_yolo/adapters/**" = ["PLC0415"]
 "src/clearml_yolo/entrypoints/**" = ["PLC0415"]
