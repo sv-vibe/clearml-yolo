@@ -69,12 +69,7 @@ class _Model:
         return cast(dict[str, dict[str, str]], self.record.metadata)
 
     def get_local_copy(self, **kwargs: Any) -> str:
-        assert kwargs == {
-            "extract_archive": False,
-            "raise_on_error": True,
-            "force_download": True,
-        }
-        return str(self.record.download)
+        pytest.fail(f"Publication must not download model bytes: {kwargs}")
 
 
 class _Output(_Model):
@@ -219,20 +214,18 @@ def test_publisher_verifies_one_model_and_registers_calibration_owner(sdk: tuple
     assert owned is not None
     assert owned.model_id == "model-id"
     assert len(barriers) == 1
-    record.download.write_bytes(b"changed after upload")
-    with pytest.raises(NativeModelError, match="does not match"):
+    record.metadata["clearml_yolo_checkpoint_sha256"]["value"] = "changed"
+    with pytest.raises(NativeModelError):
         barriers[0]()
 
 
-@pytest.mark.parametrize("failure", ["local_hash", "download", "flush", "metadata"])
+@pytest.mark.parametrize("failure", ["local_hash", "flush", "metadata"])
 def test_publisher_rejects_unverified_checkpoint(sdk: tuple[Any, ...], failure: str) -> None:
     from clearml_yolo.adapters.clearml.detectors import publish_detector_model
 
     task, weights, descriptor, barriers = sdk
     if failure == "local_hash":
         weights.write_bytes(b"different checkpoint")
-    elif failure == "download":
-        _Output.corrupt = True
     elif failure == "flush":
         task.flush_ok = False
     else:

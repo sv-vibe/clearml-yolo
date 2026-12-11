@@ -15,7 +15,6 @@ from clearml_yolo.adapters.clearml.native import (
     NativeModelError,
     OwnedNativeModel,
     _deduplicated,
-    _download_hash,
     _output_models,
     _package_version,
     _register_owned_model,
@@ -150,8 +149,6 @@ def publish_detector_model(
         raise NativeModelError("Detector publication did not register exactly one output model")
     native = outputs[model_id]
     expected_url = _validate_association(owner, native)
-    if _download_hash(native) != descriptor.checkpoint_sha256:
-        raise NativeModelError("Downloaded detector checkpoint does not match local checkpoint")
 
     def write_name(name: str) -> None:
         writable.name = name
@@ -169,7 +166,6 @@ def publish_detector_model(
             model_id,
             expected_outputs=expected_outputs,
             expected_url=expected_url,
-            checkpoint_hash=descriptor.checkpoint_sha256,
             name=name,
             design=design,
             labels=labels,
