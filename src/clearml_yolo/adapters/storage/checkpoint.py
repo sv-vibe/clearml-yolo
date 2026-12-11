@@ -7,7 +7,7 @@ from tempfile import NamedTemporaryFile
 from zipfile import BadZipFile, ZipFile, is_zipfile
 
 from clearml_yolo.adapters.storage.filesystem import write_path
-from clearml_yolo.adapters.storage.identity import checkpoint_sha256
+from clearml_yolo.adapters.storage.identity import CheckpointDigest
 from clearml_yolo.core.models import CheckpointDescriptor, CheckpointMetadata, ModelConfig
 
 _METADATA_NAME = "detector_metadata.json"
@@ -57,7 +57,9 @@ def _write_descriptor(path: Path, descriptor: CheckpointDescriptor) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def read_checkpoint_descriptor(path: Path, *, expected: ModelConfig | None = None) -> CheckpointDescriptor | None:
+def read_checkpoint_descriptor(
+    path: Path, *, expected: ModelConfig | None = None, materialized: CheckpointDigest | None = None
+) -> CheckpointDescriptor | None:
     """Read checkpoint-owned classes and validate optional hash/selection assertions."""
     metadata = _embedded(path)
     sidecar = _sidecar(path)
@@ -65,7 +67,7 @@ def read_checkpoint_descriptor(path: Path, *, expected: ModelConfig | None = Non
         if sidecar.is_file():
             raise ValueError("Descriptor sidecar has no corresponding checkpoint metadata")
         return None
-    digest = checkpoint_sha256(path)
+    digest = (materialized or CheckpointDigest()).digest(path)
     descriptor = CheckpointDescriptor(**metadata.model_dump(), checkpoint_sha256=digest)
     if sidecar.is_file():
         recorded = CheckpointDescriptor.model_validate_json(sidecar.read_text(encoding="utf-8"))
@@ -81,12 +83,14 @@ def read_checkpoint_descriptor(path: Path, *, expected: ModelConfig | None = Non
     return descriptor
 
 
-def bind_checkpoint(path: Path, metadata: CheckpointMetadata) -> CheckpointDescriptor:
+def bind_checkpoint(
+    path: Path, metadata: CheckpointMetadata, *, materialized: CheckpointDigest | None = None
+) -> CheckpointDescriptor:
     """Atomically annotate an owned checkpoint; native Torch readers ignore extra records."""
     write_path(path)
     if path.is_symlink():
         raise ValueError("Refusing to modify a checkpoint symlink")
-    existing = read_checkpoint_descriptor(path)
+    existing = read_checkpoint_descriptor(path, materialized=materialized)
     if existing is not None:
         values = existing.model_dump(exclude={"checkpoint_sha256"})
         if CheckpointMetadata.model_validate(values) != metadata:
@@ -106,6 +110,8 @@ def bind_checkpoint(path: Path, metadata: CheckpointMetadata) -> CheckpointDescr
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
-    descriptor = CheckpointDescriptor(**metadata.model_dump(), checkpoint_sha256=checkpoint_sha256(path))
+    descriptor = CheckpointDescriptor(
+        **metadata.model_dump(), checkpoint_sha256=(materialized or CheckpointDigest()).digest(path)
+    )
     _write_descriptor(path, descriptor)
     return descriptor

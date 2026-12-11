@@ -328,3 +328,34 @@ def test_publisher_requires_owner_before_creating_model(sdk: tuple[Any, ...]) ->
     with pytest.raises(NativeModelError, match="owned task"):
         publish_detector_model(cast(Any, None), weights, descriptor, "native")
     assert _Output.constructions == 0
+
+
+def test_training_binding_and_publication_read_one_local_digest(
+    sdk: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from zipfile import ZipFile
+
+    from clearml_yolo.adapters.clearml.detectors import publish_detector_model
+    from clearml_yolo.adapters.storage import identity
+    from clearml_yolo.adapters.storage.checkpoint import bind_checkpoint
+    from clearml_yolo.core.models import CheckpointMetadata
+
+    task, weights, descriptor, _ = sdk
+    with ZipFile(weights, "w") as archive:
+        archive.writestr("checkpoint/data.pkl", b"fixture")
+    reads = []
+    digest = identity.checkpoint_sha256
+
+    def counted(path: Path) -> str:
+        reads.append(path)
+        return digest(path)
+
+    monkeypatch.setattr(identity, "checkpoint_sha256", counted)
+    materialized = identity.CheckpointDigest()
+    metadata = CheckpointMetadata.model_validate(descriptor.model_dump(exclude={"checkpoint_sha256"}))
+    descriptor = bind_checkpoint(weights, metadata, materialized=materialized)
+    publish_detector_model(task, weights, descriptor, "detector", materialized)
+    assert reads == [weights]
+    weights.write_bytes(b"replaced")
+    assert materialized.digest(weights) != descriptor.checkpoint_sha256
+    assert reads == [weights, weights]
