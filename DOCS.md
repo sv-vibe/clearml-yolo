@@ -93,7 +93,7 @@ Structured report callers pass two per-model metrics tables and both model ident
 
 ## ClearML publication
 
-- The experiment owner registers one task (`reuse_last_task_id=False`). Ordinary artifacts require SDK acknowledgement, manifest confirmation and flush. Output Models require a downloaded digest match. Preserve uncertain delivery status without automatic retry.
+- The experiment owner registers one task (`reuse_last_task_id=False`). Ordinary artifacts require SDK acknowledgement, manifest confirmation and successful finalization. Output Model publication requires confirmed SDK upload, a successful flush, and readback of its ownership, URL and metadata, including the local checkpoint digest. The consumer verifies downloaded checkpoint bytes against that digest.
 - Defaults `clearml.project_name=clearml-yolo`, `task_name=yolo-run`, `task_type=training`, `tags=[]`, `output_uri=true` (`null`, `false`, `""` rejected); best model tagged `best`. Display names are unique per project with `-<adjective>-<surname>` suffixes drawn from the `names-generator` word lists, which CY reads from the library's `names.py` without importing the package or `cmdkit` (20 attempts; a missing or malformed list or a word outside `[a-z0-9]+` raises `NameResolutionError`), recorded in `run.display_names`.
 - Agent replay restores the executable `run` from a remote snapshot. YOLO can apply eligible `General` overrides. Ground-truth conversion and reporting can consume attached configuration files. Training preserves the prepared dataset. Explicit outputs remain in the Agent workspace.
 - Local tasks record entry `-m clearml_yolo.entrypoints.<stage>`, working dir `.`, sanitized origin, branch, commit, no diff.

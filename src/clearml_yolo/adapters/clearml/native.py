@@ -118,20 +118,6 @@ def _validate_association(task: Any, native: Any) -> str:
     return url
 
 
-@trace_operation("clearml.model.download_verify")
-def _download_hash(native: Any) -> str:
-    with trace_operation("clearml.model.download"):
-        local = native.get_local_copy(
-            extract_archive=False,
-            raise_on_error=True,
-            force_download=True,
-        )
-    path = Path(str(local))
-    if not path.is_file() or path.stat().st_size == 0:
-        raise NativeModelError("Native best model did not download to a nonempty file")
-    return _sha256(path)
-
-
 def _label_enumeration(model: Any) -> dict[str, int]:
     names = model.names
     if isinstance(names, dict):
@@ -201,7 +187,6 @@ def _verify_model(
     *,
     expected_outputs: set[str],
     expected_url: str,
-    checkpoint_hash: str,
     name: str,
     design: str,
     labels: dict[str, int],
@@ -221,8 +206,6 @@ def _verify_model(
         raise NativeModelError("Fresh model lookup returned a different model ID")
     if _validate_association(task, fresh) != expected_url:
         raise NativeModelError("Native output model URL changed during metadata enrichment")
-    if _download_hash(fresh) != checkpoint_hash:
-        raise NativeModelError("Downloaded native best model does not match local trainer.best")
     fields = {
         "name": (fresh.name, name),
         "comment": (fresh.comment, comment),
@@ -309,8 +292,6 @@ def finalize_native_model(task: Any, model: Any, trainer: Any, architecture: Any
     native, expected_outputs = _best_output(task)
     expected_url = _validate_association(task, native)
     checkpoint_hash = _sha256(checkpoint)
-    if _download_hash(native) != checkpoint_hash:
-        raise NativeModelError("Downloaded native best model does not match local trainer.best")
 
     labels = _label_enumeration(model)
     design, channels = _design_text(model)
@@ -341,7 +322,6 @@ def finalize_native_model(task: Any, model: Any, trainer: Any, architecture: Any
             model_id,
             expected_outputs=expected_outputs,
             expected_url=expected_url,
-            checkpoint_hash=checkpoint_hash,
             name=name,
             design=design,
             labels=labels,
@@ -441,8 +421,6 @@ def associate_calibration_thresholds(
         raise NativeModelError("Calibration readback returned a different native model ID")
     if _validate_association(task, fresh) != owned.checkpoint_url:
         raise NativeModelError("Native output model URL changed during calibration enrichment")
-    if _download_hash(fresh) != owned.checkpoint_sha256:
-        raise NativeModelError("Calibration model checkpoint bytes failed verification")
     _verify_custom_metadata(fresh, metadata)
     # The original closure references this dictionary, so the final completion
     # barrier now verifies threshold metadata as well as the native model fields.
