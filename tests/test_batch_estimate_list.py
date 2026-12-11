@@ -57,7 +57,6 @@ def test_list_manual_coverage_and_known_failure_preserves_file(
 @pytest.mark.parametrize(
     "option",
     [
-        ["--imgsz", "640"],
         ["--objects-per-image", "300"],
         ["--devices", "0"],
         ["--gpu-counts", "1"],
@@ -67,7 +66,6 @@ def test_list_manual_coverage_and_known_failure_preserves_file(
         ["--memory-budget", "0.9"],
         ["--search-limit", "1024"],
         ["--trial-timeout", "300"],
-        ["--img=640"],
     ],
 )
 def test_list_rejects_measurement_flags(
@@ -144,3 +142,17 @@ def test_list_escapes_controls_in_hardware_names(
     output = capsys.readouterr().out
     assert control not in output
     assert "GPU 猫" in output
+
+
+def test_list_filters_coverage_by_requested_image_size(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    case = _case(_search(3))
+    BatchSizeStore().publish((case,))
+    _forbid_measurement(monkeypatch)
+    size = case.profile.nominal_size[0]
+    for requested, covered in ((size, 1), (size + 32, 0)):
+        cli.main(["--list", "--models", "yolo11n", "--imgsz", str(requested)])
+        summary = next(line for line in capsys.readouterr().out.splitlines() if line.startswith("Summary:"))
+        assert f"imgsz={requested}" in summary
+        assert f"covered={covered}" in summary
