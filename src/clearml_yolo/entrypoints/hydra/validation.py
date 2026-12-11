@@ -573,12 +573,43 @@ _COMMAND_CHECKS: dict[str, Callable[[dict[str, Any]], None]] = {
 }
 
 
-def validate_command_configuration(config: DictConfig, function: Callable[..., Any]) -> None:
+def _validate_train_arguments(values: dict[str, Any], function: Callable[..., Any]) -> None:
+    """Validate strict train admission before a queue record is created."""
+    for name, parameter in inspect.signature(function).parameters.items():
+        # Detector settings were validated as model.train/model.predict. Their
+        # translation into workflow argument names belongs to the CY worker.
+        if name == "deps" or (not _uses_ultralytics(values) and name in {"ultralytics", "ultralytics_predict"}):
+            continue
+        if name not in values and parameter.default is inspect.Parameter.empty:
+            raise ValueError(f"Missing required train setting {name}")
+        if name == "clearml":
+            continue
+        value = values.get(name, parameter.default)
+        try:
+            TypeAdapter(parameter.annotation).validate_python(value, strict=True)
+        except ValidationError as error:
+            raise ValueError(f"Invalid train setting {name}: {error}") from error
+    tracking = values["clearml"]
+    if not isinstance(tracking, dict):
+        raise TypeError("ClearML settings must be a mapping")
+    tracking = dict(tracking)
+    target = f"{ClearMLConfig.__module__}.{ClearMLConfig.__qualname__}"
+    if tracking.pop("_target_", target) != target:
+        raise ValueError(f"Submission requires the supported configuration target {target}")
+    ClearMLConfig.model_validate(tracking)
+
+
+def validate_command_configuration(
+    config: DictConfig, function: Callable[..., Any], *, queue_admission: bool = False
+) -> None:
     """Run the command's effect-free request checks before its ClearML task is created."""
     if function.__name__ == "run_pipeline":
         validate_pipeline_configuration(config, direct=True)
         return
-    values = _direct_values(_resolved_values(config), function)
+    raw = _resolved_values(config)
+    if queue_admission and function.__name__ == "train":
+        _validate_train_arguments(raw, function)
+    values = _direct_values(raw, function)
     check = _COMMAND_CHECKS.get(function.__name__)
     if check is not None:
         check(values)

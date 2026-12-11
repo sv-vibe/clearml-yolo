@@ -1,7 +1,6 @@
 """Compose immutable CY command submissions without starting a task or native runtime."""
 
 import argparse
-import inspect
 import json
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
@@ -16,11 +15,9 @@ from hydra.core.hydra_config import HydraConfig
 from hydra_zen import store
 from omegaconf import DictConfig, OmegaConf, open_dict
 from omegaconf.errors import MissingMandatoryValue
-from pydantic import TypeAdapter, ValidationError
 
 import clearml_yolo.entrypoints.hydra.configs  # noqa: F401 - register shared ConfigStore once
 from clearml_yolo.adapters.storage.filesystem import write_path
-from clearml_yolo.application.contracts import ClearMLConfig
 from clearml_yolo.application.use_cases.pipeline import run_pipeline
 from clearml_yolo.application.use_cases.train import train
 from clearml_yolo.entrypoints.hydra.sweeps import (
@@ -123,36 +120,6 @@ def _validate_devices(config: DictConfig, overrides: list[str]) -> None:
             )
 
 
-def _validate_train_configuration(config: DictConfig) -> None:
-    """Check CY's current train signature without constructing runtimes or dependencies."""
-    values = OmegaConf.to_container(config, resolve=True, throw_on_missing=True)
-    if not isinstance(values, dict):
-        raise TypeError("Train settings must be a mapping")
-    detector = OmegaConf.select(config, "model.backend", default="ultralytics") != "ultralytics"
-    for name, parameter in inspect.signature(train).parameters.items():
-        # Detector settings were validated as model.train/model.predict. Their
-        # translation into workflow argument names belongs to the CY worker.
-        if name == "deps" or (detector and name in {"ultralytics", "ultralytics_predict"}):
-            continue
-        if name not in values and parameter.default is inspect.Parameter.empty:
-            raise ValueError(f"Missing required train setting {name}")
-        if name == "clearml":
-            continue
-        value = values.get(name, parameter.default)
-        try:
-            TypeAdapter(parameter.annotation).validate_python(value, strict=True)
-        except ValidationError as error:
-            raise ValueError(f"Invalid train setting {name}: {error}") from error
-    tracking = values["clearml"]
-    if not isinstance(tracking, dict):
-        raise TypeError("ClearML settings must be a mapping")
-    tracking = dict(tracking)
-    target = f"{ClearMLConfig.__module__}.{ClearMLConfig.__qualname__}"
-    if tracking.pop("_target_", target) != target:
-        raise ValueError(f"Submission requires the supported configuration target {target}")
-    ClearMLConfig.model_validate(tracking)
-
-
 def _resolved(
     config: DictConfig,
     index: int,
@@ -209,9 +176,9 @@ def _resolved(
         validate_project_destinations(application)
         if command == "pipeline":
             validate_pipeline_configuration(application)
-        else:
-            _validate_train_configuration(application)
-        validate_command_configuration(application, run_pipeline if command == "pipeline" else train)
+        validate_command_configuration(
+            application, run_pipeline if command == "pipeline" else train, queue_admission=True
+        )
         values = OmegaConf.to_container(application, resolve=True, throw_on_missing=True)
         if not isinstance(values, dict):
             raise TypeError("Command configuration must be a mapping")
