@@ -1,6 +1,45 @@
 # CHANGELOG
 
 
+## v0.57.1 (2026-12-11)
+
+### Bug Fixes
+
+- Record a YOLO probe trial that hit the assigner OOM fallback as oom
+  ([#276](https://github.com/sv-vibe/clearml-yolo/pull/276),
+  [`c820f4e`](https://github.com/sv-vibe/clearml-yolo/commit/c820f4ede9c0d462eed108ecd95e63c200dbef31))
+
+- Record a YOLO probe trial that hit the assigner OOM fallback as oom (#200)
+  ([#276](https://github.com/sv-vibe/clearml-yolo/pull/276),
+  [`c820f4e`](https://github.com/sv-vibe/clearml-yolo/commit/c820f4ede9c0d462eed108ecd95e63c200dbef31))
+
+### Build System
+
+- **lint**: Enforce runtime-evaluated annotations in product code
+  ([#287](https://github.com/sv-vibe/clearml-yolo/pull/287),
+  [`958982a`](https://github.com/sv-vibe/clearml-yolo/commit/958982ae1cbf4c08b58de7ad8fe493d7f7353e33))
+
+- **lint**: Enforce runtime-evaluated annotations in product code (#286)
+  ([#287](https://github.com/sv-vibe/clearml-yolo/pull/287),
+  [`958982a`](https://github.com/sv-vibe/clearml-yolo/commit/958982ae1cbf4c08b58de7ad8fe493d7f7353e33))
+
+### Documentation
+
+- Record current feature decisions and supersede earlier plans
+  ([#290](https://github.com/sv-vibe/clearml-yolo/pull/290),
+  [`2e374a7`](https://github.com/sv-vibe/clearml-yolo/commit/2e374a7a9ad2c6119d02597eb3a6a9a4265e3aa8))
+
+- Remove verified duplicate and obsolete agent guidance
+  ([#287](https://github.com/sv-vibe/clearml-yolo/pull/287),
+  [`958982a`](https://github.com/sv-vibe/clearml-yolo/commit/958982ae1cbf4c08b58de7ad8fe493d7f7353e33))
+
+### Testing
+
+- Pin the assigner guard messages and argument passing
+  ([#276](https://github.com/sv-vibe/clearml-yolo/pull/276),
+  [`c820f4e`](https://github.com/sv-vibe/clearml-yolo/commit/c820f4ede9c0d462eed108ecd95e63c200dbef31))
+
+
 ## v0.57.0 (2026-12-09)
 
 ### Documentation
