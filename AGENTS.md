@@ -31,22 +31,9 @@ Preserve ignored `uv.toml`. Distribution metadata pins metrics and reporting to 
 
 ## Verification
 
-Run stages with `uv run --locked task --exit-code <stage>`. Run `fix` before staging. Run `verify` on the final committed tip. Select branch-wide checks from the merge base with `master` and record both SHAs. The router checks one change set (staged, else working, else final commit). A prose-only tip can hide earlier product changes.
+Install the repository hooks with `uv run --locked prek install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push`. The pre-commit hooks stage safe fixes, lint, type-check, enforce architecture and run affected unit tests through testmon. The commit-msg hook validates Conventional Commit subjects. Run `uv run --locked prek run --stage pre-push --all-files` on a clean committed branch for the full unit suite, coverage floor and read-only checks. Run `uv run --locked prek run deptry --stage manual --all-files` to audit dependency declarations.
 
-| Change | Evidence |
-| --- | --- |
-| Prose or tooling | Whole-tree `check`. Inspect hygiene fixes before retrying. |
-| Tests | Bounded selection from `verify`. Exit 3 with `TARGETED VERIFICATION GAP` requires explicit coverage of dependents. |
-| Local product behavior | Focused tests and routed `test`. |
-| Shared runtime, config, broad or uncertain impact | `coverage` runs the full unit suite and establishes the branch-coverage floor. |
-| Imports, initializers, composition or worker/plugin targets | `architecture` and full unit suite. Check installed helps and worker imports, config export per command/model, regenerated YAML, scratch retention on success/failure/cancel and bounded warnings on subprocess hangs. Review effect ownership. |
-| Dependency, installation or scheduling interface | `paired-check` installs the proposed wheel and exercises workers outside the checkout. For a changed dependency floor also check lowest-direct installs on each supported Python minor. |
-
-For every product change, run branch-wide mutation against the merge base. Record a disposition for each survivor and unreached function. Exit 0 is advisory, 1 means strict survivors, and 2 means tool failure.
-
-Test product behavior, including untyped inputs and CY's side of SDK boundaries. Reproduce order failures with the reported seed. Preserve Hypothesis counterexamples. Run `pytest -m ddp_cpu` and `pytest -m process_capabilities` directly when applicable. Check host and GPU load before heavy stages. A skipped or interrupted stage supplies no evidence.
-
-Report passed, failed, deferred, waived or error. Only the user waives a required check. A deferral blocks acceptance and merge. Infrastructure exit 3 or a busy GPU defers live work. Infrastructure preflight exit 1 is a configuration error. Mock SDK, TensorRT, Gloo or telemetry results establish only the exercised simulation.
+Infrastructure and integration operations use the existing Taskfile commands. Report the checks exercised and outstanding external verification.
 
 ## Live environments
 
