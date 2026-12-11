@@ -79,7 +79,7 @@ def catalogue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Catalogue:
     monkeypatch.setattr(module, "torchvision_asset", lambda preset, **kwargs: fixture.spec(preset + ".pth"))
     monkeypatch.setattr(module, "deim_backbone_asset", lambda preset: fixture.spec(preset + ".pt"))
     monkeypatch.setattr(module, "resolve_asset", fixture.resolve)
-    monkeypatch.setattr(module, "seed_bundle_asset", lambda requested: None)
+    monkeypatch.setattr(module, "resolve_bundle_asset", lambda spec: module.resolve_asset(spec, local_only=True))
     return fixture
 
 

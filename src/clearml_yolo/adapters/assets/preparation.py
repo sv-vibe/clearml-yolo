@@ -12,8 +12,9 @@ from pydantic import ValidationError
 
 from clearml_yolo.adapters.assets.bundles import (
     BundlePreparationError,
+    archive_verification_session,
     load_manifest,
-    seed_bundle_asset,
+    resolve_bundle_asset,
 )
 from clearml_yolo.adapters.assets.resolver import (
     AssetResolutionError,
@@ -163,9 +164,10 @@ def _prepare_asset(spec: AssetSpec) -> ResolvedAsset:
         # A cache miss may be repaired only by the pinned project release. The
         # standalone resolver retains upstream behavior; bulk preparation never uses it.
         pass
-    failure = seed_bundle_asset(spec)
-    if failure is not None:
-        raise BundlePreparationError(failure)
+    record = resolve_bundle_asset(spec)
+    if spec.kind != "deim-source":
+        return record
+    extract_resolved_source(record)
     return _resolve(spec)
 
 
@@ -179,7 +181,7 @@ def _prepare(*, automatic: bool) -> PreparationResult:
         directory.mkdir(parents=True, exist_ok=True)
         receipt = write_path(directory / f"{fingerprint}.json")
         lock = write_path(directory / f"{fingerprint}.lock")
-        with FileLock(str(lock), timeout=86400):
+        with FileLock(str(lock), timeout=86400), archive_verification_session():
             if automatic and (completed := _read_receipt(receipt, fingerprint)) is not None:
                 return completed
             # A retry owns completion from here. Even when an older completed

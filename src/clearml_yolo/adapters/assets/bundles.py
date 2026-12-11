@@ -1,11 +1,14 @@
 """Seed ordinary native caches from pinned, verified release archives."""
 
+import hashlib
 import math
 import os
-import shutil
 import tarfile
 import tempfile
 import zipfile
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from importlib.resources import files
 from pathlib import Path
 
@@ -15,18 +18,36 @@ from loguru import logger
 from pydantic import ValidationError
 
 from clearml_yolo.adapters.assets.http import download
-from clearml_yolo.adapters.assets.hub import bundle_asset_ready, restore_bundle_asset
+from clearml_yolo.adapters.assets.hub import ready_bundle_record, restore_bundle_asset
 from clearml_yolo.adapters.assets.resolver import asset_destination, release_proxy_url
 from clearml_yolo.adapters.assets.storage import promote_asset
 from clearml_yolo.adapters.assets.validation import validate_asset
 from clearml_yolo.adapters.storage.filesystem import cy_home, file_sha256, write_path
-from clearml_yolo.core.assets import AssetSpec
+from clearml_yolo.core.assets import AssetSpec, ResolvedAsset
 from clearml_yolo.core.weight_bundles import (
     BundleArchive,
     BundleAsset,
     BundleManifest,
     safe_member,
 )
+
+type ArchiveStamp = tuple[int, int, int, int]
+_verified_archives: ContextVar[dict[Path, ArchiveStamp] | None] = ContextVar("verified_archives", default=None)
+
+
+def _stamp(path: Path) -> ArchiveStamp:
+    stat = path.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_ctime_ns
+
+
+@contextmanager
+def archive_verification_session() -> Generator[None, None, None]:
+    """Reuse verified archives only within one catalogue preparation attempt."""
+    token = _verified_archives.set({})
+    try:
+        yield
+    finally:
+        _verified_archives.reset(token)
 
 
 class BundlePreparationError(ValueError):
@@ -73,17 +94,33 @@ def _verify(path: Path, size: int, digest: str) -> str:
     return actual
 
 
+def _remember_archive(destination: Path, stamp: ArchiveStamp) -> None:
+    if (session := _verified_archives.get()) is not None:
+        session[destination] = stamp
+
+
+def _archive_ready(destination: Path, archive: BundleArchive) -> bool:
+    try:
+        stamp = _stamp(destination)
+        session = _verified_archives.get()
+        if session is not None and stamp[2] == archive.size and session.get(destination) == stamp:
+            return True
+        _verify(destination, archive.size, archive.sha256)
+        if _stamp(destination) != stamp:
+            raise BundlePreparationError("archive changed during verification")
+        _remember_archive(destination, stamp)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def _archive_path(manifest: BundleManifest, archive: BundleArchive) -> Path:
     root = write_path(cy_home() / ".cache" / "clearml-yolo" / "weight-bundles")
     root.mkdir(parents=True, exist_ok=True)
     destination = write_path(root / f"{archive.sha256}.tar")
     seconds = _download_budget()
     with FileLock(str(destination) + ".lock", timeout=seconds * 4 + 60):
-        try:
-            _verify(destination, archive.size, archive.sha256)
-        except (OSError, ValueError):
-            pass
-        else:
+        if _archive_ready(destination, archive):
             return destination
         original = f"https://github.com/{manifest.repository}/releases/download/{manifest.release_tag}/{archive.name}"
         try:
@@ -105,6 +142,7 @@ def _archive_path(manifest: BundleManifest, archive: BundleArchive) -> Path:
                         download(url, staging, max_seconds=seconds)
                         _verify(staging, archive.size, archive.sha256)
                         staging.replace(destination)
+                        _remember_archive(destination, _stamp(destination))
                     except (OSError, ValueError, requests.RequestException) as error:
                         failures.append(f"{route}: {_attempt_failure(error)}")
                     else:
@@ -136,16 +174,22 @@ def _copy_member(
     target: Path,
     size: int,
     digest: str,
-) -> None:
+) -> str:
     entry = members.get(member)
     if entry is None or entry.size != size:
         raise ValueError("Missing or invalid bundle member size")
     incoming = archive.extractfile(entry)
     if incoming is None:
         raise ValueError("Missing regular bundle member")
+    actual = hashlib.sha256()
     with incoming, target.open("wb") as outgoing:
-        shutil.copyfileobj(incoming, outgoing, length=1024 * 1024)
-    _verify(target, size, digest)
+        while block := incoming.read(1024 * 1024):
+            actual.update(block)
+            outgoing.write(block)
+    computed = actual.hexdigest()
+    if computed != digest or target.stat().st_size != size:
+        raise BundlePreparationError("archive/member SHA-256 or size mismatch")
+    return computed
 
 
 def _matches(spec: AssetSpec, asset: BundleAsset) -> bool:
@@ -180,15 +224,21 @@ def _matches(spec: AssetSpec, asset: BundleAsset) -> bool:
     )
 
 
-def _flat_ready(spec: AssetSpec, path: Path) -> bool:
+def _flat_ready(spec: AssetSpec, path: Path) -> ResolvedAsset | None:
     try:
-        validate_asset(path, spec)
+        digest = validate_asset(path, spec)
     except (OSError, ValueError, TypeError, tarfile.TarError, zipfile.BadZipFile):
-        return False
-    return True
+        return None
+    return ResolvedAsset(
+        canonical_url=spec.canonical_url,
+        path=path.absolute(),
+        sha256=digest,
+        override=spec.override,
+        revision=spec.revision,
+    )
 
 
-def _seed(spec: AssetSpec, manifest: BundleManifest) -> None:
+def _seed(spec: AssetSpec, manifest: BundleManifest) -> ResolvedAsset:
     asset = next((item for item in manifest.assets if _matches(spec, item)), None)
     if asset is None:
         raise BundlePreparationError(
@@ -196,10 +246,10 @@ def _seed(spec: AssetSpec, manifest: BundleManifest) -> None:
             f"{spec.backend}/{spec.preset}; install a compatible catalogue and weights pin"
         )
     if spec.hub is not None:
-        if bundle_asset_ready(spec):
-            return
-    elif _flat_ready(spec, asset_destination(spec)):
-        return
+        if (ready := ready_bundle_record(spec)) is not None:
+            return ready
+    elif (ready := _flat_ready(spec, asset_destination(spec))) is not None:
+        return ready
     record = next(item for item in manifest.archives if item.name == asset.archive)
     path = _archive_path(manifest, record)
     scratch = write_path(cy_home() / ".cache" / "clearml-yolo" / "weight-bundles")
@@ -209,35 +259,43 @@ def _seed(spec: AssetSpec, manifest: BundleManifest) -> None:
         config = Path(temporary) / "config.json"
         with tarfile.open(path, mode="r:") as archive:
             members = _members(archive)
-            _copy_member(archive, members, asset.member, weight, asset.size, asset.sha256)
+            verified_digest = _copy_member(archive, members, asset.member, weight, asset.size, asset.sha256)
             if asset.hub is not None:
                 metadata = asset.hub.config
                 _copy_member(archive, members, metadata.member, config, metadata.size, metadata.sha256)
         if spec.hub is not None:
-            restore_bundle_asset(spec, asset, weight, config)
-        else:
-            destination = asset_destination(spec)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            with FileLock(str(destination) + ".lock", timeout=1260):
-                if _flat_ready(spec, destination):
-                    return
+            return restore_bundle_asset(spec, asset, weight, config, verified_digest=verified_digest)
+        destination = asset_destination(spec)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with FileLock(str(destination) + ".lock", timeout=1260):
+            if (ready := _flat_ready(spec, destination)) is not None:
+                return ready
 
-                def validate_staging(item: Path) -> str:
-                    _verify(item, asset.size, asset.sha256)
-                    return validate_asset(item, spec)
+            def validate_staging(item: Path) -> str:
+                actual = validate_asset(item, spec)
+                if actual != asset.sha256 or item.stat().st_size != asset.size:
+                    raise BundlePreparationError("staged weight differs from manifest")
+                return actual
 
-                promote_asset(weight, destination, validator=validate_staging)
+            promote_asset(weight, destination, validator=validate_staging)
+            return ResolvedAsset(
+                canonical_url=spec.canonical_url,
+                path=destination.absolute(),
+                sha256=asset.sha256,
+                override=spec.override,
+                revision=spec.revision,
+            )
 
 
-def seed_bundle_asset(spec: AssetSpec, manifest: BundleManifest | None = None) -> str | None:
-    """Restore a pinned asset; return a safe reason if release preparation fails."""
+def resolve_bundle_asset(spec: AssetSpec, manifest: BundleManifest | None = None) -> ResolvedAsset:
+    """Resolve a pinned asset, retaining its verified publication identity."""
     try:
         selected = manifest if manifest is not None else load_manifest()
         if selected is None:
             raise BundlePreparationError(
                 "Packaged weights manifest is missing; reinstall a release with weights-manifest.json"
             )
-        _seed(spec, selected)
+        return _seed(spec, selected)
     except (
         OSError,
         ValueError,
@@ -251,5 +309,13 @@ def seed_bundle_asset(spec: AssetSpec, manifest: BundleManifest | None = None) -
         # Never expose raw transport URLs, credentials, or untrusted archive messages.
         reason = _attempt_failure(error)
         logger.warning("Weight release mirror unavailable for {}: {}", spec.identity, reason)
-        return reason
+        raise BundlePreparationError(reason) from None
+
+
+def seed_bundle_asset(spec: AssetSpec, manifest: BundleManifest | None = None) -> str | None:
+    """Restore a pinned asset; return a safe reason if release preparation fails."""
+    try:
+        resolve_bundle_asset(spec, manifest)
+    except BundlePreparationError as error:
+        return str(error)
     return None

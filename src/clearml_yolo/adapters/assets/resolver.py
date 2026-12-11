@@ -97,12 +97,17 @@ def _record(spec: AssetSpec, path: Path, digest: str) -> ResolvedAsset:
     )
 
 
+def _existing_file(spec: AssetSpec, candidate: Path) -> ResolvedAsset | None:
+    try:
+        return _record(spec, candidate, validate_asset(candidate, spec))
+    except (OSError, ValueError, TypeError, tarfile.TarError, zipfile.BadZipFile):
+        return None
+
+
 def _existing(spec: AssetSpec, destination: Path) -> ResolvedAsset | None:
-    for candidate in (destination, managed_asset_destination(spec), *spec.cache_candidates):
-        try:
-            return _record(spec, candidate, validate_asset(candidate, spec))
-        except (OSError, ValueError, TypeError, tarfile.TarError, zipfile.BadZipFile):
-            continue
+    for candidate in dict.fromkeys((destination, managed_asset_destination(spec), *spec.cache_candidates)):
+        if (record := _existing_file(spec, candidate)) is not None:
+            return record
     # Native URL discovery requires the named representation, not merely a file
     # that CY could load through an explicit override.
     for cached in () if spec.native_cache is not None else spec.equivalent_caches:
@@ -173,8 +178,15 @@ def _publish_existing(spec: AssetSpec, record: ResolvedAsset, destination: Path)
     # safetensors bytes under a Torch URL filename or mislabel their provenance.
     if record.canonical_url != spec.canonical_url:
         return record
-    promote_asset(record.path, destination, validator=lambda path: validate_asset(path, spec))
-    return _record(spec, destination, validate_asset(destination, spec))
+
+    def validate_copy(staging: Path) -> str:
+        digest = validate_asset(staging, spec)
+        if digest != record.sha256:
+            raise ValueError("Cached asset changed during promotion")
+        return digest
+
+    promote_asset(record.path, destination, validator=validate_copy)
+    return _record(spec, destination, record.sha256)
 
 
 def resolve_asset(spec: AssetSpec, *, local_only: bool = False) -> ResolvedAsset:
@@ -186,8 +198,10 @@ def resolve_asset(spec: AssetSpec, *, local_only: bool = False) -> ResolvedAsset
         except HubResolutionError as error:
             raise AssetResolutionError(str(error)) from error
     destination = asset_destination(spec)
-    existing = _existing(spec, destination)
-    if existing is not None and (spec.native_cache is None or existing.path == destination):
+    # A verified native hit needs no write access. Alternate sources for native
+    # promotion are first read under the destination lock.
+    existing = _existing_file(spec, destination) if spec.native_cache is not None else _existing(spec, destination)
+    if existing is not None:
         return existing
     destination.parent.mkdir(parents=True, exist_ok=True)
     try:
