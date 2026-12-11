@@ -31,7 +31,7 @@ class GPUControls:
         self.pool = pool
         self.physical_uuids = physical_uuids or GPUInventory().physical_uuids
 
-    def _resolve(self, selector: str) -> str:
+    def _resolve(self, selector: str, *, require_known: bool = False) -> str:
         if re.fullmatch(r"[0-9]+", selector):
             physical = self.physical_uuids()
             index = int(selector)
@@ -39,13 +39,17 @@ class GPUControls:
                 raise ValueError("GPU physical index is outside the NVML inventory")
             return physical[index]
         if _full_uuid(selector):
+            if require_known and selector not in self.pool.known_devices() and selector not in self.physical_uuids():
+                raise ValueError("GPU UUID is unknown to the physical inventory and coordination root")
             return selector
         if re.fullmatch(r"gpu-(?:[a-z]+-){3}[a-z]+|gpu-[0-9a-f]{12}", selector):
-            matches = [
-                uuid
-                for uuid in self.pool.known_devices()
-                if selector in {identity_label(uuid), legacy_identity_label(uuid)}
-            ]
+            devices = set(self.pool.known_devices())
+            try:
+                devices.update(self.physical_uuids())
+            except RuntimeError:
+                if not devices:
+                    raise
+            matches = [uuid for uuid in devices if selector in {identity_label(uuid), legacy_identity_label(uuid)}]
             if len(matches) == 1:
                 return matches[0]
             raise ValueError("GPU short selector is unknown or ambiguous")
@@ -68,10 +72,10 @@ class GPUControls:
         )
 
     def disable(self, selector: str) -> GPUHold:
-        return self.pool.disable(self._resolve(selector))
+        return self.pool.disable(self._resolve(selector, require_known=True))
 
-    def enable(self, selector: str) -> None:
-        self.pool.enable(self._resolve(selector))
+    def enable(self, selector: str) -> bool:
+        return self.pool.enable(self._resolve(selector))
 
     def release(self, selector: str) -> GPUFreeResult:
         return self.pool.free(self._resolve(selector))

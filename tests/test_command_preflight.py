@@ -1007,8 +1007,9 @@ def test_direct_pipeline_preflight_calls_the_public_validator(
     calls: list[bool] = []
     public = validation.validate_pipeline_configuration
 
-    def spy(config: DictConfig, *, direct: bool = False) -> None:
+    def spy(config: DictConfig, *, direct: bool = False, queue_admission: bool = False) -> None:
         calls.append(direct)
+        assert not queue_admission
         public(config, direct=direct)
 
     monkeypatch.setattr(validation, "validate_pipeline_configuration", spy)
@@ -1263,8 +1264,9 @@ _VERIFY = ["export.operation=verify", "export.engine=model.engine", "export.devi
     ],
 )
 def test_export_preflight_checks_input_presence(
-    operation: list[str], weights: bool, truth: bool, message: str | None
+    operation: list[str], weights: bool, truth: bool, message: str | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(validation, "find_spec", lambda _: object())
     overrides = [*operation, *(["weights=w.pt"] if weights else []), *(["ground_truth=truth.csv"] if truth else [])]
     config = _compose("export", overrides)
     if message is None:
@@ -1371,3 +1373,59 @@ def test_non_record_mappings_keep_reserved_looking_keys(group: str) -> None:
     # Only the record groups are instantiated; a native group keeps its key and fails on it.
     with pytest.raises(ValueError, match=rf"Unsupported settings for the ultralytics backend: {group}\._convert_"):
         validate_pipeline_configuration(_pipeline([f"+{group}._convert_=all"]), direct=True)
+
+
+@pytest.mark.parametrize(
+    ("name", "overrides", "error", "message"),
+    [
+        (
+            "compare",
+            ["ground_truth=truth.csv", "candidate_model.weights=w.pt", "inference.reuse_existing=perhaps"],
+            ValueError,
+            "reuse_existing",
+        ),
+        ("predict", ["ground_truth=truth.csv", "weights=./absent/checkpoint.pt"], FileNotFoundError, "Weights file"),
+        (
+            "train",
+            ["ground_truth=truth.csv", "ultralytics.project=.", "ultralytics.name=."],
+            ValueError,
+            "inside its project",
+        ),
+    ],
+)
+def test_preflight_validates_input_before_task(
+    name: str,
+    overrides: list[str],
+    error: type[Exception],
+    message: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    config = _compose(name, overrides)
+    with pytest.raises(error, match=message):
+        validation.validate_command_configuration(config, COMMANDS[name])
+
+
+def test_explicit_batch_table_lookup_waits_for_queue_assignment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from clearml_yolo.adapters.integrations import batch_resolution
+    from clearml_yolo.adapters.runtime.gpu_inventory import GPUDevice
+
+    monkeypatch.setenv("CY_HOME", str(tmp_path))
+    device = GPUDevice(
+        index=0, uuid="GPU-test", name="Test GPU", total_memory_bytes=4096, used_memory_bytes=0, utilization=0
+    )
+    monkeypatch.setattr(batch_resolution, "discover_gpus", lambda: (device,))
+    config = _compose("train", ["ground_truth=truth.csv", "ultralytics.batch=null", "ultralytics.device=0"])
+    validation.validate_command_configuration(config, COMMANDS["train"], queue_admission=True)
+    with pytest.raises(ValueError, match="No training batch table entry"):
+        validation.validate_command_configuration(config, COMMANDS["train"])
+
+
+def test_missing_tensorrt_stops_export_before_task(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(validation, "find_spec", lambda _: None)
+    config = _compose("export", [*_VERIFY, "weights=w.pt", "ground_truth=truth.csv"])
+    with pytest.raises(ValueError, match=r"cy-training-pipelines\[tensorrt\]"):
+        validation.validate_command_configuration(config, export_model)

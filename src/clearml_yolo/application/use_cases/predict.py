@@ -44,7 +44,7 @@ def require_prediction_model(settings: Mapping[str, Any]) -> None:
         raise ValueError("Prediction requires weights=<checkpoint> or ultralytics_predict.model")
 
 
-def _is_filesystem_path(selector: str | Path) -> bool:
+def is_filesystem_weights_path(selector: str | Path) -> bool:
     """Whether the weights selector can only mean a local file, not a library model name."""
     text = str(selector)
     if "://" in text:
@@ -53,7 +53,7 @@ def _is_filesystem_path(selector: str | Path) -> bool:
 
 
 def _require_local_weights(selected: str | Path, deps: WorkflowDependencies) -> None:
-    if _is_filesystem_path(selected):
+    if is_filesystem_weights_path(selected):
         local = Path(deps.storage.model_weights_path(selected))
         if deps.storage.is_dir(local):
             raise FileNotFoundError(f"Weights path is a directory, not a file: {selected}")

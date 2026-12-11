@@ -22,16 +22,17 @@ _STRIDE = 32
 def _cuda_runtime() -> Any:
     candidates: list[str] = []
     found = ctypes.util.find_library("cudart")
-    if found:
+    if found and "libcudart.so.13" in found:
         candidates.append(found)
-    try:
-        package = importlib.util.find_spec("nvidia.cuda_runtime")
-    except ModuleNotFoundError:
-        package = None
-    if package is not None and package.submodule_search_locations:
-        for location in package.submodule_search_locations:
-            candidates.extend(str(p) for p in Path(location, "lib").glob("libcudart.so*"))
-    candidates.extend(("libcudart.so.12", "libcudart.so.11.0"))
+    for namespace in ("nvidia.cu13", "nvidia.cuda_runtime"):
+        try:
+            package = importlib.util.find_spec(namespace)
+        except ModuleNotFoundError:
+            continue
+        if package is not None and package.submodule_search_locations:
+            for location in package.submodule_search_locations:
+                candidates.extend(str(p) for p in Path(location, "lib").glob("libcudart.so.13*"))
+    candidates.append("libcudart.so.13")
     for candidate in candidates:
         try:
             library = ctypes.CDLL(candidate)
@@ -94,8 +95,8 @@ class TensorRTRunner:
 
         self.trt: Any = tensorrt
         expected_version = metadata.runtime_versions.get("tensorrt")
-        if not self.trt.__version__.startswith("10.13.0.") or expected_version != self.trt.__version__:
-            raise RuntimeError("TensorRT version does not match the metadata's 10.13.0 runtime")
+        if self.trt.__version__ not in {"10.13.3.9", "10.13.3.9.post1"} or expected_version != self.trt.__version__:
+            raise RuntimeError("TensorRT version does not match the metadata's 10.13.3.9 runtime")
         self.logger = self.trt.Logger(self.trt.Logger.WARNING)
         if not self.trt.init_libnvinfer_plugins(self.logger, ""):
             raise RuntimeError("TensorRT could not initialize inference plugins")

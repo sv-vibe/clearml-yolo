@@ -71,7 +71,7 @@ cy-export [ключ=значение ...]
 
 ### `export.operation=build`
 
-Нужен TensorRT 10.13.0: он не входит в зависимости пакета, установите его отдельно. Без него или с другой версией сборка останавливается.
+Установите CUDA 13 TensorRT через дополнительный набор зависимостей `cy-training-pipelines[tensorrt]`. Без него или с другой версией сборка останавливается.
 
 1. Читает метаданные (`export.metadata` или `<export.onnx>.json`). Preset в них должен совпадать с выбором `model=`, SHA-256 файла `export.onnx` — с записанным в метаданных.
 2. Собирает движок `model.engine` на выбранном GPU с точностью `export.precision` и рабочей памятью `export.workspace_gib`. Профили размеров берутся из метаданных; по умолчанию их два: холсты от 608×960 до 736×960 и от 128×1536 до 256×1920, batch от 1 до 4. Движок принимает только такие входы.
@@ -81,7 +81,7 @@ cy-export [ключ=значение ...]
 
 1. Читает метаданные (`export.metadata` или `<export.engine>.json`). Preset должен совпадать с `model=`, `export.precision` — с точностью движка, описание модели в checkpoint `weights` — с описанием в метаданных.
 2. Проверяет разметку так же, как обучение, но обязателен только split `export.split`. Берёт изображения этого split; среди них должно быть хотя бы одно с объектами. Записывает список изображений с их SHA-256 в `corpus.json` и сразу выгружает его артефактом `export_corpus`.
-3. Загружает движок на выбранный GPU. Для этого тоже нужен TensorRT 10.13.0. Движок должен совпадать с метаданными по SHA-256, версии TensorRT и версии CUDA runtime, а его входы, выходы и профили размеров — с записанными в метаданных.
+3. Загружает движок на выбранный GPU. Для этого тоже нужен TensorRT 10.13.3.9. Движок должен совпадать с метаданными по SHA-256, версии TensorRT и версии CUDA runtime, а его входы, выходы и профили размеров — с записанными в метаданных.
 4. Запускает на выбранном GPU исходную модель (FP32, TF32 выключен) и движок на одних и тех же изображениях в 22 сочетаниях batch и размера холста внутри профилей. Неполный последний batch дополняется повтором изображений; повторы в метрики не входят.
 5. Для каждого сочетания считает COCO mAP, mAP50 и recall исходной модели и движка (pycocotools), сопоставляет их детекции и сравнивает предобработку движка с предобработкой исходной модели.
 6. Проверяет, что движок отклоняет входы вне профилей (batch 5, холст между профилями, холст меньше минимального).
@@ -135,7 +135,7 @@ cy-export [ключ=значение ...]
 | `Verification checkpoint disagrees with export source descriptor` | `weights` при `verify` — не тот checkpoint, из которого экспортирован граф. |
 | `ONNX export requires a checkpoint with a validated descriptor` | В checkpoint нет описания модели, которое CY записывает при обучении. Экспортируйте checkpoint, полученный `cy-train` или `cy`. |
 | `Explicit model selection disagrees with the checkpoint descriptor` | `model=` не совпадает с семейством или preset checkpoint, см. [`model`](../configuration/model.md). |
-| `TensorRT 10.13.0 is required, got <версия>` | Установлена другая версия TensorRT. |
+| `TensorRT 10.13.3.9 is required, got <версия>` | Установлена другая версия TensorRT. |
 | `Engine SHA256 does not match export metadata` | Движок изменён или метаданные от другого движка. |
 | `Export quality corpus requires images with labeled foreground objects` | В split `export.split` нет изображений с объектами. Выберите другой split или дополните разметку. |
 | `Export quality corpus contains invalid boxes; correct them before verification` | В разметке есть некорректные рамки, см. [разметку](../formats/ground-truth.md). |

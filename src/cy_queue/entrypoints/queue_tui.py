@@ -131,16 +131,21 @@ class QueueApp(App[None]):
             field.focus()
             return
         try:
-            self.service.move(job.id, direction, self.view.revision)
+            self._applied(self.service.move(job.id, direction, self.view.revision))
         except (OSError, ValueError, RuntimeError) as error:
             self.notify(self.presentation.text(str(error)), severity="error")
         self.refresh_queue()
+
+    def _applied(self, view: QueueView) -> None:
+        """Tell the user when a committed change is shown with recorded values."""
+        if view.fallback_warning is not None:
+            self.notify(self.presentation.text(view.fallback_warning), severity="warning")
 
     def on_select_changed(self, event: Select.Changed) -> None:
         if self.relative_move is not None and isinstance(event.value, str):
             identifier, direction, revision = self.relative_move
             try:
-                self.service.move(identifier, direction, revision, relative_job_id=event.value)
+                self._applied(self.service.move(identifier, direction, revision, relative_job_id=event.value))
             except (OSError, ValueError, RuntimeError) as error:
                 self.notify(self.presentation.text(str(error)), severity="error")
             self.action_dismiss_move()
@@ -194,10 +199,7 @@ class QueueApp(App[None]):
         if job is None:
             return
         try:
-            if restore:
-                self.service.restore((job.id,))
-            else:
-                self.service.archive((job.id,))
+            self._applied(self.service.restore((job.id,)) if restore else self.service.archive((job.id,)))
         except (OSError, ValueError, RuntimeError) as error:
             self.notify(self.presentation.text(str(error)), severity="error")
         self.refresh_queue()

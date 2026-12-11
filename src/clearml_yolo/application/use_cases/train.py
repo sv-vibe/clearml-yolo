@@ -40,6 +40,13 @@ def _project_of_this_run(project: str | None, task: TaskHandle | None, *, deps: 
     return directory / TRAIN_DIR
 
 
+def validate_training_paths(project: Path, output: Path, cache: Path) -> None:
+    if output == project or not output.is_relative_to(project):
+        raise ValueError("CSV training output directory must be inside its project")
+    if cache.is_relative_to(project):
+        raise ValueError("dataset_cache_dir must be outside the run-owned training project")
+
+
 @contextmanager
 def _prepare_csv_dataset(
     task: TaskHandle | None,
@@ -54,10 +61,7 @@ def _prepare_csv_dataset(
     reject_csv_resume(settings)
     project = deps.storage.resolve(Path(settings["project"]))
     output = deps.storage.resolve(project / str(settings["name"]))
-    if output == project or not output.is_relative_to(project):
-        raise ValueError("CSV training output directory must be inside its project")
-    if deps.dataset.dataset_cache_root(dataset_cache_dir).is_relative_to(project):
-        raise ValueError("dataset_cache_dir must be outside the run-owned training project")
+    validate_training_paths(project, output, deps.dataset.dataset_cache_root(dataset_cache_dir))
     with deps.dataset.cached_dataset(
         ground_truth,
         dataset_cache_dir,

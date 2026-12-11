@@ -263,8 +263,209 @@ def test_cancel_during_launch_is_recorded_as_a_cancellation_before_native_execut
         _wait_cancelled(store, processes)
         job = store.view().jobs[0]
         assert job.state == "cancelled"
-        # Same as the other cancels before native execution: no guardian failure text.
-        assert job.error is None
+        # Same as the other cancels before native execution: a cancel text, no guardian failure.
+        assert job.error == "Job was cancelled before its command started"
         assert not (tmp_path / "native.ran").exists()
         assert processes.reserved() == set()
         assert processes.pool.claim_for(job.id) is None
+
+
+def _cancel_inside_guardian(monkeypatch: pytest.MonkeyPatch, function: str, result: str) -> None:
+    """Land the user's cancel when the guardian calls `function`, after its earlier cancel checks."""
+    original = subprocess.Popen
+    patch = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from cy_queue.adapters.queue import guardian\n"
+        "from cy_queue.adapters.queue.records import GuardianPayload\n"
+        "from cy_queue.adapters.queue.storage import NFSQueueStore\n"
+        "payload = GuardianPayload.model_validate_json(Path(sys.argv[1]).read_text())\n"
+        f"original = guardian.{function}\n"
+        "def cancel_first(*arguments, **options):\n"
+        "    store = NFSQueueStore(Path(payload.queue_root), payload.identity, local_root=Path(payload.local_root))\n"
+        "    store.cancel(payload.job_id)\n"
+        f"    return {result}\n"
+        f"guardian.{function} = cancel_first\n"
+        "guardian.main()\n"
+    )
+
+    def launch(argv: list[str], **options: Any) -> subprocess.Popen[bytes]:
+        if argv[1:3] == ["-m", "cy_queue.adapters.queue.guardian"]:
+            argv = [argv[0], "-c", patch, argv[3]]
+        return original(argv, **options)
+
+    monkeypatch.setattr(subprocess, "Popen", launch)
+
+
+_NATIVE = "import sys; from pathlib import Path; (Path(sys.argv[1]) / 'native.ran').write_text('ran')"
+
+
+def test_cancel_in_the_startup_window_is_a_cancellation_not_a_guardian_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The memory check runs after the guardian's launch check and before the change to running.
+    _cancel_inside_guardian(monkeypatch, "allocation_available", "original(*arguments, **options)")
+    with _job(tmp_path, _NATIVE) as (store, processes, _):
+        _wait_cancelled(store, processes)
+        job = store.view().jobs[0]
+        assert job.state == "cancelled"
+        assert job.error == "Job was cancelled before its command started"
+        assert not (tmp_path / "native.ran").exists()
+        assert processes.reserved() == set()
+        assert processes.pool.claim_for(job.id) is None
+
+
+def test_cancel_during_a_deferred_start_records_the_cancel_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _cancel_inside_guardian(monkeypatch, "allocation_available", "False")
+    with _job(tmp_path, _NATIVE) as (store, processes, _):
+        _wait_cancelled(store, processes)
+        job = store.view().jobs[0]
+        assert job.error == "Job was cancelled before its command started"
+        assert job.devices == ()
+        assert job.waiting_reason is None
+        assert not (tmp_path / "native.ran").exists()
+
+
+def test_deferred_start_without_a_cancel_returns_to_pending_without_an_error(
+    tmp_path: Path, queue_memory: Path
+) -> None:
+    queue_memory.write_text(json.dumps({"GPU-a": 8 * 1024**3, "GPU-b": 0}), encoding="utf-8")
+    identity = WorkerIdentity(owner_uid=os.geteuid(), host_id="host", boot_id="boot")
+    store = NFSQueueStore(tmp_path / "queue", identity)
+    job = store.submit(
+        (
+            JobSnapshot(
+                command="train",
+                config_json="{}",
+                project_root=str(tmp_path),
+                cwd=str(tmp_path),
+                interpreter=sys.executable,
+                package_version="1",
+                package_identity="hash",
+            ),
+        )
+    )[0]
+    processes = QueueProcesses(
+        store,
+        identity,
+        local_root=tmp_path / "local",
+        command_builder=lambda snapshot, _path, _devices: [snapshot.interpreter, "-c", _NATIVE, str(tmp_path)],
+    )
+    assert processes.start(job, ("GPU-a", "GPU-b")) is False
+    for process in processes._guardians.values():
+        process.wait(timeout=10)
+    returned = store.view().jobs[0]
+    assert (returned.state, returned.error, returned.devices) == ("pending", None, ())
+    assert returned.waiting_reason == "GPU memory is unavailable or at least 2 GiB at startup"
+    assert not (tmp_path / "native.ran").exists()
+    assert processes.reserved() == set()
+
+
+@pytest.mark.parametrize("cancel", [True, False], ids=["cancelled", "not-cancelled"])
+def test_start_that_loses_its_gpus_records_a_cancel_text_only_for_a_cancelled_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cancel: bool
+) -> None:
+    from cy_queue.adapters.queue.locks import LocalGPULocks
+    from cy_queue.core.queue import GuardianClaim
+
+    if cancel:
+        # The subreaper is established after the first cancel check and before the GPU claim.
+        _cancel_inside_guardian(monkeypatch, "establish_subreaper", "original(*arguments, **options)")
+    identity = WorkerIdentity(owner_uid=os.geteuid(), host_id="host", boot_id="boot")
+    other = LocalGPULocks(identity, tmp_path / "local").acquire(
+        GuardianClaim(
+            job_id="other",
+            owner_uid=os.geteuid(),
+            host_id="host",
+            boot_id="boot",
+            queue_root="/queue",
+            devices=("GPU-a",),
+            marker="other",
+            guardian_pid=os.getpid(),
+            guardian_born=1,
+        )
+    )
+    assert other is not None
+    try:
+        store = NFSQueueStore(tmp_path / "queue", identity)
+        job = store.submit(
+            (
+                JobSnapshot(
+                    command="train",
+                    config_json="{}",
+                    project_root=str(tmp_path),
+                    cwd=str(tmp_path),
+                    interpreter=sys.executable,
+                    package_version="1",
+                    package_identity="hash",
+                ),
+            )
+        )[0]
+        processes = QueueProcesses(
+            store,
+            identity,
+            local_root=tmp_path / "local",
+            command_builder=lambda snapshot, _path, _devices: [snapshot.interpreter, "-c", _NATIVE, str(tmp_path)],
+        )
+        assert processes.start(job, ("GPU-a", "GPU-b")) is cancel
+        for process in processes._guardians.values():
+            process.wait(timeout=10)
+        result = store.view().jobs[0]
+        assert result.devices == ()
+        assert (result.state, result.error) == (
+            ("cancelled", "Job was cancelled before its command started") if cancel else ("pending", None)
+        )
+        assert not (tmp_path / "native.ran").exists()
+        assert processes.reserved() == {"GPU-a"}
+    finally:
+        other.release_verified()
+        other.close()
+
+
+def test_cancel_before_the_start_gate_records_the_cancel_text(tmp_path: Path) -> None:
+    from cy_queue.adapters.queue.guardian import _Guardian
+    from cy_queue.adapters.queue.records import GuardianPayload
+
+    identity = WorkerIdentity(owner_uid=os.geteuid(), host_id="host", boot_id="boot")
+    store = NFSQueueStore(tmp_path / "queue", identity, local_root=tmp_path / "local")
+    job = store.submit(
+        (
+            JobSnapshot(
+                command="train",
+                config_json="{}",
+                project_root=str(tmp_path),
+                cwd=str(tmp_path),
+                interpreter=sys.executable,
+                package_version="1",
+                package_identity="hash",
+            ),
+        )
+    )[0]
+    gate = tmp_path / "gate"
+    payload = GuardianPayload(
+        job_id=job.id,
+        identity=identity,
+        queue_root=str(store.root),
+        local_root=str(tmp_path / "local"),
+        devices=("GPU-a",),
+        marker="marker",
+        ownership_since=0,
+        argv=(sys.executable,),
+        snapshot_path=str(store.snapshot_path(job.id)),
+        cwd=str(tmp_path),
+        project_root=str(tmp_path),
+        start_gate=str(gate),
+    )
+    assert store.prepare_start(job.id, ("GPU-a",), payload.model_dump_json())
+    assert store.cancel(job.id).state == "cancelling"
+    gate.touch()
+    handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        assert _Guardian(store.snapshot_path(job.id).parent / "guardian.json")._prepare() is False
+    finally:
+        for signum, handler in handlers.items():
+            signal.signal(signum, handler)
+    result = store.view().jobs[0]
+    assert (result.state, result.error) == ("cancelled", "Job was cancelled before its command started")

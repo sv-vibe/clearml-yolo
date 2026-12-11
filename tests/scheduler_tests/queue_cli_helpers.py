@@ -28,15 +28,12 @@ def queue_environment(root: Path) -> dict[str, str]:
 
 
 def queue_command(root: Path) -> list[str]:
-    # Test-only injection of the existing binding seam; production has no bypass.
+    # Test-only relocation of the built-in binding directory; production has no bypass.
     script = """
 from pathlib import Path
 from cy_queue.adapters.queue import coordination
 from cy_queue.entrypoints.queue import main
-bind = coordination.bind_coordination_root
-coordination.bind_coordination_root = lambda host, root: bind(
-    host, root, bootstrap_root=Path(BOOTSTRAP)
-)
+coordination._DEFAULT_ROOT = Path(BOOTSTRAP)
 main()
 """.replace("BOOTSTRAP", repr(str(root / "bootstrap")))
     return [sys.executable, "-c", script]
@@ -67,9 +64,4 @@ def configure_queue(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     environment = queue_environment(root)
     monkeypatch.setenv("CY_QUEUE_CONFIG", environment["CY_QUEUE_CONFIG"])
     monkeypatch.delenv("CY_QUEUE_ROOT", raising=False)
-    bind = coordination.bind_coordination_root
-    monkeypatch.setattr(
-        coordination,
-        "bind_coordination_root",
-        lambda host, location: bind(host, location, bootstrap_root=root / "bootstrap"),
-    )
+    monkeypatch.setattr(coordination, "_DEFAULT_ROOT", root / "bootstrap")

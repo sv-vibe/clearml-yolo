@@ -290,11 +290,15 @@ class LocalGPULocks:
             atomic_write(self.hold_path(uuid, hold.owner_uid), hold.model_dump_json())
         return hold
 
-    def enable(self, uuid: str) -> None:
+    def enable(self, uuid: str) -> bool:
         with self.transaction():
             self._ensure_control_fence()
-            self.hold_path(uuid, os.geteuid()).unlink(missing_ok=True)
+            try:
+                self.hold_path(uuid, os.geteuid()).unlink()
+            except FileNotFoundError:
+                return False
             _sync_directory(self.root)
+            return True
 
     def free(self, uuid: str) -> GPUFreeResult:
         # Do not inspect claims, process liveness, holds, or queue storage here.

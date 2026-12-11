@@ -8,7 +8,7 @@ from clearml_yolo.adapters.runtime.distributed import selected_gpu_indices
 from clearml_yolo.adapters.runtime.gpu_inventory import GPUDevice, discover_gpus
 from clearml_yolo.adapters.storage.batch_sizes import BatchSizeStore
 from clearml_yolo.application.contracts import PreparedDataset
-from clearml_yolo.core.batch_estimation import GPUHardware, select_models
+from clearml_yolo.core.batch_estimation import GPUHardware, ModelVariant, select_models
 from clearml_yolo.core.models import Device, ModelConfig
 from clearml_yolo.core.transforms import TransformConfig
 
@@ -51,6 +51,31 @@ def _hardware(devices: tuple[GPUDevice, ...]) -> tuple[GPUHardware, ...]:
     )
 
 
+def _table_recommendation(model: ModelVariant, size: int, selected: tuple[GPUDevice, ...]) -> TableRecommendation:
+    return resolve_batch_estimate(
+        model, size, _hardware(selected), BatchSizeStore(), device_indices=tuple(device.index for device in selected)
+    )
+
+
+def check_explicit_training_batch(settings: dict[str, Any], selection: str) -> None:
+    """Check a direct, explicitly selected GPU before creating a ClearML task."""
+    if "batch" not in settings or settings["batch"] is not None:
+        return
+    device = settings.get("device")
+    selectors = device if isinstance(device, list) else str(device).split(",")
+    if device in (None, "", "cuda") or any(str(value).strip() == "-1" for value in selectors):
+        return
+    size = settings["imgsz"]
+    if isinstance(size, bool) or not isinstance(size, int):
+        raise TypeError("Non-square training requires an explicit batch")
+    selected = _selected(device)
+    try:
+        model = select_models((selection,))[0]
+    except ValueError as error:
+        raise ValueError("Custom YOLO architectures require an explicit batch") from error
+    _table_recommendation(model, size, selected)
+
+
 def resolve_native_batch(
     config: ModelConfig,
     _prepared: PreparedDataset,
@@ -62,13 +87,7 @@ def resolve_native_batch(
         raise TypeError("Non-square training requires an explicit batch")
     selected = _selected(config.train.device)
     model = select_models((f"{config.backend}/{config.preset}",))[0]
-    case = resolve_batch_estimate(
-        model,
-        config.train.imgsz,
-        _hardware(selected),
-        BatchSizeStore(),
-        device_indices=tuple(device.index for device in selected),
-    )
+    case = _table_recommendation(model, config.train.imgsz, selected)
     resolved = config.model_copy(deep=True)
     resolved.train.batch = case.global_batch
     resolved.train.device = [device.index for device in selected]
@@ -96,13 +115,7 @@ def resolve_yolo_batch(
         model = select_models((str(architecture),))[0]
     except ValueError as error:
         raise ValueError("Custom YOLO architectures require an explicit batch") from error
-    case = resolve_batch_estimate(
-        model,
-        size,
-        _hardware(selected),
-        BatchSizeStore(),
-        device_indices=tuple(device.index for device in selected),
-    )
+    case = _table_recommendation(model, size, selected)
     return settings | {
         "batch": case.global_batch,
         "device": [device.index for device in selected],

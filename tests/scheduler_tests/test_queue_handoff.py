@@ -27,6 +27,8 @@ def _lease(
     job_id: str = "training",
 ) -> GPULease:
     identity = WorkerIdentity(owner_uid=os.geteuid(), host_id="host", boot_id="boot")
+    # pytest creates its directory for one user; a coordination root is shared.
+    directory.chmod(0o1777)
     pool = LocalGPULocks(identity, directory)
     claim = GuardianClaim(
         job_id=job_id,

@@ -160,18 +160,18 @@ def test_monitoring_never_changes_outcome_or_releases_reservation(tmp_path: Path
         lease.release_verified()
 
 
-def test_strict_refresh_and_admission_still_reject_broken_snapshot(tmp_path: Path) -> None:
-    from cy_queue.adapters.queue.storage import PrivateSnapshotError
-
+def test_worker_refresh_reports_broken_snapshot_and_admission_fails_only_that_job(tmp_path: Path) -> None:
     service, store, _ = _service(tmp_path)
     job = service.submit((_snapshot(tmp_path, "old"),))[0]
     store.snapshot_path(job.id).write_text("corrupt")
-    for action in (service.processes.refresh, service.tick):
-        with pytest.raises(PrivateSnapshotError, match="hash"):
-            action()
-    with pytest.raises(PrivateSnapshotError, match="hash"):
-        service.processes.start(job, ("GPU-test",))
+    issues = service.processes.refresh()
+    assert [(issue.job_id, issue.source) for issue in issues] == [(job.id, "snapshot")]
     assert store.view().jobs[0].state == "pending"
+    assert service.processes.start(store.view().jobs[0], ("GPU-test",)) is False
+    failed = store.view().jobs[0]
+    assert failed.state == "failed"
+    assert failed.error == "Private queue snapshot hash mismatch; execution refused; submit the job again"
+    assert not (store.snapshot_path(job.id).parent / "guardian.json").exists()
     assert service.processes.reserved() == set()
 
 

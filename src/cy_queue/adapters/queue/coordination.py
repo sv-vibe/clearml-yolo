@@ -10,25 +10,79 @@ import time
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from pathlib import Path
+from typing import Literal, NamedTuple
 from uuid import uuid4
 
 _DEFAULT_ROOT = Path("/tmp/clearml-yolo-queue")  # noqa: S108 - explicit host-global namespace
+_SHARED_MODE = 0o1777
+_BINDING_RECORD = "coordination-root.json"
+
+
+class HostBinding(NamedTuple):
+    """What the host binding record says about the selected coordination root."""
+
+    status: Literal["unbound", "bound", "mismatch"]
+    bound: Path | None
+
+
+def binding_directory(root: Path | None = None) -> Path:
+    """The directory that holds host bindings: the administrator's choice, else the built-in one."""
+    return (_DEFAULT_ROOT if root is None else root).resolve()
+
+
+def require_shared_directory(path: Path, label: str) -> None:
+    """Refuse an existing shared directory that queue users cannot share; never create or change it.
+
+    The queue creates these directories with mode 1777. One that an administrator created
+    keeps its mode, so a mode that shuts other users out is reported instead of surfacing
+    later as a failed write. A directory restricted to a group stays the administrator's choice.
+    """
+    try:
+        status = path.lstat()
+    except FileNotFoundError:
+        return
+    if not stat.S_ISDIR(status.st_mode):
+        raise RuntimeError(f"{label} is not a directory: {path}")
+    mode = stat.S_IMODE(status.st_mode)
+    problem = ""
+    if mode & stat.S_IWOTH:
+        if not mode & stat.S_IXOTH:
+            problem = "other users cannot traverse it"
+        elif not mode & stat.S_ISVTX:
+            problem = "every user can write to it, but it lacks the sticky bit"
+    elif not mode & stat.S_IWGRP:
+        problem = "only its owner can write to it"
+    elif not mode & stat.S_IXGRP:
+        problem = "members of its group cannot traverse it"
+    if problem:
+        raise RuntimeError(
+            f"{label} {path} has mode {mode:04o}: {problem}; every queue user needs it shared, "
+            f"so its owner or an administrator runs: chmod 1777 {path}"
+        )
+    if not os.access(path, os.W_OK | os.X_OK):
+        raise RuntimeError(f"{label} {path} is not writable by this user; check its group and access rules")
+
+
+def _require_host(host_id: str) -> None:
+    if sys.platform != "linux" or not re.fullmatch(r"[A-Za-z0-9_-]+", host_id):
+        raise RuntimeError("Shared queue requires a supported Linux host identity")
 
 
 def host_directory(host_id: str, root: Path | None = None) -> Path:
-    if sys.platform != "linux" or not re.fullmatch(r"[A-Za-z0-9_-]+", host_id):
-        raise RuntimeError("Shared queue requires a supported Linux host identity")
+    _require_host(host_id)
     base = _DEFAULT_ROOT if root is None else root
     directory = base / host_id
     for path in (base, directory):
         try:
-            path.mkdir(mode=0o1777, parents=True)
+            path.mkdir(mode=_SHARED_MODE, parents=True)
         except FileExistsError:
             pass
         else:
-            path.chmod(0o1777)
+            path.chmod(_SHARED_MODE)
         if path.is_symlink() or not path.is_dir():
             raise RuntimeError("Host-local queue namespace is invalid")
+        # A directory someone else created keeps its mode, so an unusable one is reported here.
+        require_shared_directory(path, "Queue coordination directory")
     _validate_namespace(directory, host_id)
     return directory
 
@@ -80,26 +134,41 @@ def _publish_binding(path: Path, host_id: str, root: Path) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def binding_mismatch(bound: Path, selected: Path) -> str:
+    return (
+        f"Host coordination is already bound to {bound}, not {selected.resolve()}; "
+        "set coordination_root to the bound location"
+    )
+
+
+def inspect_binding(host_id: str, root: Path, *, bootstrap_root: Path | None = None) -> HostBinding:
+    """Read the host binding for `config`: no directory, lock or record is created."""
+    _require_host(host_id)
+    path = binding_directory(bootstrap_root) / host_id / _BINDING_RECORD
+    if not (path.exists() or path.is_symlink()):
+        return HostBinding("unbound", None)
+    bound = _read_binding(path, host_id)
+    return HostBinding("bound" if bound == root.resolve() else "mismatch", bound)
+
+
 def bind_coordination_root(host_id: str, root: Path, *, bootstrap_root: Path | None = None) -> None:
     """Prevent cooperating users and queue roots from selecting separate GPU locks.
 
-    The fixed bootstrap namespace remains authoritative even when storage changes.
+    The bootstrap namespace remains authoritative even when storage changes: it is the
+    built-in directory unless the administrator's system-wide setting names another one.
     Relocation is an administrator maintenance action, never an implicit migration.
     """
     if not root.is_absolute():
         raise ValueError("Queue coordination root must be an absolute path")
     selected = root.resolve()
-    bootstrap = (_DEFAULT_ROOT if bootstrap_root is None else bootstrap_root).resolve()
+    bootstrap = binding_directory(bootstrap_root)
     with host_transaction(host_id, name="coordination-binding.lock", root=bootstrap):
         directory = host_directory(host_id, bootstrap)
-        path = directory / "coordination-root.json"
+        path = directory / _BINDING_RECORD
         if path.exists() or path.is_symlink():
             bound = _read_binding(path, host_id)
             if bound != selected:
-                raise RuntimeError(
-                    f"Host coordination is already bound to {bound}, not {selected}; "
-                    "set coordination_root to the bound location"
-                )
+                raise RuntimeError(binding_mismatch(bound, selected))
             host_directory(host_id, selected)
             return
         # Lock in the same NFS -> GPU order as guardian startup. Preserve every

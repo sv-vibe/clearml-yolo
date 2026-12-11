@@ -13,8 +13,9 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
-from cy_queue.adapters.queue.coordination import host_transaction
+from cy_queue.adapters.queue.coordination import host_transaction, require_shared_directory
 from cy_queue.core.queue import (
+    CANCELLED_BEFORE_START_ERROR,
     TERMINAL_JOB_STATES,
     ArchiveRecord,
     JobSnapshot,
@@ -121,6 +122,8 @@ class NFSQueueStore:
         except FileExistsError:
             if not self.root.is_dir():
                 raise RuntimeError("Shared queue root must be a directory") from None
+            # A root someone else created keeps its mode, so an unusable one is reported here.
+            require_shared_directory(self.root, "Queue root")
         else:
             # Shared discovery must not inherit the creating user's private umask.
             self.root.chmod(0o1777)
@@ -485,12 +488,19 @@ class NFSQueueStore:
 
     def mark_recovery_if_unchanged(self, observed: PublicJob, *, error: str) -> PublicJob:
         """Recover only the exact observation whose execution ownership was lost."""
+        return self._mark_if_unchanged(observed, "recovery_required", error)
+
+    def fail_if_unchanged(self, observed: PublicJob, *, error: str) -> PublicJob:
+        """Fail only the exact observation that could not be started."""
+        return self._mark_if_unchanged(observed, "failed", error)
+
+    def _mark_if_unchanged(self, observed: PublicJob, state: JobState, error: str) -> PublicJob:
         with self.transaction():
             current = self._find(observed.id)
             self._require_owner(current)
             if current.revision != observed.revision or current.state != observed.state:
                 return current
-            return self.transaction_update(current.id, "recovery_required", error=error)
+            return self.transaction_update(current.id, state, error=error)
 
     def transaction_update(
         self,
@@ -559,13 +569,22 @@ class NFSQueueStore:
             if job.state == "recovery_required":
                 atomic_write(self.actor_root / "jobs" / job.id / "cancel.json", '{"protocol":1}', 0o600)
                 return job
-            state: JobState = "cancelled" if job.state == "pending" else "cancelling"
-            values: dict[str, object] = {"state": state, "revision": job.revision + 1, "waiting_reason": None}
-            if state != job.state:
-                # A repeated cancel is no state change: keeping updated_at stops it from
-                # extending the worker's startup window before an uncertain start is recovered.
-                values["updated_at"] = time.time()
-            result = job.model_copy(update=values)
+            if job.state == "cancelling":
+                # A repeated cancel changes nothing. The record keeps its revision, so a move another
+                # user prepared stays valid, and its updated_at, so the worker's startup window is
+                # not extended before an uncertain start is recovered.
+                if not self.cancelled(job.id):
+                    atomic_write(self.actor_root / "jobs" / job.id / "cancel.json", '{"protocol":1}', 0o600)
+                return job
+            values: dict[str, object] = {
+                "state": "cancelling",
+                "revision": job.revision + 1,
+                "waiting_reason": None,
+                "updated_at": time.time(),
+            }
+            if job.state == "pending":
+                values |= {"state": "cancelled", "error": CANCELLED_BEFORE_START_ERROR}
+            result = PublicJob.model_validate(job.model_dump() | values)
             atomic_write(self.actor_root / "jobs" / job.id / "cancel.json", '{"protocol":1}', 0o600)
             atomic_write(self.actor_root / "jobs" / job.id / "public.json", result.model_dump_json())
             return result
