@@ -122,6 +122,7 @@ Structured report callers pass two per-model metrics tables and both model ident
 
 - `batch=null` reads `CY_HOME/.config/clearml-yolo/batch-sizes.yaml` keyed by GPU `Name [N GiB]`, square imgsz and canonical model (`ultralytics/yolo11n`): exact entry, else largest smaller-or-equal memory GPU; global batch = GPU count x smallest per-GPU batch. Keep the `# clearml-yolo-batch-metadata:` comment. CPU/MPS, non-square and custom YOLO need explicit batch.
 - `cy-batch-estimate --imgsz N`: strategy `memory_guided_small_batches_v1`; defaults `--objects-per-image 300`, `--memory-budget 0.9`, `--search-limit 1024`, `--trial-timeout 300`; statuses `validated`, `ceiling_limited`, `numerically_limited`, `no_capacity`, `failed`; exit 1 unusable, 2 invalid args (a range error is an argparse error naming the flag); evidence `batch-estimates.json` (schema 3), never read by training.
+- A YOLO trial never fits through the Ultralytics target-assignment fallback: the probe guards `TaskAlignedAssigner._forward` on the training and EMA criteria, so the CUDA OOM the SDK would retry one image at a time is re-raised and the trial is `oom`, which bounds the search. Training keeps the SDK fallback.
 
 ## Export
 

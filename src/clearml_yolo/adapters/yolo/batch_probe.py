@@ -98,6 +98,60 @@ def _amp_decision(model: Any, device: Any, world_size: int, requested: bool | st
     return bool(decision)
 
 
+def _forbid_assignment_fallback(model: Any) -> None:
+    """Make the model's target assigners re-raise a failure the SDK would retry per image.
+
+    Installed Ultralytics catches a CUDA out-of-memory error in ``TaskAlignedAssigner.forward``,
+    logs a warning and repeats the assignment one image at a time, so the step completes at a
+    batch the device could not assign. A probe trial must report that allocation failure
+    instead: the first failure of the full-batch assignment is raised again, unchanged, when
+    the SDK starts its retry, and the worker classifies it like any other probe failure.
+    """
+    from ultralytics.utils import loss
+    from ultralytics.utils.tal import TaskAlignedAssigner
+    from ultralytics.utils.torch_utils import unwrap_model
+
+    native: Any = unwrap_model(model)
+    # Native ``loss`` builds the criterion lazily; build it now so its assigners exist.
+    if getattr(native, "criterion", None) is None:
+        native.criterion = native.init_criterion()
+    pending: list[Any] = [native.criterion]
+    assigners: list[Any] = []
+    while pending:
+        item = pending.pop()
+        if isinstance(item, TaskAlignedAssigner):
+            assigners.append(item)
+        elif type(item).__module__ == loss.__name__:
+            # Composite criteria (end-to-end heads) hold one detection loss per branch.
+            pending.extend(vars(item).values())
+    if not assigners:
+        raise RuntimeError("Installed YOLO criterion has no task-aligned assigner to guard")
+    for assigner in assigners:
+        _reraise_assignment_failure(assigner)
+
+
+def _reraise_assignment_failure(assigner: Any) -> None:
+    # ``_forward`` is the private SDK assignment the public ``forward`` wraps with its
+    # fallback; Ultralytics exposes no switch for the fallback, so the guard replaces it
+    # on this instance and fails loudly if the installed SDK no longer has it.
+    assignment = getattr(assigner, "_forward", None)
+    if not callable(assignment):
+        raise TypeError("Installed YOLO task-aligned assigner has no _forward assignment to guard")
+    failures: list[RuntimeError] = []
+
+    def strict(*args: Any, **kwargs: Any) -> Any:
+        if failures:
+            # The SDK caught the recorded failure and is retrying one image at a time.
+            raise failures[0]
+        try:
+            return assignment(*args, **kwargs)
+        except RuntimeError as error:
+            failures.append(error)
+            raise
+
+    assigner._forward = strict  # noqa: SLF001 - no public SDK control disables the fallback
+
+
 def probe(request: BatchProbeRequest) -> ProbeRankResult:
     values = batch_probe_settings(request.profile.model.architecture, request.yolo)
 
@@ -160,6 +214,9 @@ def probe(request: BatchProbeRequest) -> ProbeRankResult:
     scaler = torch.amp.GradScaler("cuda", enabled=amp and values["amp"] != "bf16")
     trainer.model, trainer.optimizer, trainer.scaler, trainer.ema = model, optimizer, scaler, ema
     trainer.device = device
+    # Guard each model after the EMA copy exists: the copy builds its own criterion.
+    _forbid_assignment_fallback(model)
+    _forbid_assignment_fallback(ema.ema)
     memory.observe()
     _optimize(request, trainer, accumulation, amp, memory=memory)
     _validate(
