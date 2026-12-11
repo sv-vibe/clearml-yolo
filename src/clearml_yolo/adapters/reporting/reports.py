@@ -8,12 +8,13 @@ from report_generator.v2 import MetricsTable, build_report_pair
 
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.reporting.count_issues import (
-    ReportTable as ReportTable,  # noqa: PLC0414 - public type re-export
-)
-from clearml_yolo.adapters.reporting.count_issues import (
+    TRAIN_COLUMN,
     annotate_count_issues,
     partition_counts,
     training_count_issues,
+)
+from clearml_yolo.adapters.reporting.count_issues import (
+    ReportTable as ReportTable,  # noqa: PLC0414 - public type re-export
 )
 from clearml_yolo.adapters.reporting.report_transaction import staged_reports
 from clearml_yolo.adapters.reporting.workbook_identity import (
@@ -24,7 +25,7 @@ from clearml_yolo.adapters.reporting.workbook_identity import (
 from clearml_yolo.adapters.storage.filesystem import write_path
 from clearml_yolo.application.contracts import PairedDashboards, ReportDashboard
 from clearml_yolo.core.identity import IdentityLinks, ModelIdentity
-from clearml_yolo.core.report_counts import TrainingCountIssue
+from clearml_yolo.core.report_counts import TrainingCountIssue, training_count
 
 _RESERVED_CLASS = "Class 'Среднее' is reserved for the report average. Rename the class before generating workbooks."
 
@@ -38,15 +39,26 @@ def build_reports(
     config_path: str | Path | None,
 ) -> tuple[TrainingCountIssue, ...]:
     for path in dict.fromkeys((candidate, baseline)):
-        labels = read_dashboard(path, usecols=[0], dtype=object, keep_default_na=False)
-        if labels.empty:
-            continue
-        class_rows = [label for label in labels.iloc[:, 0] if isinstance(label, str) and label.strip()]
-        # A historical average footer follows the class rows. A matching label
-        # inside those rows is unambiguously a class, including with a later footer.
-        if "Среднее" in class_rows[:-1]:
-            raise ValueError(_RESERVED_CLASS)
+        _validate_historical_class_rows(path)
     return _render_pair(candidate, baseline, dev_path, business_path, config_path)
+
+
+def _validate_historical_class_rows(path: Path) -> None:
+    frame = read_dashboard(path, dtype=object, keep_default_na=False)
+    if frame.empty:
+        return
+    labels = frame.iloc[:, 0]
+    for position, label in enumerate(labels):
+        if label != "Среднее":
+            continue
+        follows = labels.iloc[position + 1 :]
+        if any(isinstance(value, str) and value.strip() for value in follows):
+            raise ValueError(_RESERVED_CLASS)
+        # Older dashboards append numeric thresholds and summary rows below
+        # their class table. They can repeat a count in those footer rows.
+        in_footer = any(isinstance(value, (int, float)) for value in labels.iloc[:position])
+        if not in_footer and TRAIN_COLUMN in frame and training_count(frame[TRAIN_COLUMN].iat[position]) is not None:
+            raise ValueError(_RESERVED_CLASS)
 
 
 def build_reports_from_tables(
