@@ -93,6 +93,60 @@ def test_restore_and_offline_cache_reuse(tmp_path: Path, monkeypatch: pytest.Mon
     assert len(transfers) == 1
 
 
+def test_one_archive_scan_for_two_members_and_new_scan_on_independent_restore(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from clearml_yolo.adapters.assets import preparation, validation
+
+    first, manifest, archive = fixture_bundle(tmp_path)
+    second = first.model_copy(update={"filename": "other.pt", "preset": "other"})
+    member = f"assets/{second.identity}/other.pt"
+    with tarfile.open(archive, "a") as stream:
+        entry = tarfile.TarInfo(member)
+        entry.size = len(WEIGHT)
+        stream.addfile(entry, io.BytesIO(WEIGHT))
+    other = manifest.assets[0].model_copy(
+        update={
+            "identity": second.identity,
+            "preset": second.preset,
+            "filename": second.filename,
+            "member": member,
+        }
+    )
+    record = manifest.archives[0].model_copy(
+        update={"size": archive.stat().st_size, "sha256": digest(archive.read_bytes())}
+    )
+    manifest = manifest.model_copy(update={"archives": (record,), "assets": (*manifest.assets, other)})
+    monkeypatch.setattr(bundles, "load_manifest", lambda: manifest)
+    monkeypatch.setattr(preparation, "_discover", lambda: ("two", (), (("first", first), ("second", second)), ()))
+    monkeypatch.setattr(
+        bundles, "download", lambda url, destination, **kwargs: destination.write_bytes(archive.read_bytes())
+    )
+    scans: list[Path] = []
+    original = bundles.file_sha256
+
+    def hash_file(path: Path) -> str:
+        scans.append(path)
+        return original(path)
+
+    monkeypatch.setattr(bundles, "file_sha256", hash_file)
+    monkeypatch.setattr(validation, "file_sha256", hash_file)
+    result = preparation.prepare_catalogue(automatic=False)
+    assert not result.failures
+    assert [r.sha256 for r in result.assets] == [digest(WEIGHT)] * 2
+    assert len(scans) == 3  # downloaded archive once, verified staging copy once per model
+    scans.clear()
+    asset_destination(second).unlink()
+    assert bundles.resolve_bundle_asset(second, manifest).sha256 == digest(WEIGHT)
+    assert len(scans) == 2  # independent archive cache read and staging copy
+    scans.clear()
+    from clearml_yolo.adapters.assets.resolver import resolve_asset
+
+    assert resolve_asset(first, local_only=True).sha256 == digest(WEIGHT)
+    assert scans == [asset_destination(first)]
+
+
 @pytest.mark.parametrize(
     ("unsafe", "kind"),
     [
@@ -387,7 +441,11 @@ def test_bulk_unavailable_pin_or_incomplete_restore_never_uses_upstream(
     monkeypatch.setattr(bundles, "load_manifest", lambda: selected)
     monkeypatch.setattr(preparation, "_discover", lambda: (manifest_state, (), (("example/small", spec),), ()))
     if manifest_state == "false-success":
-        monkeypatch.setattr(preparation, "seed_bundle_asset", lambda requested: None)
+
+        def missing(requested: AssetSpec) -> None:
+            raise bundles.BundlePreparationError("local cache unavailable")
+
+        monkeypatch.setattr(preparation, "resolve_bundle_asset", missing)
     upstream: list[str] = []
 
     def forbidden(url: str, destination: Path) -> None:

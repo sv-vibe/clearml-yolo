@@ -505,6 +505,27 @@ def test_configured_artifactory_precedes_upstream_without_forwarding_credentials
     assert endpoint == constants.ENDPOINT
 
 
+def test_download_hash_is_reused_and_independent_native_read_revalidates(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hub = importlib.import_module("clearml_yolo.adapters.assets.hub")
+    calls: list[Path] = []
+    original = hub.validate_asset
+
+    def validate(path: Path, spec: AssetSpec) -> str:
+        calls.append(path)
+        return original(path, spec)
+
+    monkeypatch.setattr(hub, "validate_asset", validate)
+    monkeypatch.setattr(hub, "hf_hub_download", lambda **kwargs: str(_cache(tmp_path, kwargs["filename"])))
+    spec = _spec(tmp_path)
+    downloaded = hub.resolve_hub_asset(spec)
+    assert calls == [downloaded.path]
+    assert hub.resolve_hub_asset(spec, local_only=True) == downloaded
+    assert calls == [downloaded.path, downloaded.path]
+
+
 def test_corrupt_blob_is_forced_to_download_and_cannot_be_reused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
