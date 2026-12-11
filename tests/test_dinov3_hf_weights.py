@@ -176,18 +176,17 @@ def test_fallback_preserves_source_and_derived_provenance_and_reuses_cache(
     monkeypatch.setattr(hf_weights, "resolve_asset", resolve)
     checked: list[Path] = []
     from clearml_yolo.adapters.assets import validation
-
-    original = validation.file_sha256
+    from clearml_yolo.adapters.storage.filesystem import file_sha256
 
     def digest(path: Path) -> str:
         checked.append(path)
-        return original(path)
+        return file_sha256(path)
 
     monkeypatch.setattr(validation, "file_sha256", digest)
     monkeypatch.setattr(hf_weights, "_sha256", digest)
     result = hf_weights.resolve_backbone(preset, Path("source"))
     assert checked.count(source.path) == 1
-    assert original(source.path) == source.sha256
+    assert file_sha256(source.path) == source.sha256
     assert result.derivation is not None
     assert result.derivation.source_sha256 == source.sha256
     assert result.derivation.source_revision == source.revision
