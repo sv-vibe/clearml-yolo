@@ -149,10 +149,8 @@ def test_metrics_calibration_lineage_and_pr(
     metrics_workbook = result.output_dir / "metrics_evaluation_test.xlsx"
     _assert_evaluation_workbook(metrics_workbook)
     classes = pd.read_excel(metrics_workbook, sheet_name="per_class", index_col="class_name")
-    assert pd.isna(classes.loc["silent", "precision"])
-    assert classes.loc["silent", "recall"] == 0
-    assert classes.loc["unused", "precision"] == 0
-    assert pd.isna(classes.loc["unused", "recall"])
+    rates = classes.loc[["silent", "unused"], ["precision", "recall"]]
+    np.testing.assert_array_equal(rates.to_numpy(dtype=float), [[np.nan, 0.0], [0.0, np.nan]])
     summary = pd.read_excel(metrics_workbook, sheet_name="summary").iloc[0]
     # Four classes contribute precision, six recall, and three have both rates defined.
     assert summary[["mean_precision", "mean_recall", "mean_f1_score"]].tolist() == pytest.approx(
