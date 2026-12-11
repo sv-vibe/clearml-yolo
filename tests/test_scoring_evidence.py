@@ -228,3 +228,14 @@ def test_evaluation_fails_when_reconstructed_ap50_disagrees_with_authoritative_m
             skip_cohen_kappa=True,
         )
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("name", ["micro avg", "macro avg", "weighted avg"])
+def test_preparation_rejects_reserved_evaluation_classes(name: str) -> None:
+    from clearml_yolo.adapters.evaluation.scoring import prepare_frames
+    from clearml_yolo.core.evaluation.models import EvaluationConfig
+
+    truth = pd.DataFrame([("a", name, 0, 0, 1, 1)], columns=COLUMNS).assign(split="test")
+    predictions = truth.drop(columns="split").assign(confidence=0.9)
+    with pytest.raises(ValueError, match=name):
+        prepare_frames(truth, predictions, EvaluationConfig())

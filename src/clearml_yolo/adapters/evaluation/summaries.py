@@ -8,6 +8,7 @@ import digital_metrics as dm
 import pandas as pd
 
 from clearml_yolo.core.evaluation.payload import EvaluationMatchStatus, EvaluationPayload, EvaluationReport
+from clearml_yolo.core.evaluation.policy import validate_report_classes
 from clearml_yolo.core.evaluation.schema import PRCurve
 
 
@@ -42,6 +43,7 @@ def match_report(
     if classes is None:
         matches = tuple(matches)
         classes = list(dict.fromkeys(match.gt_label if match.type == "FN" else match.pred_label for match in matches))
+    validate_report_classes(classes)
     summary = dm.summarize_matches(matches, classes, beta=beta)
     rows = {name: _report_row(rates) for name, rates in summary.by_class.items()}
     rows["micro avg"] = _report_row(summary.micro)

@@ -31,6 +31,7 @@ from clearml_yolo.core.evaluation.payload import (
     EvaluationPayload,
     EvaluationReport,
 )
+from clearml_yolo.core.evaluation.policy import validate_report_classes
 
 NativeMatch = tuple[str | None, str | None, float | None, float | None, str | None, str | None]
 _AP50_IOU = 0.5
@@ -284,6 +285,7 @@ class DigitalMetricsDetectionResults(DetectionResults):  # type: ignore[misc,no-
 
     @override
     def report(self, classes: Sequence[str] | None = None) -> dict[str, Any]:
+        validate_report_classes(self.classes.tolist())
         return self._summary(self.classes.tolist() if classes is None else classes).report
 
     @override
