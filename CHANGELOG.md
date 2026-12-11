@@ -1,6 +1,25 @@
 # CHANGELOG
 
 
+## v0.57.5 (2026-12-11)
+
+### Bug Fixes
+
+- **hooks**: Exercise changed data and config outside Python coverage
+  ([#293](https://github.com/sv-vibe/clearml-yolo/pull/293),
+  [`dfb4218`](https://github.com/sv-vibe/clearml-yolo/commit/dfb42180c11f9f06fec653e0cb72bf4900948e0b))
+
+### Build System
+
+- Replace routed quality checks with scoped prek hooks (#277)
+  ([#293](https://github.com/sv-vibe/clearml-yolo/pull/293),
+  [`dfb4218`](https://github.com/sv-vibe/clearml-yolo/commit/dfb42180c11f9f06fec653e0cb72bf4900948e0b))
+
+- Replace routed quality gates with scoped prek hooks
+  ([#293](https://github.com/sv-vibe/clearml-yolo/pull/293),
+  [`dfb4218`](https://github.com/sv-vibe/clearml-yolo/commit/dfb42180c11f9f06fec653e0cb72bf4900948e0b))
+
+
 ## v0.57.4 (2026-12-11)
 
 ### Bug Fixes
