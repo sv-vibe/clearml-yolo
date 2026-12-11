@@ -41,7 +41,7 @@ from clearml_yolo.application.ports import (
 from clearml_yolo.core import artifact_names
 from clearml_yolo.core.comparison.results import validate_q
 from clearml_yolo.core.comparison.tables import ComparisonTables
-from clearml_yolo.core.evaluation.models import EvaluatedSplit, EvaluationConfig
+from clearml_yolo.core.evaluation.models import EvaluatedSplit, FixedEvaluationConfig
 from clearml_yolo.core.evaluation.policy import (
     classes_from_ground_truth,
     validate_evaluation_image_name,
@@ -246,7 +246,7 @@ def _scored(
     thresholds: dict[str, float],
     classes: list[str],
     *,
-    evaluation: EvaluationConfig,
+    evaluation: FixedEvaluationConfig,
     execution_truth: pd.DataFrame | None = None,
     task: TaskHandle | None = None,
     model_identity: ModelIdentity | None = None,
@@ -330,7 +330,7 @@ def _scored(
             iou_threshold=evaluation.iou_threshold,
             matching_strategy=evaluation.matching_strategy,
             ap_method=evaluation.ap_method,
-            skip_cohen_kappa=evaluation.skip_cohen_kappa,
+            skip_cohen_kappa=True,
             output_dir=destination,
             suffix=f"{role}_{split}",
             dashboard_classes=model_classes,
@@ -445,7 +445,7 @@ def _skip_without_baseline(
     inference: InferenceConfig,
     split: str,
     classes: list[str],
-    evaluation: EvaluationConfig,
+    evaluation: FixedEvaluationConfig,
     deps: WorkflowDependencies,
 ) -> None:
     with deps.resources.trace_operation("comparison.skip_baseline", context={"split": split}):
@@ -553,15 +553,12 @@ def _native_inference(
     return InferenceConfig(**inference, **fields, ultralytics=extras)
 
 
-def frozen_evaluation_config(evaluation: EvaluationConfig | dict[str, Any] | None) -> EvaluationConfig:
-    config = (
-        evaluation if isinstance(evaluation, EvaluationConfig) else EvaluationConfig.model_validate(evaluation or {})
-    )
-    if config.backend is not None:
-        raise ValueError(
-            f"Frozen thresholds require the native digital-metrics backend; backend={config.backend!r} is unsupported"
-        )
-    return config
+def fixed_evaluation_config(evaluation: FixedEvaluationConfig | dict[str, Any] | None) -> FixedEvaluationConfig:
+    """Keep the settings comparison applies; the thresholds come from the models, not calibration."""
+    if isinstance(evaluation, FixedEvaluationConfig):
+        # The pipeline passes its metrics settings, which also carry the calibration key.
+        evaluation = evaluation.model_dump(include=set(FixedEvaluationConfig.model_fields))
+    return FixedEvaluationConfig.model_validate(evaluation or {})
 
 
 def _publish_comparison_workbook(
@@ -617,7 +614,7 @@ def compare(
     q: float = 0.05,
     bootstrap_iterations: int = 10000,
     seed: int = 0,
-    evaluation: EvaluationConfig | dict[str, Any] | None = None,
+    evaluation: FixedEvaluationConfig | dict[str, Any] | None = None,
     ultralytics: dict[str, Any] | None = None,
     ultralytics_predict: dict[str, Any] | None = None,
     *,
@@ -634,7 +631,7 @@ def compare(
         destination = deps.storage.write_path(output_dir)
         deps.storage.mkdir(destination, parents=True, exist_ok=True)
         current_task_id = str(task.id) if task is not None else None
-        evaluation_config = frozen_evaluation_config(evaluation)
+        evaluation_config = fixed_evaluation_config(evaluation)
         ground_truth_path = resolve_ground_truth(ground_truth, task=task, deps=deps).path
         loaded_truth = _read_comparison_truth(ground_truth_path, inference.image_name, deps=deps)
         truth = loaded_truth.source
@@ -800,7 +797,7 @@ def compare(
                 "shared_inference": settled.model_dump(),
                 "image_count": len(baseline_evaluated.image_names),
                 "images": baseline_evaluated.image_names,
-                **evaluation_config.model_dump(),
+                **evaluation_config.methodology(),
             }
         )
         workbook = destination / (artifact_names.per_split(artifact_names.COMPARISON_WORKBOOK_PREFIX, split) + ".xlsx")

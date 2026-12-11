@@ -264,7 +264,6 @@ def reinfer_split(
             "task": "detect",
             "mode": "predict",
             **(native_kwargs or {}),
-            "verbose": False,
         }
         manifest_dir = write_path(output.parent / "prediction_inputs" / native_name / output.stem)
         manifest_dir.mkdir(parents=True, exist_ok=True)

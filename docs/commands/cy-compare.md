@@ -51,7 +51,7 @@ cy-compare [--config-dir DIR] [--cfg job] [-m] [КЛЮЧ=ЗНАЧЕНИЕ ...]
 | `q` | `0.05` | Уровень значимости после поправки Benjamini-Hochberg; конечное число от 0 до 1. |
 | `bootstrap_iterations` | `10000` | Число bootstrap-выборок; положительное целое. |
 | `seed` | `0` | Seed генератора bootstrap-выборок; неотрицательное целое или `null`. |
-| `evaluation` | см. [страницу группы](../configuration/evaluation.md) | Правила сопоставления рамок (bounding box) и вычисления метрик; ключ `evaluation.backend` должен оставаться `null`. |
+| `evaluation` | см. [страницу группы](../configuration/evaluation.md) | Правила сопоставления рамок (bounding box) и вычисления метрик. Ключа `confidence_optimization` в группе нет: `cy-compare` пороги не подбирает. |
 | `clearml` | см. [страницу группы](../configuration/clearml.md) | Проект, имя и теги задачи ClearML (task) этого запуска. Проект также служит проектом поиска моделей по умолчанию. |
 
 ### Ссылка на модель: `baseline_model` и `candidate_model`
@@ -158,7 +158,7 @@ Hydra печатает трассировку; смысл ошибки — в п
 - `q must be a finite probability in [0, 1]` — неверный `q`.
 - `Confidence thresholds must be within [0, 1] for class(es): [...]` — порог в `thresholds` вне диапазона от 0 до 1.
 - `A native detector reference requires the detector dispatcher` — в `baseline_model.backend` или `candidate_model.backend` задано семейство, отличное от Ultralytics, а `model` осталось `ultralytics`. Выберите то же семейство в `model`.
-- `Frozen thresholds require the native digital-metrics backend; backend='...' is unsupported` — задан `evaluation.backend`. Верните `null`.
+- `Removed settings: ...` — в конфигурации остался удалённый ключ: `evaluation.backend`, `evaluation.skip_cohen_kappa`, `evaluation.confidence_optimization`, `ultralytics_predict.verbose` или `save_dir`. Удалите его (см. [Удалённые ключи](../configuration/README.md#удалённые-ключи)).
 - `Current comparison image does not exist: <путь>` — изображения из `image_path` разметки нет на диске.
 
 ## См. также

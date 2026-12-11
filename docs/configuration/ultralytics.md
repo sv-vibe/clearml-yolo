@@ -23,7 +23,7 @@
 - Если раскомментировать строку `tile: false`, команда завершится ошибкой `Unsupported settings for the ultralytics backend: ultralytics.tile`. Значение по умолчанию тоже считается заданным. CY обучает детектор без нарезки на фрагменты.
 - Неизвестный ключ, неактивный ключ (`dropout`, `format`, `cfg`) или ключ другой группы (`source`) отклоняется с указанием полного пути. Это относится и к добавлениям через `+` или `++`.
 - CY классифицирует ключи установленного upstream-шаблона. Ошибка `Unclassified Ultralytics parameters: [...]` означает, что в шаблоне появились новые ключи, назначение которых эта версия CY ещё не определила.
-- `save_dir` в `cy` отклоняется до создания задачи ClearML (task). С `run_dir` или `run_id` любое значение даёт ошибку `save_dir conflicts with pipeline run_dir; use run_dir to route outputs`. Без них путь даёт ошибку `Native pipeline output overrides require an explicit run_dir`, а `null` — ошибку `save_dir conflicts with pipeline run_dir; use run_dir to route outputs`. В `cy-train` `save_dir` отбрасывается; в обоих случаях путь сначала проверяется на нахождение внутри `CY_HOME`;
+- Ключа `save_dir` в группе нет: каталог результатов задают `project` и `name`, а в `cy` — `run_dir`. Конфигурация с `ultralytics.save_dir` отклоняется во всех командах до создания задачи ClearML (task), см. [Удалённые ключи](README.md#удалённые-ключи).
 - `augmentations` (список преобразований Albumentations для нативного загрузчика) передаётся в Ultralytics как есть. Собственный пайплайн аугментаций CY настраивается в группе [`transforms`](transforms.md); профиль ([transforms profile](../../GLOSSARY.md#transforms-profile)) `transforms=albumentations` сам обнуляет встроенные аугментации Ultralytics (`hsv_*`, `degrees`, `translate`, `scale`, `shear`, `perspective`, `flipud`, `fliplr`, `bgr`, `mosaic` и другие).
 
 При запуске `cy-train` и `cy` (в `cy` — и при `skip_train=true`), до создания задачи ClearML (task), CY проверяет полную группу: все ключи обучения должны присутствовать, типы и диапазоны должны совпадать с ожиданиями Ultralytics. Ошибки имеют вид `ultralytics.epochs must be an integer`, `ultralytics.lr0 must be between 0 and 1`, `ultralytics.epochs must be at least 1`, `ultralytics.amp must not be null`.
@@ -65,7 +65,7 @@
 | --- | --- | --- |
 | `pretrained` | `true` | Начинать с предобученных весов (`true`/`false`) или загрузить веса из указанного пути. |
 | `cls_remap` | `true` | При дообучении на другом датасете сопоставлять строки классификационной головы по именам классов. При обучении на разметке CY принудительно ставит `false`. |
-| `optimizer` | `auto` | Оптимизатор: `SGD`, `MuSGD`, `Adam`, `Adamax`, `AdamW`, `NAdam`, `RAdam`, `RMSProp` или `auto`. |
+| `optimizer` | `auto` | Оптимизатор: `SGD`, `MuSGD`, `Adam`, `Adamax`, `AdamW`, `NAdam`, `RAdam`, `RMSprop` или `auto`; регистр букв не важен. Другое имя отклоняется до создания задачи ClearML ошибкой `ultralytics.optimizer must be one of Adam, AdamW, Adamax, MuSGD, NAdam, RAdam, RMSprop, SGD, auto`. |
 | `verbose` | `true` | Подробный лог Ultralytics. |
 | `seed` | `0` | Seed для воспроизводимости. Целое, не меньше 0. |
 | `deterministic` | `true` | Детерминированные операции: воспроизводимо, но может быть медленнее. |

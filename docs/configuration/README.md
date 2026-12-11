@@ -157,6 +157,30 @@ ValueError: Legacy queue/autogpu controls are removed from direct cy commands. R
 
 Уберите эти ключи. Запуск через очередь описан на странице [Очередь](../queue.md).
 
+## Удалённые ключи
+
+Эти ключи не влияли на результат и удалены. Конфигурация, в которой остался хотя бы один из них, отклоняется до создания задачи ClearML (task), даже если ключ содержит прежнее значение по умолчанию:
+
+| Ключ | Где | Что было |
+| --- | --- | --- |
+| `evaluation.backend` | `cy-metrics`, `cy-val`, `cy-compare`; в `cy` — `metrics.evaluation.backend` | Допускалось только `null`. |
+| `evaluation.skip_cohen_kappa` | там же; в `cy` — `metrics.evaluation.skip_cohen_kappa` | Допускалось только `true`. Каппа Коэна не вычисляется; в методике результатов осталась постоянная запись `skip_cohen_kappa: true`. |
+| `evaluation.confidence_optimization` | только `cy-compare` | `cy-compare` пороги не подбирает, ключ не действовал. В `cy-metrics`, `cy-val` и `cy` ключ остался. |
+| `ultralytics_predict.verbose` | все команды с группой `ultralytics_predict` | CY всегда выключал подробный лог при предсказании. `ultralytics.verbose` для обучения остался. |
+| `ultralytics.save_dir`, `ultralytics_predict.save_dir` | все команды с этими группами | Каталог результатов задают `ultralytics.project` и `ultralytics.name`, а в `cy` — `run_dir`. |
+
+Сообщение называет найденные ключи:
+
+```text
+ValueError: Removed settings: evaluation.backend, evaluation.skip_cohen_kappa. They had no effect and are no longer accepted. Delete them from CLI overrides and saved YAML; recreate a cloned ClearML task or a queued job that carries them from a configuration without them.
+```
+
+Что сделать при переходе на эту версию:
+
+- Удалите эти строки из своих YAML-файлов. Файлы, созданные `cy-init-config` в прежних версиях, содержат `backend`, `skip_cohen_kappa` и `ultralytics_predict.verbose` всегда; проще создать дерево заново (см. [`cy-init-config`](../commands/cy-init-config.md)) и перенести свои значения. В сохранённой конфигурации `cy-compare` также удалите `confidence_optimization` и замените строку `_target_` группы `evaluation` на `clearml_yolo.core.evaluation.models.FixedEvaluationConfig` (или удалите её).
+- Уберите эти ключи из override в командной строке и в скриптах запуска.
+- Клон задачи ClearML, созданной прежней версией, и задание очереди, отправленное прежней версией, несут старую конфигурацию и будут отклонены. Запустите команду заново из исправленной конфигурации; задания очереди отправьте заново.
+
 ## Интерполяции в файлах конфигурации
 
 Файлы, которые команда публикует в ClearML как конфигурацию (описание датасета `data_yaml`, файл отчёта `report_config_path`), могут содержать интерполяции OmegaConf вида `${clearml.project_name}`. CY разрешает их относительно собранной конфигурации команды; ключ верхнего уровня файла с тем же именем, что у ключа команды, заменяет его целиком. Типы значений, пустые значения и `null` сохраняются. Вычисляемая ссылка вида `${${key}}` и незаполненное значение `???` не допускаются. Любая ошибка разрешения останавливает команду; сообщение не содержит ни значений, ни имени поля:

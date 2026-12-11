@@ -120,9 +120,45 @@ INVALID = [
     ),
     pytest.param(
         "pipeline",
-        ["ground_truth=truth.csv", "skip_train=true", "weights=w.pt", "metrics.evaluation.backend=other"],
-        "Frozen thresholds require the native digital-metrics backend",
-        id="pipeline-evaluation-backend",
+        ["ground_truth=truth.csv", "skip_train=true", "weights=w.pt", "+metrics.evaluation.backend=null"],
+        "Removed settings: metrics.evaluation.backend.",
+        id="pipeline-removed-evaluation-backend",
+    ),
+    pytest.param(
+        "pipeline",
+        ["ground_truth=truth.csv", "metrics.evaluation.confidence_optimization=bogus"],
+        "confidence_optimization",
+        id="pipeline-confidence-optimization",
+    ),
+    pytest.param(
+        "pipeline",
+        ["ground_truth=truth.csv", "ultralytics.optimizer=Lion"],
+        "ultralytics.optimizer must be one of Adam, AdamW, Adamax, MuSGD, NAdam, RAdam, RMSprop, SGD, auto",
+        id="pipeline-optimizer",
+    ),
+    pytest.param(
+        "train",
+        ["ground_truth=truth.csv", "ultralytics.optimizer=Lion"],
+        "ultralytics.optimizer must be one of Adam, AdamW, Adamax, MuSGD, NAdam, RAdam, RMSprop, SGD, auto",
+        id="train-optimizer",
+    ),
+    pytest.param(
+        "train",
+        ["ground_truth=truth.csv", "+ultralytics.save_dir=${oc.env:CY_HOME}/x"],
+        "Removed settings: ultralytics.save_dir.",
+        id="train-removed-save-dir",
+    ),
+    pytest.param(
+        "predict",
+        ["ground_truth=truth.csv", "weights=w.pt", "+ultralytics_predict.verbose=false"],
+        "Removed settings: ultralytics_predict.verbose.",
+        id="predict-removed-verbose",
+    ),
+    pytest.param(
+        "val",
+        ["ground_truth=truth.csv", "weights=w.pt", "+ultralytics_predict.save_dir=null"],
+        "Removed settings: ultralytics_predict.save_dir.",
+        id="val-removed-prediction-save-dir",
     ),
     # zen instantiates the evaluation record after the task even when no stage reads it.
     pytest.param(
@@ -216,15 +252,21 @@ INVALID = [
     ),
     pytest.param(
         "val",
-        ["ground_truth=truth.csv", "weights=w.pt", "evaluation.backend=other"],
-        "Frozen thresholds require the native digital-metrics backend",
-        id="val-evaluation-backend",
+        ["ground_truth=truth.csv", "weights=w.pt", "+evaluation.skip_cohen_kappa=true"],
+        "Removed settings: evaluation.skip_cohen_kappa.",
+        id="val-removed-cohen-kappa",
     ),
     pytest.param(
         "metrics",
-        ["predictions=p.csv", "ground_truth=truth.csv", "evaluation.backend=other"],
-        "Frozen thresholds require the native digital-metrics backend",
-        id="metrics-evaluation-backend",
+        ["predictions=p.csv", "ground_truth=truth.csv", "+evaluation.backend=null"],
+        "Removed settings: evaluation.backend.",
+        id="metrics-removed-evaluation-backend",
+    ),
+    pytest.param(
+        "metrics",
+        ["predictions=p.csv", "ground_truth=truth.csv", "evaluation.confidence_optimization=bogus"],
+        "confidence_optimization",
+        id="metrics-confidence-optimization",
     ),
     pytest.param(
         "metrics",
@@ -246,9 +288,38 @@ INVALID = [
     ),
     pytest.param(
         "compare",
-        ["ground_truth=truth.csv", "candidate_model.task_id=candidate", "evaluation.backend=other"],
-        "Frozen thresholds require the native digital-metrics backend",
-        id="compare-evaluation-backend",
+        ["ground_truth=truth.csv", "candidate_model.task_id=candidate", "+evaluation.backend=null"],
+        "Removed settings: evaluation.backend.",
+        id="compare-removed-evaluation-backend",
+    ),
+    # cy-compare calibrates nothing: a saved calibration record fails on its removed key first.
+    pytest.param(
+        "compare",
+        [
+            "ground_truth=truth.csv",
+            "candidate_model.task_id=candidate",
+            "evaluation._target_=clearml_yolo.core.evaluation.models.EvaluationConfig",
+            "+evaluation.confidence_optimization=per_class",
+        ],
+        "Removed settings: evaluation.confidence_optimization.",
+        id="compare-removed-confidence-optimization",
+    ),
+    pytest.param(
+        "compare",
+        [
+            "ground_truth=truth.csv",
+            "candidate_model.task_id=candidate",
+            "evaluation._target_=clearml_yolo.core.evaluation.models.EvaluationConfig",
+        ],
+        "Submission requires the supported configuration target "
+        "clearml_yolo.core.evaluation.models.FixedEvaluationConfig",
+        id="compare-calibration-record-target",
+    ),
+    pytest.param(
+        "compare",
+        ["ground_truth=truth.csv", "candidate_model.task_id=candidate", "evaluation.matching_strategy=bad"],
+        "matching_strategy",
+        id="compare-evaluation",
     ),
     pytest.param(
         "compare",
@@ -262,9 +333,9 @@ INVALID = [
         "candidate_model is not specified",
         id="compare-default-candidate",
     ),
-    # Without run_dir or run_id the run directory needs the task id, which no project or
-    # train save_dir can name: cy-queue admission's message. A null save_dir key or a
-    # name other than the stage's fails as run_pipeline fails, whatever the directory.
+    # Without run_dir or run_id the run directory needs the task id, which no project can
+    # name: cy-queue admission's message. A name other than the stage's fails as
+    # run_pipeline fails, whatever the directory. The removed save_dir fails as everywhere.
     pytest.param(
         "pipeline",
         ["ground_truth=truth.csv", "ultralytics.project=${oc.env:CY_HOME}/p"],
@@ -280,7 +351,7 @@ INVALID = [
     pytest.param(
         "pipeline",
         ["ground_truth=truth.csv", "+ultralytics.save_dir=${oc.env:CY_HOME}/x"],
-        "Native pipeline output overrides require an explicit run_dir",
+        "Removed settings: ultralytics.save_dir.",
         id="pipeline-train-save-dir-without-run-dir",
     ),
     pytest.param(
@@ -291,9 +362,9 @@ INVALID = [
     ),
     pytest.param(
         "pipeline",
-        ["ground_truth=truth.csv", "+ultralytics.save_dir=null"],
-        "save_dir conflicts with pipeline run_dir; use run_dir to route outputs",
-        id="pipeline-null-save-dir-key-without-run-dir",
+        ["ground_truth=truth.csv", "run_dir=${oc.env:CY_HOME}/run", "+ultralytics.save_dir=null"],
+        "Removed settings: ultralytics.save_dir.",
+        id="pipeline-null-save-dir-key-with-run-dir",
     ),
     pytest.param(
         "pipeline",
@@ -362,6 +433,12 @@ VALID = [
     pytest.param("pipeline", ["ground_truth=truth.csv"], id="pipeline"),
     pytest.param("pipeline", ["ground_truth=truth.csv", "~fiftyone"], id="pipeline-removed-fiftyone"),
     pytest.param("pipeline", ["ground_truth=truth.csv", "weights=w.pt", "skip_train=true"], id="pipeline-weights"),
+    pytest.param("pipeline", ["ground_truth=truth.csv", "ultralytics.optimizer=sgd"], id="pipeline-optimizer-case"),
+    pytest.param(
+        "pipeline",
+        ["ground_truth=truth.csv", "metrics.evaluation.confidence_optimization=global"],
+        id="pipeline-global-thresholds",
+    ),
     pytest.param("pipeline", ["ground_truth=truth.csv", "run_dir=${oc.env:CY_HOME}/run"], id="pipeline-run-dir"),
     pytest.param("pipeline", ["ground_truth=truth.csv", "model=fasterrcnn/resnet50_fpn"], id="pipeline-detector"),
     # run_pipeline accepts a native name equal to the stage name it routes.
@@ -501,10 +578,10 @@ REJECTED_IN_EVERY_STAGE = [
         id="calibration-split",
     ),
     pytest.param(
-        ["metrics.evaluation.backend=other"],
+        ["+metrics.evaluation.backend=null"],
         ["skip_metrics=true", "skip_compare=true"],
-        "Frozen thresholds require the native digital-metrics backend",
-        id="evaluation-backend",
+        "Removed settings: metrics.evaluation.backend.",
+        id="removed-evaluation-backend",
     ),
     pytest.param(
         ["metrics.evaluation=null"],
@@ -775,6 +852,20 @@ STANDALONE_LOOSE_FORMS = [
         ],
         id="compare-model-refs",
     ),
+    pytest.param(
+        "compare",
+        [
+            "ground_truth=truth.csv",
+            "candidate_model.task_id=candidate",
+            "evaluation._target_=clearml_yolo.application.use_cases.compare.FixedEvaluationConfig",
+        ],
+        id="compare-evaluation-alias",
+    ),
+    pytest.param(
+        "compare",
+        ["ground_truth=truth.csv", "candidate_model.task_id=candidate", "~evaluation"],
+        id="compare-removed-evaluation",
+    ),
 ]
 
 
@@ -814,9 +905,9 @@ def test_standalone_detector_accepts_its_own_groups(owner: list[str], name: str,
                 "ground_truth=truth.csv",
                 "weights=w.pt",
                 f"evaluation._target_={_EVALUATION_ALIAS}",
-                "evaluation.backend=other",
+                "evaluation.matching_strategy=bad",
             ],
-            "Frozen thresholds require the native digital-metrics backend",
+            "matching_strategy",
             id="aliased-record-value",
         ),
         pytest.param(
@@ -880,13 +971,8 @@ def test_preflight_writes_nothing(
 
 
 # run_pipeline routed the prediction group after the CSV dataset policy and the
-# prediction projection, which drops save_dir and, when training, sets task=detect.
+# prediction projection, which, when training, sets task=detect.
 ROUTED_PREDICTION = [
-    pytest.param(["+ultralytics_predict.save_dir=${oc.env:CY_HOME}/x"], id="save-dir-without-run-dir"),
-    pytest.param(
-        ["run_dir=${oc.env:CY_HOME}/run", "+ultralytics_predict.save_dir=${oc.env:CY_HOME}/x"],
-        id="save-dir-with-run-dir",
-    ),
     pytest.param(["ultralytics_predict.task=null"], id="null-task-when-training"),
 ]
 
@@ -894,7 +980,7 @@ ROUTED_PREDICTION = [
 @pytest.mark.parametrize("overrides", ROUTED_PREDICTION)
 def test_direct_preflight_checks_the_routed_prediction_group(owner: list[str], overrides: list[str]) -> None:
     config = _compose("pipeline", ["ground_truth=truth.csv", *overrides])
-    with pytest.raises(ValueError, match=r"run_dir|task must be detect"):
+    with pytest.raises(ValueError, match=r"task must be detect"):
         validate_pipeline_configuration(config)
     with pytest.raises(StopAfterTaskCreationError):
         common.execute_owned("pipeline", config, run_pipeline)
@@ -1029,6 +1115,61 @@ def test_invalid_agent_snapshot_fails_before_the_task(
     config = _compose(name, [])
     with pytest.raises(ValueError, match=re.escape(message)):
         common.execute_owned(name, config, COMMANDS[name])
+    assert owner == []
+
+
+@pytest.mark.parametrize(
+    ("name", "overrides", "group", "key", "message"),
+    [
+        pytest.param(
+            "train",
+            ["ground_truth=truth.csv"],
+            "ultralytics",
+            "save_dir",
+            "Incompatible ClearML recipe: Removed settings: ultralytics.save_dir.",
+            id="train-save-dir",
+        ),
+        pytest.param(
+            "predict",
+            ["ground_truth=truth.csv", "weights=w.pt"],
+            "ultralytics_predict",
+            "verbose",
+            "Incompatible ClearML recipe: Removed settings: ultralytics_predict.verbose.",
+            id="predict-verbose",
+        ),
+        pytest.param(
+            "metrics",
+            ["predictions=p.csv", "ground_truth=truth.csv"],
+            "evaluation",
+            "skip_cohen_kappa",
+            "Removed settings: evaluation.skip_cohen_kappa.",
+            id="metrics-cohen-kappa",
+        ),
+        pytest.param(
+            "compare",
+            ["ground_truth=truth.csv", "candidate_model.task_id=candidate"],
+            "evaluation",
+            "confidence_optimization",
+            "Removed settings: evaluation.confidence_optimization.",
+            id="compare-confidence-optimization",
+        ),
+    ],
+)
+def test_snapshot_of_an_older_version_fails_on_its_removed_setting_before_the_task(
+    owner: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    overrides: list[str],
+    group: str,
+    key: str,
+    message: str,
+) -> None:
+    published = _published_run(name, overrides)
+    # Older versions published every removed setting at its default.
+    published[group][key] = False
+    _replay(monkeypatch, published)
+    with pytest.raises(ValueError, match=re.escape(message)):
+        common.execute_owned(name, _compose(name, []), COMMANDS[name])
     assert owner == []
 
 
@@ -1197,13 +1338,32 @@ def test_direct_cache_rule_uses_the_directory_the_run_resolves(
 
 
 @pytest.mark.parametrize("group", ["ultralytics", "ultralytics_predict"])
-@pytest.mark.parametrize("key", ["project", "name", "save_dir"])
+@pytest.mark.parametrize("key", ["project", "name"])
 def test_queue_admission_rejects_each_native_output_key_without_a_run_dir(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, group: str, key: str
 ) -> None:
-    override = f"{'+' if key == 'save_dir' else ''}{group}.{key}=x"
-    message = _cache_outcome(monkeypatch, tmp_path, [override], direct=False)
+    message = _cache_outcome(monkeypatch, tmp_path, [f"{group}.{key}=x"], direct=False)
     assert message == "Native pipeline output overrides require an explicit run_dir"
+
+
+@pytest.mark.parametrize("direct", [False, True], ids=["queue", "direct"])
+@pytest.mark.parametrize("routes", [[], ["run_dir=${oc.env:CY_HOME}/run"]], ids=["task-run-dir", "run-dir"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "ultralytics.save_dir",
+        "ultralytics_predict.save_dir",
+        "ultralytics_predict.verbose",
+        "metrics.evaluation.backend",
+        "metrics.evaluation.skip_cohen_kappa",
+    ],
+)
+def test_both_admissions_reject_each_removed_setting(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, direct: bool, routes: list[str], path: str
+) -> None:
+    message = _cache_outcome(monkeypatch, tmp_path, [*routes, f"+{path}=null"], direct=direct)
+    assert message is not None
+    assert f"Removed settings: {path}." in message
 
 
 @pytest.mark.parametrize("group", ["ultralytics", "ultralytics_predict"])

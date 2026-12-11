@@ -145,8 +145,6 @@ def reject_fixed_native_routes(settings: dict[str, Any], name: str) -> None:
     """Reject the native output keys ``routed_native`` rejects whatever the run directory is."""
     if settings.get("name") is not None and str(settings["name"]) != name:
         raise ValueError(f"name={settings['name']!r} conflicts with pipeline run_dir; expected {name}")
-    if "save_dir" in settings:
-        raise ValueError("save_dir conflicts with pipeline run_dir; use run_dir to route outputs")
 
 
 def routed_native(settings: dict[str, Any], project: Path, name: str) -> dict[str, Any]:

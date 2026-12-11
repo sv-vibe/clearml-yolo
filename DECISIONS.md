@@ -22,6 +22,8 @@ Superseded by [ADR 0307 · Version the installed commands, examples and manual t
 
 Superseded by [ADR 0302 · Bind each detector to its data, recipe and selected assets](docs/adr/0302-freeze-data-and-model-recipes.md).
 
+A key that a user can set either changes behavior or is rejected. Keys that accepted only their default (`evaluation.backend`, `evaluation.skip_cohen_kappa`), that CY always overrode (`ultralytics_predict.verbose`) or dropped (`save_dir`), and the calibration key in `cy-compare`, which calibrates nothing, are removed. A saved configuration that still carries one is rejected with a migration message even at the former default: accepting the default silently would keep the key alive in every saved file and let a changed value pass unnoticed. Cohen's kappa stays in every methodology as the constant entry `skip_cohen_kappa: true`, so published payloads keep their shape. The optimizer name is decided by the configuration alone, so CY checks it against its own list before the task exists and a test keeps that list equal to the installed trainer's.
+
 ## ADR-0200 · Preserve detector identity from training to deployment
 
 Superseded by [ADR 0302 · Bind each detector to its data, recipe and selected assets](docs/adr/0302-freeze-data-and-model-recipes.md), [ADR 0306 · Verify the exported detector against its labelled reference population](docs/adr/0306-verify-serving-export.md).

@@ -1,21 +1,43 @@
 """Project-owned evaluation contracts shared by computation and reporting."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Final, Literal
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 from clearml_yolo.core.evaluation.payload import EvaluationPayload
 from clearml_yolo.core.evaluation.schema import ConfusionMatrixPayload, PRCurve
 from clearml_yolo.core.identity import ModelIdentity
+from clearml_yolo.core.removed_settings import removed_settings_message
 
 
-class EvaluationConfig(BaseModel):
-    """Settings applied identically during calibration and fixed scoring."""
+class FixedEvaluationConfig(BaseModel):
+    """Settings of scoring at known thresholds; the ``evaluation`` schema of cy-compare."""
 
     model_config = ConfigDict(extra="forbid")
+
+    removed_keys: ClassVar[frozenset[str]] = frozenset({"backend", "skip_cohen_kappa", "confidence_optimization"})
+
+    @classmethod
+    def reject_removed_keys(cls, values: Mapping[str, object], group: str = "evaluation") -> None:
+        """Fail with the migration message when a saved configuration carries a removed key."""
+        removed = cls.removed_keys.intersection(str(key) for key in values)
+        if removed:
+            raise ValueError(removed_settings_message(f"{group}.{key}" for key in removed))
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_removed_input(cls, values: object) -> object:
+        if isinstance(values, Mapping):
+            cls.reject_removed_keys(values)
+        return values
+
+    def methodology(self) -> dict[str, JsonValue]:
+        """Return the settings and the constant entries published with every methodology."""
+        return self.model_dump(mode="json") | COHEN_KAPPA_METHODOLOGY
 
     iou_threshold: float = Field(
         default=0.5,
@@ -26,8 +48,8 @@ class EvaluationConfig(BaseModel):
         examples=[0.5],
         json_schema_extra={
             "shapes": "float",
-            "applicability": "EvaluationConfig",
-            "source": "clearml_yolo.core.evaluation.models.EvaluationConfig.iou_threshold",
+            "applicability": "FixedEvaluationConfig",
+            "source": "clearml_yolo.core.evaluation.models.FixedEvaluationConfig.iou_threshold",
             "classification": "input",
         },
     )
@@ -37,8 +59,8 @@ class EvaluationConfig(BaseModel):
         examples=["iou_prior"],
         json_schema_extra={
             "shapes": "Literal['greedy', 'hungarian', 'iou_prior']",
-            "applicability": "EvaluationConfig",
-            "source": "clearml_yolo.core.evaluation.models.EvaluationConfig.matching_strategy",
+            "applicability": "FixedEvaluationConfig",
+            "source": "clearml_yolo.core.evaluation.models.FixedEvaluationConfig.matching_strategy",
             "classification": "input",
         },
     )
@@ -48,98 +70,89 @@ class EvaluationConfig(BaseModel):
         examples=["interp"],
         json_schema_extra={
             "shapes": "Literal['interp', 'continuous']",
-            "applicability": "EvaluationConfig",
-            "source": "clearml_yolo.core.evaluation.models.EvaluationConfig.ap_method",
-            "classification": "input",
-        },
-    )
-    confidence_optimization: str = Field(
-        default="per_class",
-        description=("Подбор порогов на val: per_class отдельно для каждого класса либо global для всех."),
-        examples=["per_class"],
-        json_schema_extra={
-            "shapes": "str",
-            "applicability": "EvaluationConfig",
-            "source": ("clearml_yolo.core.evaluation.models.EvaluationConfig.confidence_optimization"),
-            "classification": "input",
-        },
-    )
-    skip_cohen_kappa: bool = Field(
-        default=True,
-        description="Пропустить вычисление коэффициента согласия Коэна.",
-        examples=[True],
-        json_schema_extra={
-            "shapes": "bool",
-            "applicability": "EvaluationConfig",
-            "source": "clearml_yolo.core.evaluation.models.EvaluationConfig.skip_cohen_kappa",
+            "applicability": "FixedEvaluationConfig",
+            "source": "clearml_yolo.core.evaluation.models.FixedEvaluationConfig.ap_method",
             "classification": "input",
         },
     )
     preprocess: bool = Field(
         default=False,
-        description="Включить предварительную обработку предсказаний перед расчётом метрик.",
+        description="Удалять дубликаты рамок разметки перед сопоставлением; на предсказания не влияет.",
         examples=[False],
         json_schema_extra={
             "shapes": "bool",
-            "applicability": "EvaluationConfig",
-            "source": "clearml_yolo.core.evaluation.models.EvaluationConfig.preprocess",
+            "applicability": "FixedEvaluationConfig",
+            "source": "clearml_yolo.core.evaluation.models.FixedEvaluationConfig.preprocess",
             "classification": "input",
         },
     )
     preprocess_preds_conf_threshold: float | None = Field(
         default=None,
         description=(
-            "Порог уверенности предварительной фильтрации; null сохраняет "
-            "поведение движка метрик. Действует при preprocess=true."
+            "Порог уверенности предварительной фильтрации предсказаний; null отключает фильтр. "
+            "Действует при любом значении preprocess."
         ),
         examples=[0.001],
         json_schema_extra={
             "shapes": "float | None",
-            "applicability": "EvaluationConfig",
-            "source": ("clearml_yolo.core.evaluation.models.EvaluationConfig.preprocess_preds_conf_threshold"),
+            "applicability": "FixedEvaluationConfig",
+            "source": ("clearml_yolo.core.evaluation.models.FixedEvaluationConfig.preprocess_preds_conf_threshold"),
             "classification": "input",
         },
     )
     preprocess_preds_nms_containment_threshold: float | None = Field(
         default=None,
         description=(
-            "Порог вложенности для предварительного NMS; null оставляет выбор движку. Действует при preprocess=true."
+            "Порог вложенности для предварительного NMS внутри класса; null отключает. "
+            "Действует при любом значении preprocess."
         ),
         examples=[0.9],
         json_schema_extra={
             "shapes": "float | None",
-            "applicability": "EvaluationConfig",
+            "applicability": "FixedEvaluationConfig",
             "source": (
-                "clearml_yolo.core.evaluation.models.EvaluationConfig.preprocess_preds_nms_containment_threshold"
+                "clearml_yolo.core.evaluation.models.FixedEvaluationConfig.preprocess_preds_nms_containment_threshold"
             ),
             "classification": "input",
         },
     )
     preprocess_preds_nms_iou_threshold: float | None = Field(
         default=None,
-        description=("Порог IoU для предварительного NMS; null оставляет выбор движку. Действует при preprocess=true."),
+        description=(
+            "Порог IoU для предварительного NMS между классами; null отключает. "
+            "Действует при любом значении preprocess."
+        ),
         examples=[0.7],
         json_schema_extra={
             "shapes": "float | None",
-            "applicability": "EvaluationConfig",
-            "source": ("clearml_yolo.core.evaluation.models.EvaluationConfig.preprocess_preds_nms_iou_threshold"),
+            "applicability": "FixedEvaluationConfig",
+            "source": ("clearml_yolo.core.evaluation.models.FixedEvaluationConfig.preprocess_preds_nms_iou_threshold"),
             "classification": "input",
         },
     )
-    backend: str | None = Field(
-        default=None,
-        description=(
-            "Backend библиотеки digital-metrics; null использует её штатный "
-            "выбор. Допустимость проверяется во время вычисления."
-        ),
-        examples=[None],
+
+
+class EvaluationConfig(FixedEvaluationConfig):
+    """Settings applied identically during calibration and fixed scoring."""
+
+    # cy-compare takes its thresholds from the models, so only this schema has the calibration key.
+    removed_keys: ClassVar[frozenset[str]] = frozenset({"backend", "skip_cohen_kappa"})
+
+    confidence_optimization: Literal["per_class", "global"] = Field(
+        default="per_class",
+        description=("Подбор порогов на val: per_class отдельно для каждого класса либо global для всех."),
+        examples=["per_class"],
         json_schema_extra={
-            "shapes": "str | None",
+            "shapes": "Literal['per_class', 'global']",
             "applicability": "EvaluationConfig",
-            "source": "clearml_yolo.core.evaluation.models.EvaluationConfig.backend",
+            "source": ("clearml_yolo.core.evaluation.models.EvaluationConfig.confidence_optimization"),
             "classification": "input",
         },
     )
+
+
+# Cohen's kappa is never computed. The constant entry keeps the name published payloads carry.
+COHEN_KAPPA_METHODOLOGY: Final[dict[str, JsonValue]] = {"skip_cohen_kappa": True}
 
 
 @dataclass(frozen=True)

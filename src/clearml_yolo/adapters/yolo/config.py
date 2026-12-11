@@ -11,6 +11,7 @@ from typing import Any, Literal
 import yaml
 
 from clearml_yolo.adapters.storage.filesystem import write_path
+from clearml_yolo.core.removed_settings import removed_settings_message
 
 Stage = Literal["train", "predict"]
 _REQUESTED_DEVICES: ContextVar[dict[str, Any] | None] = ContextVar("requested_devices", default=None)
@@ -47,7 +48,6 @@ SHARED_KEYS = frozenset(
         "project",
         "name",
         "exist_ok",
-        "verbose",
         "rect",
         "compile",
         "channels_last",
@@ -68,6 +68,8 @@ SHARED_KEYS = frozenset(
 )
 TRAIN_KEYS = SHARED_KEYS | frozenset(
     [
+        # Prediction shows CY's own aggregate progress and never forwards the native log switch.
+        "verbose",
         "epochs",
         "time",
         "patience",
@@ -169,6 +171,13 @@ INACTIVE_KEYS = frozenset(
     ]
 )
 KNOWN_KEYS = TRAIN_KEYS | PREDICT_KEYS | INACTIVE_KEYS
+# Keys the public groups no longer take: CY routes native outputs itself and owns prediction output.
+REMOVED_GROUP_KEYS: dict[str, frozenset[str]] = {
+    "ultralytics": frozenset({"save_dir"}),
+    "ultralytics_predict": frozenset({"save_dir", "verbose"}),
+}
+# Names the installed trainer resolves, compared without case as it compares them.
+OPTIMIZERS = frozenset({"Adam", "Adamax", "AdamW", "NAdam", "RAdam", "RMSprop", "SGD", "MuSGD", "auto"})
 _KEY_LINE = re.compile(r"^([a-zA-Z_][\w]*):")
 
 # Keep validation independent of the model SDK. These are the native parser's
@@ -303,6 +312,8 @@ def _validate_native_choice(key: str, value: Any, qualified: str) -> None:
         raise ValueError(f"{qualified} must be a boolean or fp16, bf16, fp32")
     if key == "quantize" and str(value).lower() not in _QUANTIZATION_VALUES:
         raise ValueError(f"{qualified} must name a supported 8/16/32-bit quantization scheme")
+    if key == "optimizer" and value.lower() not in {name.lower() for name in OPTIMIZERS}:
+        raise ValueError(f"{qualified} must be one of {', '.join(sorted(OPTIMIZERS))}")
 
 
 def _validate_native_values(values: dict[str, Any], group: str) -> None:
@@ -368,20 +379,31 @@ def batch_probe_settings(architecture: str, overrides: dict[str, Any] | None) ->
     return values | {"model": architecture}
 
 
+def reject_removed_group_keys(settings: Mapping[Any, Any], group: str) -> None:
+    """Fail with the migration message when a public group carries a removed key."""
+    removed = REMOVED_GROUP_KEYS[group].intersection(str(key) for key in settings)
+    if removed:
+        raise ValueError(removed_settings_message(f"{group}.{key}" for key in removed))
+
+
 def validate_group_keys(settings: object, stage: Stage) -> None:
     """Check the public recipe before resolving values or projecting onto a stage."""
     group = "ultralytics" if stage == "train" else "ultralytics_predict"
     if not isinstance(settings, Mapping):
         raise TypeError(f"{group} must be a mapping for the ultralytics backend")
+    reject_removed_group_keys(settings, group)
     allowed = TRAIN_KEYS if stage == "train" else PREDICT_KEYS
-    # CY checks save_dir separately when validating ownership of output paths.
-    invalid = sorted(f"{group}.{key}" for key in settings if key not in allowed and key != "save_dir")
+    invalid = sorted(f"{group}.{key}" for key in settings if key not in allowed)
     if invalid:
         raise ValueError(f"Unsupported settings for the ultralytics backend: {', '.join(invalid)}")
 
 
 def stage_settings(settings: dict[str, Any], stage: Stage) -> dict[str, Any]:
-    """Project supplied native values onto the selected execution stage."""
+    """Project supplied native values onto the selected execution stage.
+
+    Effective native arguments are projected here as well, so the ``save_dir`` and prediction
+    ``verbose`` they carry are dropped; ``execution_settings`` rejects them in a requested group.
+    """
     unknown = set(settings) - KNOWN_KEYS - {"save_dir"}
     if unknown:
         raise ValueError(f"Unknown Ultralytics parameters: {sorted(unknown)}")
@@ -393,8 +415,9 @@ def stage_settings(settings: dict[str, Any], stage: Stage) -> dict[str, Any]:
 
 def execution_settings(settings: dict[str, Any], stage: Stage) -> dict[str, Any]:
     """Validate a complete resolved owning group without introducing defaults."""
-    values = stage_settings(settings, stage)
     group = "ultralytics" if stage == "train" else "ultralytics_predict"
+    reject_removed_group_keys(settings, group)
+    values = stage_settings(settings, stage)
     allowed = TRAIN_KEYS if stage == "train" else PREDICT_KEYS
     missing = (native_defaults().keys() & allowed) - values.keys()
     if missing:
@@ -438,7 +461,6 @@ def prediction_defaults(*, inherit: bool = True) -> dict[str, Any]:
         batch=1,
         rect=True,
         save=False,
-        verbose=False,
         device=[-1],
     )
     return values

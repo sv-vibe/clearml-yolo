@@ -80,12 +80,13 @@ def test_standalone_compare_exposes_shared_evaluation_defaults() -> None:
         defaults = compose(config_name="compare")
         overridden = compose(config_name="compare", overrides=["evaluation.ap_method=continuous"])
 
-    from clearml_yolo.core.evaluation.models import EvaluationConfig
+    from clearml_yolo.core.evaluation.models import FixedEvaluationConfig
 
     values = OmegaConf.to_container(defaults.evaluation)
     assert isinstance(values, dict)
-    values.pop("_target_")
-    assert values == EvaluationConfig().model_dump()
+    assert values.pop("_target_") == "clearml_yolo.core.evaluation.models.FixedEvaluationConfig"
+    assert values == FixedEvaluationConfig().model_dump()
+    assert "confidence_optimization" not in values
     assert overridden.evaluation.ap_method == "continuous"
 
 
