@@ -38,6 +38,7 @@ def build_reports(
     business_path: Path,
     config_path: str | Path | None,
 ) -> tuple[TrainingCountIssue, ...]:
+    dev_path, business_path = write_path(dev_path), write_path(business_path)
     for path in dict.fromkeys((candidate, baseline)):
         _validate_historical_class_rows(path)
     return _render_pair(candidate, baseline, dev_path, business_path, config_path)
