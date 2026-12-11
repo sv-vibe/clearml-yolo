@@ -31,7 +31,7 @@ Preserve ignored `uv.toml`. Distribution metadata pins metrics and reporting to 
 
 ## Verification
 
-Install the repository hooks with `uv run --locked prek install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push`. The pre-commit hooks stage safe fixes, lint, type-check, enforce architecture and run affected unit tests through testmon. The commit-msg hook validates Conventional Commit subjects. Run `uv run --locked prek run --stage pre-push --all-files` on a clean committed branch for the full unit suite, coverage floor and read-only checks. Run `uv run --locked prek run deptry --stage manual --all-files` to audit dependency declarations.
+Install the repository hooks with `uv run --locked prek install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push`. The pre-commit hooks stage safe fixes, lint, type-check, enforce architecture and run affected unit tests through testmon. Changes to package data, fixtures, example inputs or dependency and test configuration run the whole unit suite and refresh testmon history. The commit-msg hook validates Conventional Commit subjects. Run `uv run --locked prek run --stage pre-push --all-files` on a clean committed branch for the full unit suite, coverage floor and read-only checks. Run `uv run --locked prek run deptry --stage manual --all-files` to audit dependency declarations.
 
 Infrastructure and integration operations use the existing Taskfile commands. Report the checks exercised and outstanding external verification.
 

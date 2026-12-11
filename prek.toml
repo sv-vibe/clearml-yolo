@@ -175,12 +175,22 @@ stages = ["pre-commit", "pre-push"]
 
 [[repos.hooks]]
 id = "affected-tests"
-name = "test changed Python behavior"
+name = "test affected behavior"
 language = "system"
-entry = "uv run --locked pytest --testmon --ignore=tests/integration -n 2"
+shell = "bash"
+entry = """
+mode=--testmon
+for path in "$@"; do
+    case "$path" in
+        *.py|*.pyi) ;;
+        *) mode=--testmon-noselect; break ;;
+    esac
+done
+exec uv run --locked pytest "$mode" --ignore=tests/integration -n 2
+"""
 files = '^((src|scripts|tests)/|examples/|pyproject\.toml$|uv\.lock$|prek\.toml$|\.python-version$)'
 include_deleted = true
-pass_filenames = false
+require_serial = true
 stages = ["pre-commit"]
 
 [[repos.hooks]]
