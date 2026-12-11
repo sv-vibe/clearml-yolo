@@ -210,7 +210,11 @@ assert not list(workspace.iterdir())
 
 
 def test_product_cannot_import_standalone_test_modules() -> None:
-    test_modules = {p.stem for p in (ROOT / "tests").rglob("*.py") if p.stem != "__init__"}
+    tests = ROOT / "tests"
+    # Pytest adds directories with collected tests to its module search path.
+    # Nested SDK fixture directories deliberately contain stand-ins for real packages.
+    roots = {tests, *(p.parent for p in tests.rglob("test_*.py"))}
+    test_modules = {p.stem for root in roots for p in root.glob("*.py") if p.stem != "__init__"}
     for path in (ROOT / "src").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Import):
