@@ -1,0 +1,14 @@
+{
+  "greedy/continuous/False": "889d57641577bfddb80f58d2708458f7a8fb13ce9d6809bf7b7cd663515dec15",
+  "greedy/continuous/True": "08be9bcc00a8efc7877395d231a38b3290fb8086794fb011534d934f8345780a",
+  "greedy/interp/False": "b54dda1b2de40e0f9fce0885a634407fcdf631e1c18d0a2d8e3feced64e5bee0",
+  "greedy/interp/True": "0546483a625ae7cf055caa67bf61137e9980a6d2df0a0d9101420e66b35f22d8",
+  "hungarian/continuous/False": "39e93a6cdce7df59537039cf7998f2e77b3b625950597982b00bcd0f30c19ac6",
+  "hungarian/continuous/True": "85dcd4d27f95fbb1786f6c00b3800681913fa60e4b8a449347b11d2b1e044670",
+  "hungarian/interp/False": "924f2920220173633ae37aad54e3612a6040fe472d4ec0810a73e6fd69892095",
+  "hungarian/interp/True": "733c7c1a5afae24f5e6dfb1697a261980e7d7d6b1d212a77f47acee306221a4e",
+  "iou_prior/continuous/False": "be9c80feadf02343655692bf7d42dbb1f6ce4ced2c2ec689c32148e2031bc8fd",
+  "iou_prior/continuous/True": "b4dc398c60a57d1a3a58c3892c4f45de48983c8463e3be5c54ee66a55e762dbc",
+  "iou_prior/interp/False": "9680ddc9093fab97020c3c226e0fe9781db1bd98fb6d902ebf356e61be8140c7",
+  "iou_prior/interp/True": "34763d0323840642a17cc6534e6d6eb3cdc9355b049361b0a4ced00fb93528af"
+}
