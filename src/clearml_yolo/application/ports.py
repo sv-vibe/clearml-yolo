@@ -40,8 +40,8 @@ from clearml_yolo.core.evaluation.models import (
     DetectionMetrics,
     EvaluatedSplit,
     EvaluationArtifacts,
-    EvaluationConfig,
     EvaluationFrames,
+    FixedEvaluationConfig,
     PreparationExclusions,
     SplitOutcome,
 )
@@ -231,7 +231,7 @@ class FrameEvaluationEngine(Protocol):
     """Optional one-pass preparation and evidence projection for a recording engine."""
 
     def prepare_frames(
-        self, ground_truth: pd.DataFrame, predictions: pd.DataFrame, config: EvaluationConfig
+        self, ground_truth: pd.DataFrame, predictions: pd.DataFrame, config: FixedEvaluationConfig
     ) -> EvaluationFrames: ...
 
     def compute_prepared_evaluation(

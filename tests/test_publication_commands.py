@@ -447,7 +447,7 @@ def test_remote_clone_does_not_replay_previous_owner_output_route(
 
 @pytest.mark.parametrize("remote", [False, True])
 @pytest.mark.parametrize("save_dir", [None, "explicit-output"])
-def test_current_save_dir_override_reaches_pipeline_conflict_validation(
+def test_current_save_dir_override_fails_as_a_removed_setting(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     remote: bool,
@@ -459,7 +459,6 @@ def test_current_save_dir_override_reaches_pipeline_conflict_validation(
     import hydra
     from omegaconf import OmegaConf
 
-    from clearml_yolo.application.use_cases.pipeline import routed_native
     from clearml_yolo.entrypoints.hydra import common
     from native_config_helpers import training_settings
 
@@ -487,9 +486,7 @@ def test_current_save_dir_override_reaches_pipeline_conflict_validation(
             }
 
     def command(clearml: Any, ultralytics: dict[str, Any], ultralytics_predict: dict[str, Any]) -> None:
-        assert "save_dir" in ultralytics
-        assert ultralytics["save_dir"] == save_dir
-        routed_native(ultralytics, tmp_path / "detect", "train")
+        raise AssertionError("a removed setting must fail before the command runs")
 
     patch_workflow(
         monkeypatch,
@@ -517,7 +514,7 @@ def test_current_save_dir_override_reaches_pipeline_conflict_validation(
     monkeypatch.setattr(common, "publish_run_configuration", lambda *args: None)
     monkeypatch.setattr(workflow_dependencies.tracking, "publish_training_parameters", lambda *args: None)
     monkeypatch.setattr("clearml_yolo.adapters.clearml.session.record_run_configuration", lambda *args: None)
-    with pytest.raises(ValueError, match="save_dir conflicts with pipeline run_dir"):
+    with pytest.raises(ValueError, match=r"Removed settings: ultralytics\.save_dir\."):
         common.launch("pipeline", command)
 
 

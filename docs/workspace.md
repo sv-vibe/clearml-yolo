@@ -67,7 +67,7 @@ CY не удаляет каталоги `cy-runtime-*` ни после успе�
 
 ## Правило записи внутри `CY_HOME`
 
-Правило записи внутри `CY_HOME` ([write containment rule](../GLOSSARY.md#write-containment-rule)): любой путь, по которому CY пишет результаты, должен после разрешения символических ссылок лежать внутри `CY_HOME`. Команды Hydra до создания задачи ClearML проверяют `run_dir`, `output_dir`, `output`, `dataset_cache_dir`, `ultralytics.project`, `ultralytics.name`, `ultralytics.save_dir`, те же ключи `ultralytics_predict` и каталоги и журналы Hydra; `CY_RUNTIME_TEMP_ROOT` проверяется при старте любой команды. Остальные пути (например, `comparison_dir`) проверяются в момент записи. Нарушение даёт ошибку:
+Правило записи внутри `CY_HOME` ([write containment rule](../GLOSSARY.md#write-containment-rule)): любой путь, по которому CY пишет результаты, должен после разрешения символических ссылок лежать внутри `CY_HOME`. Команды Hydra до создания задачи ClearML проверяют `run_dir`, `output_dir`, `output`, `dataset_cache_dir`, `ultralytics.project`, `ultralytics.name`, те же ключи `ultralytics_predict` и каталоги и журналы Hydra; `CY_RUNTIME_TEMP_ROOT` проверяется при старте любой команды. Остальные пути (например, `comparison_dir`) проверяются в момент записи. Нарушение даёт ошибку:
 
 ```text
 ValueError: Project write destination /elsewhere/x must be contained beneath CY_HOME=/workspace/project; choose a destination inside CY_HOME or select the intended project workspace. External input and library configuration paths remain supported.
