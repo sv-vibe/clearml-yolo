@@ -40,7 +40,7 @@
 
 ### Как установить
 
-CY публикуется в PyPI как пакет `cy-training-pipelines`; каждый релиз `vX.Y.Z` загружается туда автоматически. Модули Python называются `clearml_yolo` и `cy_queue`, команды — `cy*`. Все зависимости устанавливаются из PyPI: `digital-metrics==0.12.1`, `digital-report-generator==0.7.3` (модуль `report_generator`) и `detection-dataset-contract==1.0.2`. Доступ по SSH к репозиториям GitHub не нужен. Конкретную версию CY задайте как `cy-training-pipelines==X.Y.Z`.
+CY публикуется в PyPI как пакет `cy-training-pipelines`; каждый релиз `vX.Y.Z` загружается туда автоматически. Модули Python называются `clearml_yolo` и `cy_queue`, команды — `cy*`. Все зависимости устанавливаются из PyPI: `digital-metrics==0.12.2`, `digital-report-generator==0.7.3` (модуль `report_generator`) и `detection-dataset-contract==1.0.2`. Доступ по SSH к репозиториям GitHub не нужен. Конкретную версию CY задайте как `cy-training-pipelines==X.Y.Z`.
 
 ```bash
 uv venv --python 3.12
