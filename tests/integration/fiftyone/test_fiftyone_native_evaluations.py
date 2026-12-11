@@ -8,7 +8,6 @@ import os
 import subprocess
 import sys
 from collections.abc import Iterator
-from math import isnan
 from typing import Any
 from uuid import uuid4
 
@@ -232,7 +231,7 @@ def test_empty_native_evaluation_subset_report_and_restoration(
         assert all(getattr(results, name) is None or len(getattr(results, name)) == 0 for name in fields)
         assert results.tp_fp_fn() == (0, 0, 0)
         assert results.report()["cat"]["support"] == 0
-        assert isnan(results.metrics()["precision"])
+        assert results.metrics()["precision"] == 0
         assert results.confusion_matrix(include_missing=True).tolist() == [[0] * 3] * 3
         assert results.mAP() is None
         assert len(results.plot_pr_curves().data) == 0

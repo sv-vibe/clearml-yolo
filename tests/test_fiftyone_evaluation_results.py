@@ -3,7 +3,6 @@
 Database persistence and subsets are covered by tests/integration/fiftyone/test_fiftyone_native_evaluations.py.
 """
 
-from math import isnan
 from typing import Any
 
 import pytest
@@ -198,11 +197,9 @@ def test_native_fscore_uses_source_epsilon(
 def test_native_rates_respect_selection_weights_and_explicit_status(native: Any, payload: EvaluationPayload) -> None:
     results = _results(native, payload)
     report = results.report(classes=["cat", "dog", "absent"])
-    assert report["absent"]["support"] == 0
-    for metric in ("precision", "recall", "f1-score"):
-        assert isnan(report["absent"][metric])
+    assert report["absent"] == {"precision": 0.0, "recall": 0.0, "f1-score": 0.0, "support": 0}
     assert report["micro avg"]["precision"] == pytest.approx(1 / 4)
-    assert report["macro avg"]["precision"] == pytest.approx(1 / 4)
+    assert report["macro avg"]["precision"] == pytest.approx(1 / 6)
     assert report["weighted avg"]["precision"] == pytest.approx(1 / 3)
     assert results.metrics(classes=[])["accuracy"] == 0.0
     assert results.metrics(classes=["cat"])["accuracy"] == pytest.approx(1 / 3)
