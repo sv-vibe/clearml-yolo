@@ -249,7 +249,21 @@ def _record(path: Path, spec: AssetSpec, filename: str) -> ResolvedAsset:
     )
 
 
-def _cached(spec: AssetSpec) -> tuple[ResolvedAsset | None, set[str]]:
+def _same_version(path: Path, previous: os.stat_result) -> bool:
+    current = path.stat()
+    return (current.st_dev, current.st_ino, current.st_ctime_ns) == (
+        previous.st_dev,
+        previous.st_ino,
+        previous.st_ctime_ns,
+    )
+
+
+def _cached(
+    spec: AssetSpec,
+    *,
+    verified: ResolvedAsset | None = None,
+    stamp: os.stat_result | None = None,
+) -> tuple[ResolvedAsset | None, set[str]]:
     hub = _request(spec)
     corrupt: set[str] = set()
     for filename in _filenames(hub):
@@ -257,7 +271,16 @@ def _cached(spec: AssetSpec) -> tuple[ResolvedAsset | None, set[str]]:
         if not isinstance(cached, str):
             continue
         try:
-            result = _record(Path(cached), spec, filename)
+            path = Path(cached)
+            if (
+                verified is not None
+                and stamp is not None
+                and path.absolute() == verified.path
+                and _same_version(path, stamp)
+            ):
+                result = verified
+            else:
+                result = _record(path, spec, filename)
         except (OSError, ValueError):
             corrupt.add(filename)
         else:
@@ -317,7 +340,7 @@ def _publish_legacy(
     # too, so a concurrently replaced source cannot publish mismatched bytes.
     def validate_staging(path: Path) -> str:
         actual = validate_asset(path, _file_spec(spec, filename))
-        if not _etag_matches(path, etag, actual):
+        if actual != digest or not _etag_matches(path, etag, actual):
             raise ValueError("Legacy checkpoint changed during promotion")
         return actual
 
@@ -337,7 +360,13 @@ def _publish_legacy(
             staging.replace(reference)
         finally:
             staging.unlink(missing_ok=True)
-    return _record(snapshot, spec, filename)
+    return ResolvedAsset(
+        canonical_url=hf_hub_url(hub.repository, filename, revision=commit, endpoint=_PUBLIC_ENDPOINT),
+        path=snapshot.absolute(),
+        sha256=digest,
+        override=spec.override,
+        revision=commit,
+    )
 
 
 def _legacy_metadata(candidate: Path, hub: HubAsset, filename: str) -> HfFileMetadata | None:
@@ -504,8 +533,8 @@ def _repair_config(spec: AssetSpec, existing: ResolvedAsset) -> ResolvedAsset:
     raise _failure(hub, failures)
 
 
-def _ready(spec: AssetSpec) -> ResolvedAsset:
-    ready, _ = _cached(spec)
+def _ready(spec: AssetSpec, verified: ResolvedAsset, stamp: os.stat_result) -> ResolvedAsset:
+    ready, _ = _cached(spec, verified=verified, stamp=stamp)
     if ready is None:
         raise ValueError("Preferred native Hub representation remains corrupt")
     return ready
@@ -526,10 +555,12 @@ def _retrieve_one(spec: AssetSpec, filename: str, endpoint: str, token: bool | N
             tqdm_class=_AssetDownloadProgress,
         )
     )
-    _record(Path(path), spec, filename)
-    commit, _ = _native_identity(Path(path), hub)
-    _config(spec, commit, endpoint, token)
-    return _ready(spec)
+    stamp = Path(path).stat()
+    verified = _record(Path(path), spec, filename)
+    if verified.revision is None:
+        raise ValueError("Hub snapshot has no revision")
+    _config(spec, verified.revision, endpoint, token)
+    return _ready(spec, verified, stamp)
 
 
 def _retrieve(spec: AssetSpec, corrupt: set[str]) -> ResolvedAsset:
@@ -584,13 +615,21 @@ def resolve_hub_asset(spec: AssetSpec, *, local_only: bool = False) -> ResolvedA
         raise _failure(hub, [type(error).__name__]) from error
 
 
-def bundle_asset_ready(spec: AssetSpec) -> bool:
-    """Check complete native cache readiness without requesting Hub metadata."""
+def ready_bundle_record(spec: AssetSpec) -> ResolvedAsset | None:
+    """Return a verified native cache record without requesting Hub metadata."""
     existing, _ = _cached(spec)
-    return existing is not None and not _needs_config_repair(spec, existing)
+    if existing is not None and not _needs_config_repair(spec, existing):
+        return existing
+    return None
 
 
-def restore_bundle_asset(spec: AssetSpec, asset: BundleAsset, weight_path: Path, config_path: Path) -> ResolvedAsset:
+def bundle_asset_ready(spec: AssetSpec) -> bool:
+    return ready_bundle_record(spec) is not None
+
+
+def restore_bundle_asset(
+    spec: AssetSpec, asset: BundleAsset, weight_path: Path, config_path: Path, *, verified_digest: str | None = None
+) -> ResolvedAsset:
     """Restore a real pinned snapshot without a metadata or config network request."""
     hub = _request(spec)
     metadata = asset.hub
@@ -601,7 +640,7 @@ def restore_bundle_asset(spec: AssetSpec, asset: BundleAsset, weight_path: Path,
         or metadata.filename not in _filenames(hub)
     ):
         raise ValueError("Bundle does not match native Hub request")
-    digest = validate_asset(weight_path, _file_spec(spec, metadata.filename))
+    digest = validate_asset(weight_path, _file_spec(spec, metadata.filename), verified_digest=verified_digest)
     if digest != asset.sha256 or weight_path.stat().st_size != asset.size:
         raise ValueError("Bundle weight checksum mismatch")
     if not _etag_matches(weight_path, metadata.etag, digest):

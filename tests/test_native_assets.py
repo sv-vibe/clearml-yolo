@@ -31,8 +31,23 @@ def test_legacy_asset_is_promoted_to_native_cache_without_network(
         pytest.fail("Compatible legacy bytes must be promoted without downloading")
 
     monkeypatch.setattr(resolver, "_download", no_download)
+    from clearml_yolo.adapters.assets import validation
+    from clearml_yolo.adapters.storage.filesystem import file_sha256
+
+    scans: list[Path] = []
+
+    def digest(path: Path) -> str:
+        scans.append(path)
+        return file_sha256(path)
+
+    monkeypatch.setattr(validation, "file_sha256", digest)
     result = resolver.resolve_asset(selected)
     assert result.path == native / "weights.pt"
+    assert scans[0] == legacy
+    assert len(scans) == 2
+    assert scans[1].parent == native
+    assert scans[1] != result.path
+    assert result.sha256 == file_sha256(legacy)
     assert result.path.read_bytes() == legacy.read_bytes()
     assert legacy.is_file()
     with pytest.raises(ValueError, match="CY_HOME"):
