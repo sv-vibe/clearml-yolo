@@ -27,7 +27,6 @@ from cy_queue.core.queue import (
 )
 from cy_queue.entrypoints.queue_presentation import QueuePresentation
 
-
 _HEARTBEAT_SECONDS = 60
 
 
