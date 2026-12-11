@@ -428,24 +428,23 @@ def test_bulk_release_failure_never_contacts_upstream(tmp_path: Path, monkeypatc
     assert not asset_destination(spec).exists()
 
 
-@pytest.mark.parametrize("manifest_state", ["missing", "no-match", "false-success"])
+@pytest.mark.parametrize("manifest_state", ["missing", "no-match", "corrupt-download"])
 def test_bulk_unavailable_pin_or_incomplete_restore_never_uses_upstream(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, manifest_state: str
 ) -> None:
     from clearml_yolo.adapters.assets import preparation, resolver
 
-    spec, manifest, _ = fixture_bundle(tmp_path)
+    spec, manifest, archive = fixture_bundle(tmp_path)
     selected = None if manifest_state == "missing" else manifest
     if manifest_state == "no-match":
         spec = spec.model_copy(update={"revision": "changed"})
     monkeypatch.setattr(bundles, "load_manifest", lambda: selected)
     monkeypatch.setattr(preparation, "_discover", lambda: (manifest_state, (), (("example/small", spec),), ()))
-    if manifest_state == "false-success":
-
-        def missing(requested: AssetSpec) -> None:
-            raise bundles.BundlePreparationError("local cache unavailable")
-
-        monkeypatch.setattr(preparation, "resolve_bundle_asset", missing)
+    if manifest_state == "corrupt-download":
+        # Equal-size bytes must still be rejected at download ingress.
+        data = bytearray(archive.read_bytes())
+        data[-1] ^= 1
+        monkeypatch.setattr(bundles, "download", lambda url, destination, **kwargs: destination.write_bytes(data))
     upstream: list[str] = []
 
     def forbidden(url: str, destination: Path) -> None:
@@ -459,7 +458,7 @@ def test_bulk_unavailable_pin_or_incomplete_restore_never_uses_upstream(
     expected = {
         "missing": "manifest is missing",
         "no-match": "no matching asset",
-        "false-success": "local cache",
+        "corrupt-download": "SHA-256 mismatch",
     }
     assert expected[manifest_state] in result.failures[0].message
 
