@@ -1,6 +1,15 @@
 # CHANGELOG
 
 
+## v0.57.4 (2026-12-11)
+
+### Bug Fixes
+
+- **batch**: Retain entry and capacity failure types in coverage selection
+  ([#302](https://github.com/sv-vibe/clearml-yolo/pull/302),
+  [`757d2c1`](https://github.com/sv-vibe/clearml-yolo/commit/757d2c1a606fe01f43433b11a4689eb290a2b43f))
+
+
 ## v0.57.3 (2026-12-11)
 
 ### Bug Fixes
