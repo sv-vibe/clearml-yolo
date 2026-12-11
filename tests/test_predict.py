@@ -9,6 +9,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from clearml_yolo.adapters.clearml import results
 from clearml_yolo.adapters.clearml.session import ClearMLConfig
 from clearml_yolo.adapters.yolo.inference import PREDICTION_COLUMNS
 from clearml_yolo.application.ports import WorkflowDependencies
@@ -107,6 +108,48 @@ def _predict(
         model_label=model_label,
         deps=workflow_dependencies,
     )
+
+
+def test_prediction_hashes_local_checkpoint_once(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    checkpoint_recording: Any,
+    published: dict[str, pd.DataFrame],
+    workflow_dependencies: WorkflowDependencies,
+) -> None:
+    checkpoint_recording({"imgsz": 64})
+    checkpoint = tmp_path / "best.pt"
+    checkpoint.write_bytes(b"fixture checkpoint")
+    scans: list[Path] = []
+    original = results.file_digest
+
+    def digest(path: Path) -> str:
+        scans.append(path)
+        return original(path)
+
+    monkeypatch.setattr(results, "file_digest", digest)
+    monkeypatch.setattr(workflow_dependencies.tracking, "file_digest", digest)
+    _predict(tmp_path, 64, workflow_dependencies, weights=str(checkpoint))
+    assert scans.count(checkpoint) == 1
+    assert checkpoint.read_bytes() == b"fixture checkpoint"
+    assert results.prediction_checkpoint_hash(tmp_path / "predictions.csv") == original(checkpoint)
+
+
+@pytest.mark.parametrize("target", ["predictions.csv", "predictions.csv.provenance.json"])
+def test_prediction_rejects_output_alias_of_checkpoint(
+    tmp_path: Path,
+    checkpoint_recording: Any,
+    published: dict[str, pd.DataFrame],
+    workflow_dependencies: WorkflowDependencies,
+    target: str,
+) -> None:
+    checkpoint_recording({"imgsz": 64})
+    checkpoint = tmp_path / "best.pt"
+    checkpoint.write_bytes(b"fixture checkpoint")
+    (tmp_path / target).hardlink_to(checkpoint)
+    with pytest.raises(ValueError, match="overlaps the input checkpoint"):
+        _predict(tmp_path, 64, workflow_dependencies, weights=str(checkpoint))
+    assert checkpoint.read_bytes() == b"fixture checkpoint"
 
 
 @pytest.mark.parametrize("with_label", [False, True])
@@ -378,7 +421,6 @@ def test_invocation_uploads_canonical_prediction_and_gt_csvs_before_completion(
     fake_clearml: tuple[type[Any], Any],
     workflow_dependencies: WorkflowDependencies,
 ) -> None:
-    from clearml_yolo.adapters.clearml import results
     from clearml_yolo.adapters.clearml.session import invocation
 
     checkpoint_recording({"imgsz": 64})

@@ -93,6 +93,60 @@ def test_restore_and_offline_cache_reuse(tmp_path: Path, monkeypatch: pytest.Mon
     assert len(transfers) == 1
 
 
+def test_one_archive_scan_for_two_members_and_new_scan_on_independent_restore(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from clearml_yolo.adapters.assets import preparation, validation
+    from clearml_yolo.adapters.storage.filesystem import file_sha256
+
+    first, manifest, archive = fixture_bundle(tmp_path)
+    second = first.model_copy(update={"filename": "other.pt", "preset": "other"})
+    member = f"assets/{second.identity}/other.pt"
+    with tarfile.open(archive, "a") as stream:
+        entry = tarfile.TarInfo(member)
+        entry.size = len(WEIGHT)
+        stream.addfile(entry, io.BytesIO(WEIGHT))
+    other = manifest.assets[0].model_copy(
+        update={
+            "identity": second.identity,
+            "preset": second.preset,
+            "filename": second.filename,
+            "member": member,
+        }
+    )
+    record = manifest.archives[0].model_copy(
+        update={"size": archive.stat().st_size, "sha256": digest(archive.read_bytes())}
+    )
+    manifest = manifest.model_copy(update={"archives": (record,), "assets": (*manifest.assets, other)})
+    monkeypatch.setattr(bundles, "load_manifest", lambda: manifest)
+    monkeypatch.setattr(preparation, "_discover", lambda: ("two", (), (("first", first), ("second", second)), ()))
+    monkeypatch.setattr(
+        bundles, "download", lambda url, destination, **kwargs: destination.write_bytes(archive.read_bytes())
+    )
+    scans: list[Path] = []
+
+    def hash_file(path: Path) -> str:
+        scans.append(path)
+        return file_sha256(path)
+
+    monkeypatch.setattr(bundles, "file_sha256", hash_file)
+    monkeypatch.setattr(validation, "file_sha256", hash_file)
+    result = preparation.prepare_catalogue(automatic=False)
+    assert not result.failures
+    assert [r.sha256 for r in result.assets] == [digest(WEIGHT)] * 2
+    assert len(scans) == 3  # downloaded archive once, verified staging copy once per model
+    scans.clear()
+    asset_destination(second).unlink()
+    assert bundles.resolve_bundle_asset(second, manifest).sha256 == digest(WEIGHT)
+    assert len(scans) == 2  # independent archive cache read and staging copy
+    scans.clear()
+    from clearml_yolo.adapters.assets.resolver import resolve_asset
+
+    assert resolve_asset(first, local_only=True).sha256 == digest(WEIGHT)
+    assert scans == [asset_destination(first)]
+
+
 @pytest.mark.parametrize(
     ("unsafe", "kind"),
     [
@@ -227,16 +281,17 @@ def test_extraction_scratch_stays_under_cy_home(tmp_path: Path, monkeypatch: pyt
         lambda url, destination, **kwargs: destination.write_bytes(archive.read_bytes()),
     )
     default_temp = tempfile.gettempdir()
-    original_verify = bundles._verify
+    original_copy = bundles._copy_member
     extracted: list[Path] = []
 
-    def verify(path: Path, size: int, checksum: str) -> str:
-        if path.name in {"weight", "config.json"}:
-            extracted.append(path)
-            assert path.is_relative_to(tmp_path / ".cache" / "clearml-yolo" / "weight-bundles")
-        return original_verify(path, size, checksum)
+    def copy(
+        archive: tarfile.TarFile, members: dict[str, tarfile.TarInfo], member: str, path: Path, size: int, checksum: str
+    ) -> str:
+        extracted.append(path)
+        assert path.is_relative_to(tmp_path / ".cache" / "clearml-yolo" / "weight-bundles")
+        return original_copy(archive, members, member, path, size, checksum)
 
-    monkeypatch.setattr(bundles, "_verify", verify)
+    monkeypatch.setattr(bundles, "_copy_member", copy)
     bundles.seed_bundle_asset(spec, manifest)
     assert extracted
     assert all(not path.parent.exists() for path in extracted)
@@ -374,20 +429,23 @@ def test_bulk_release_failure_never_contacts_upstream(tmp_path: Path, monkeypatc
     assert not asset_destination(spec).exists()
 
 
-@pytest.mark.parametrize("manifest_state", ["missing", "no-match", "false-success"])
+@pytest.mark.parametrize("manifest_state", ["missing", "no-match", "corrupt-download"])
 def test_bulk_unavailable_pin_or_incomplete_restore_never_uses_upstream(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, manifest_state: str
 ) -> None:
     from clearml_yolo.adapters.assets import preparation, resolver
 
-    spec, manifest, _ = fixture_bundle(tmp_path)
+    spec, manifest, archive = fixture_bundle(tmp_path)
     selected = None if manifest_state == "missing" else manifest
     if manifest_state == "no-match":
         spec = spec.model_copy(update={"revision": "changed"})
     monkeypatch.setattr(bundles, "load_manifest", lambda: selected)
     monkeypatch.setattr(preparation, "_discover", lambda: (manifest_state, (), (("example/small", spec),), ()))
-    if manifest_state == "false-success":
-        monkeypatch.setattr(preparation, "seed_bundle_asset", lambda requested: None)
+    if manifest_state == "corrupt-download":
+        # Equal-size bytes must still be rejected at download ingress.
+        data = bytearray(archive.read_bytes())
+        data[-1] ^= 1
+        monkeypatch.setattr(bundles, "download", lambda url, destination, **kwargs: destination.write_bytes(data))
     upstream: list[str] = []
 
     def forbidden(url: str, destination: Path) -> None:
@@ -401,7 +459,7 @@ def test_bulk_unavailable_pin_or_incomplete_restore_never_uses_upstream(
     expected = {
         "missing": "manifest is missing",
         "no-match": "no matching asset",
-        "false-success": "local cache",
+        "corrupt-download": "SHA-256 mismatch",
     }
     assert expected[manifest_state] in result.failures[0].message
 

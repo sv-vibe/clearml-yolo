@@ -178,7 +178,7 @@ def test_verification_announces_corpus_then_only_complete_report(
         assert name not in published
         published[name] = path.read_bytes()
 
-    monkeypatch.setattr(verification, "_corpus", lambda *args: ([], manifest))
+    monkeypatch.setattr(verification, "_corpus", lambda *args, **kwargs: ([], manifest))
     monkeypatch.setattr(verification, "evaluator_identity", dict)
     monkeypatch.setattr(verification, "TensorRTRunner", lambda *args, **kwargs: object())
     monkeypatch.setattr(verification, "verification_cases", lambda: ((1, 608, 960), (2, 608, 960)))

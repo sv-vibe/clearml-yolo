@@ -1,6 +1,75 @@
 # CHANGELOG
 
 
+## v0.58.4 (2026-12-11)
+
+### Bug Fixes
+
+- **identity**: Bind profiles and queue snapshots to installed version
+  ([#299](https://github.com/sv-vibe/clearml-yolo/pull/299),
+  [`80ee447`](https://github.com/sv-vibe/clearml-yolo/commit/80ee4470dcea6e41ef40fd343cb32b8f161f77cf))
+
+- **queue**: Identify saved profiles by installed package version (#284)
+  ([#299](https://github.com/sv-vibe/clearml-yolo/pull/299),
+  [`80ee447`](https://github.com/sv-vibe/clearml-yolo/commit/80ee4470dcea6e41ef40fd343cb32b8f161f77cf))
+
+### Testing
+
+- **identity**: Compare versions against a stable package environment
+  ([#299](https://github.com/sv-vibe/clearml-yolo/pull/299),
+  [`80ee447`](https://github.com/sv-vibe/clearml-yolo/commit/80ee4470dcea6e41ef40fd343cb32b8f161f77cf))
+
+
+## v0.58.3 (2026-12-11)
+
+### Performance Improvements
+
+- Avoid repeated input digests in prediction and conversion
+  ([#298](https://github.com/sv-vibe/clearml-yolo/pull/298),
+  [`6c41bc4`](https://github.com/sv-vibe/clearml-yolo/commit/6c41bc4765c33455f7ff4f9022278c17c6247b60))
+
+- Remove redundant file scans in prediction, conversion and export (#283)
+  ([#298](https://github.com/sv-vibe/clearml-yolo/pull/298),
+  [`6c41bc4`](https://github.com/sv-vibe/clearml-yolo/commit/6c41bc4765c33455f7ff4f9022278c17c6247b60))
+
+### Testing
+
+- Use public digest helper for conversion read counts
+  ([#298](https://github.com/sv-vibe/clearml-yolo/pull/298),
+  [`6c41bc4`](https://github.com/sv-vibe/clearml-yolo/commit/6c41bc4765c33455f7ff4f9022278c17c6247b60))
+
+
+## v0.58.2 (2026-12-11)
+
+### Performance Improvements
+
+- Carry verified weight identities through asset preparation
+  ([#297](https://github.com/sv-vibe/clearml-yolo/pull/297),
+  [`1b7ef86`](https://github.com/sv-vibe/clearml-yolo/commit/1b7ef86fb4931d7619748d021691d6de7ef1948e))
+
+- Reuse manifest verification while restoring training assets (#282)
+  ([#297](https://github.com/sv-vibe/clearml-yolo/pull/297),
+  [`1b7ef86`](https://github.com/sv-vibe/clearml-yolo/commit/1b7ef86fb4931d7619748d021691d6de7ef1948e))
+
+### Testing
+
+- Exercise corrupt release data at download ingress
+  ([#297](https://github.com/sv-vibe/clearml-yolo/pull/297),
+  [`1b7ef86`](https://github.com/sv-vibe/clearml-yolo/commit/1b7ef86fb4931d7619748d021691d6de7ef1948e))
+
+- Measure native cache promotion and preserve concurrent model discovery
+  ([#297](https://github.com/sv-vibe/clearml-yolo/pull/297),
+  [`1b7ef86`](https://github.com/sv-vibe/clearml-yolo/commit/1b7ef86fb4931d7619748d021691d6de7ef1948e))
+
+- Observe digest and extraction at their ingress boundaries
+  ([#297](https://github.com/sv-vibe/clearml-yolo/pull/297),
+  [`1b7ef86`](https://github.com/sv-vibe/clearml-yolo/commit/1b7ef86fb4931d7619748d021691d6de7ef1948e))
+
+- Use public file digest helper in cache read counters
+  ([#297](https://github.com/sv-vibe/clearml-yolo/pull/297),
+  [`1b7ef86`](https://github.com/sv-vibe/clearml-yolo/commit/1b7ef86fb4931d7619748d021691d6de7ef1948e))
+
+
 ## v0.58.1 (2026-12-11)
 
 ### Performance Improvements

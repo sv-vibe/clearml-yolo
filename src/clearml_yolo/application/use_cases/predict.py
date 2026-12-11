@@ -52,6 +52,32 @@ def is_filesystem_weights_path(selector: str | Path) -> bool:
     return text.startswith(("~", ".")) or "/" in text or "\\" in text or Path(text).is_absolute()
 
 
+def _require_local_weights(selected: str | Path, deps: WorkflowDependencies) -> None:
+    if is_filesystem_weights_path(selected):
+        local = Path(deps.storage.model_weights_path(selected))
+        if deps.storage.is_dir(local):
+            raise FileNotFoundError(f"Weights path is a directory, not a file: {selected}")
+        if not deps.storage.is_file(local):
+            raise FileNotFoundError(f"Weights file does not exist: {selected}")
+
+
+def _protect_checkpoint(output_path: Path, stamp: tuple[int, int, int] | None, deps: WorkflowDependencies) -> None:
+    if stamp is None:
+        return
+    for target in (output_path, output_path.with_suffix(output_path.suffix + ".provenance.json")):
+        if deps.storage.is_file(target):
+            target_stat = deps.storage.stat(target)
+            if (target_stat.st_dev, target_stat.st_ino) == stamp[:2]:
+                raise ValueError("Prediction output overlaps the input checkpoint")
+
+
+def _checkpoint_stamp(path: Path, deps: WorkflowDependencies) -> tuple[int, int, int] | None:
+    if not deps.storage.is_file(path):
+        return None
+    state = deps.storage.stat(path)
+    return state.st_dev, state.st_ino, state.st_ctime_ns
+
+
 def predict(
     weights: str | Path | None,
     ground_truth: GroundTruthInput,
@@ -76,13 +102,9 @@ def predict(
         selected = settings.pop("model")
         checkpoint, source_identity = deps.repository.resolve_weights_with_identity(selected)
         checkpoint_path = Path(checkpoint)
-        if is_filesystem_weights_path(selected):
-            local = Path(deps.storage.model_weights_path(selected))
-            if deps.storage.is_dir(local):
-                raise FileNotFoundError(f"Weights path is a directory, not a file: {selected}")
-            if not deps.storage.is_file(local):
-                raise FileNotFoundError(f"Weights file does not exist: {selected}")
-        checkpoint_hash = deps.tracking.file_digest(checkpoint_path) if deps.storage.is_file(checkpoint_path) else None
+        _require_local_weights(selected, deps)
+        stamp = _checkpoint_stamp(checkpoint_path, deps)
+        checkpoint_hash = deps.tracking.file_digest(checkpoint_path) if stamp is not None else None
         identity = require_model_identity(source_identity, model_label, checkpoint_hash=checkpoint_hash)
         resolution = deps.model.resolution_of(checkpoint, settings.get("imgsz"))
         settings["imgsz"] = resolution.scored_at
@@ -97,6 +119,7 @@ def predict(
             directory = deps.storage.task_run_dir(deps.storage.runs_root(), *deps.tracking.task_identity(task))
             output = directory / "predictions.csv"
         output_path = deps.storage.write_path(output)
+        _protect_checkpoint(output_path, stamp, deps)
         deps.storage.mkdir(output_path.parent, parents=True, exist_ok=True)
         settings["project"] = settings.get("project") or str(deps.storage.resolve(output_path.parent) / "native")
         settings["name"] = settings.get("name") or "predict"
@@ -114,9 +137,11 @@ def predict(
         ]
         effective = frames[0].attrs.get("effective_args", settings)
         frame = pd.concat(frames, ignore_index=True).reindex(columns=PREDICTION_COLUMNS)
+        if _checkpoint_stamp(checkpoint_path, deps) != stamp:
+            raise ValueError("Checkpoint changed while producing predictions")
         deps.storage.write_csv(frame, output_path, index=False)
         recorded_hash = deps.tracking.write_prediction_provenance(
-            output_path, checkpoint_path, identity, prediction_image_name=image_name
+            output_path, checkpoint_path, identity, prediction_image_name=image_name, checkpoint_sha256=checkpoint_hash
         )
         if recorded_hash != checkpoint_hash:
             raise ValueError("Checkpoint changed while producing predictions")
