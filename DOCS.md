@@ -135,6 +135,8 @@ Structured report callers pass two per-model metrics tables and both model ident
 - Linux only: child subreaper, PID+start-time identity and pidfds. Every command terminates what it launched (SIGTERM, SIGKILL after 2 s, two clean scans, 10 s bound); never signals unproven processes; cleanup failure is raised together with the workflow error. SIGTERM exits 143.
 - Multi-GPU ranks and batch trials run in their own sessions; any rank failure or deadline terminates peers. Probe: `python -c 'from clearml_yolo.adapters.runtime.process_tree import require_process_supervision; require_process_supervision()'`.
 
+Batch profiles bind code identity to the installed `cy-training-pipelines` version. Regenerate profiles marked `batch-v1:` with `cy-batch-estimate`. Queue snapshots marked `cy-merged-v1:` must be canceled and resubmitted using the installed package version.
+
 ## Queue
 
 - In `clearml_yolo.scheduling.composition`, `compose_launches(command, arguments, project_root=...)` freezes one description (`label`, `config_json`) for each train or pipeline job. `bind_devices` projects an allocation onto a copy and preserves explicit CPU phases. `worker_module` selects the command entry point. Public scheduling runtime and diagnostics interfaces expose process ownership, completion, filesystem and progress operations.
