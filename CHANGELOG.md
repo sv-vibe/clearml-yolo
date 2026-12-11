@@ -1,6 +1,29 @@
 # CHANGELOG
 
 
+## v0.58.0 (2026-12-11)
+
+### Bug Fixes
+
+- Reject inert configuration keys and validate YOLO optimizers before task creation
+  ([#303](https://github.com/sv-vibe/clearml-yolo/pull/303),
+  [`8f1ab1a`](https://github.com/sv-vibe/clearml-yolo/commit/8f1ab1a77610decdcd67732b7e025121590b8cb0))
+
+- Remove inert configuration keys and check the optimizer name before the task
+  ([#303](https://github.com/sv-vibe/clearml-yolo/pull/303),
+  [`8f1ab1a`](https://github.com/sv-vibe/clearml-yolo/commit/8f1ab1a77610decdcd67732b7e025121590b8cb0))
+
+- **batch**: Retain entry and capacity failure types in coverage selection
+  ([#303](https://github.com/sv-vibe/clearml-yolo/pull/303),
+  [`8f1ab1a`](https://github.com/sv-vibe/clearml-yolo/commit/8f1ab1a77610decdcd67732b7e025121590b8cb0))
+
+### Testing
+
+- Cover the compare evaluation alias and drop the removed key from the DDP harness
+  ([#303](https://github.com/sv-vibe/clearml-yolo/pull/303),
+  [`8f1ab1a`](https://github.com/sv-vibe/clearml-yolo/commit/8f1ab1a77610decdcd67732b7e025121590b8cb0))
+
+
 ## v0.57.5 (2026-12-11)
 
 ### Bug Fixes
