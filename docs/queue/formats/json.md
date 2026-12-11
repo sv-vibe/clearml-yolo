@@ -16,7 +16,7 @@
 | `restore --json` | один объект [вида очереди](#вид-очереди) после изменения; строка `Restored N job(s)` не печатается |
 | `gpu list --json` | список [записей GPU](#запись-gpu), по одной на каждый GPU |
 | `gpu disable --json` | одна [запись удержания](#запись-удержания) |
-| `gpu enable --json` | объект `{"status": "hold removed"}` |
+| `gpu enable --json` | объект со статусом `hold removed` или `no own hold` |
 | `gpu free --json`, `gpu release --json` | одна [запись освобождения GPU](#запись-освобождения-gpu) |
 
 `worker` и `tui` флага `--json` не имеют.
@@ -155,7 +155,7 @@
 
 ## Ответ `gpu enable`
 
-`gpu enable --json` печатает `{"status": "hold removed"}`, в том числе когда вашего удержания на этом GPU не было.
+`gpu enable --json` печатает `{"status": "hold removed"}` после удаления. Если вашего удержания не было, статус — `no own hold`.
 
 ## Запись освобождения GPU
 

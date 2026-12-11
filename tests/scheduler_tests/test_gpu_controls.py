@@ -384,3 +384,16 @@ def test_interruption_after_generation_commit_keeps_free_durable(
             case.controls.release("0")
     assert case.pool.holds() == ()
     assert case.controls.release("0").generation == 2
+
+
+def test_physical_labels_unknown_uuids_and_missing_holds(control_case: ControlCase) -> None:
+    unknown = "GPU-33333333-3333-3333-3333-333333333333"
+    controls = GPUControls(control_case.pool, physical_uuids=lambda: (GPU_B,))
+    with pytest.raises(ValueError, match="unknown"):
+        controls.disable(unknown)
+    assert controls.enable(unknown) is False
+    assert controls.disable(identity_label(GPU_B)).uuid == GPU_B
+    assert controls.enable(GPU_B) is True
+    assert controls.enable(GPU_B) is False
+    assert controls.release(unknown).uuid == unknown
+    assert controls.disable(unknown).uuid == unknown

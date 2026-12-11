@@ -68,7 +68,7 @@ class QueueProcessPort(Protocol):
 class QueueGPUControlPort(Protocol):
     def list(self) -> tuple[GPUControlStatus, ...]: ...
     def disable(self, selector: str) -> GPUHold: ...
-    def enable(self, selector: str) -> None: ...
+    def enable(self, selector: str) -> bool: ...
     def release(self, selector: str) -> GPUFreeResult: ...
 
 
@@ -97,8 +97,8 @@ class QueueService:
     def gpu_disable(self, selector: str) -> GPUHold:
         return self._gpu_controls().disable(selector)
 
-    def gpu_enable(self, selector: str) -> None:
-        self._gpu_controls().enable(selector)
+    def gpu_enable(self, selector: str) -> bool:
+        return self._gpu_controls().enable(selector)
 
     def gpu_release(self, selector: str) -> GPUFreeResult:
         return self._gpu_controls().release(selector)

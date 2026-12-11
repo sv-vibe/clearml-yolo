@@ -573,10 +573,11 @@ def _gpu_operation(controls: QueueGPUControlPort, arguments: argparse.Namespace)
             else:
                 sys.stdout.write(f"GPU {presentation.device(hold.uuid)}: own hold added\n")
         case "enable":
-            controls.enable(arguments.selector)
-            sys.stdout.write(
-                json.dumps({"status": "hold removed"}) + "\n" if arguments.json else "Own GPU hold removed\n"
+            removed = controls.enable(arguments.selector)
+            status, message = (
+                ("hold removed", "Own GPU hold removed") if removed else ("no own hold", "No own GPU hold")
             )
+            sys.stdout.write((json.dumps({"status": status}) if arguments.json else message) + "\n")
         case "free" | "release":
             result = controls.release(arguments.selector)
             presentation = _selector_presentation(arguments.selector, result.uuid)
