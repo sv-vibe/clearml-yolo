@@ -219,6 +219,7 @@ class _TrackingSession:
     expect_artifacts = staticmethod(clearml_session.expect_artifacts)
     file_digest = staticmethod(clearml_results.file_digest)
     init_task = staticmethod(clearml_session.init_task)
+    prediction_provenance = staticmethod(clearml_results.prediction_provenance)
     prediction_checkpoint_hash = staticmethod(clearml_results.prediction_checkpoint_hash)
     prediction_image_name = staticmethod(clearml_results.prediction_image_name)
     prediction_model_identity = staticmethod(clearml_results.prediction_model_identity)
