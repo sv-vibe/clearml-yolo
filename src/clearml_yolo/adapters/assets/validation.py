@@ -28,10 +28,11 @@ def _safetensors(path: Path) -> None:
         raise ValueError("Invalid safetensors asset") from error
 
 
-def validate_asset(path: Path, spec: AssetSpec) -> str:
+def validate_asset(path: Path, spec: AssetSpec, *, verified_digest: str | None = None) -> str:
+    """Check the format and checksum, reusing a digest only for private verified staging bytes."""
     if not path.is_file() or path.stat().st_size == 0:
         raise ValueError("Asset is missing or empty")
-    digest = file_sha256(path)
+    digest = verified_digest if verified_digest is not None else file_sha256(path)
     if spec.checksum:
         actual = digest
         if spec.checksum_algorithm == "md5":
