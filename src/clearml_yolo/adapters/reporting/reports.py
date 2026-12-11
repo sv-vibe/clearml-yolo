@@ -67,7 +67,11 @@ def build_reports_from_tables(
 
 def _dashboard_table(dashboard: ReportDashboard) -> MetricsTable:
     labels = dashboard.frame.index
-    classes = [isinstance(label, str) and bool(label.strip()) and label != "Среднее" for label in labels]
+    if "Среднее" in labels:
+        raise ValueError(
+            "Class 'Среднее' is reserved for the report average. Rename the class before generating workbooks."
+        )
+    classes = [isinstance(label, str) and bool(label.strip()) for label in labels]
     frame = dashboard.frame.loc[classes].rename_axis("Класс").reset_index()
     return MetricsTable(frame, dashboard.path.name, dashboard.path)
 

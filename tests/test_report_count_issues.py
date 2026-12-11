@@ -197,3 +197,45 @@ def test_direct_partition_keeps_source_values_and_serializes_issue_labels_as_tex
         TrainingCountIssue("baseline", "7", str(field), "Unavailable or invalid training count"),
         TrainingCountIssue("baseline", "007", str(field), "Unavailable or invalid training count"),
     )
+
+
+def test_fresh_reserved_class_preserves_both_outputs_and_historical_footer_is_excluded(tmp_path: Path) -> None:
+    from clearml_yolo.adapters.reporting.reports import render_dashboards
+    from clearml_yolo.application.contracts import PairedDashboards, ReportDashboard
+
+    frame = pd.DataFrame(
+        {
+            "Класс": ["other", "Среднее"],
+            TRAIN_COLUMN: [30, 30],
+            "f1_score": [0.9, 0.1],
+            "ap50": [0.9, 0.1],
+            "perebrak": [0.1, 0.9],
+            "nedobrak": [0.1, 0.9],
+        }
+    )
+    path = tmp_path / "input.xlsx"
+    fresh = ReportDashboard(frame.set_index("Класс"), path, None)
+    dev, business = tmp_path / "dev.xlsx", tmp_path / "business.xlsx"
+    dev.write_bytes(b"old")
+    with pytest.raises(ValueError, match=r"Среднее.*Rename"):
+        render_dashboards(PairedDashboards(fresh, fresh), dev, business, None)
+    assert dev.read_bytes() == b"old"
+    assert not business.exists()
+
+    historical = pd.concat([frame.iloc[[0]], frame.iloc[[0]].assign(Класс="second", f1_score=0.5), frame.iloc[[1]]])
+    historical.to_excel(path, index=False)
+    dev.unlink()
+    assert build_reports(path, path, dev, business, None) == ()
+    for workbook_path in (dev, business):
+        workbook = load_workbook(workbook_path)
+        try:
+            sheet = workbook[Config.load().sheet_names.model1]
+            headers = [cell.value for cell in sheet[2]]
+            rows = list(sheet.values)[2:]
+            scores = {row[0]: row[headers.index("f1_score")] for row in rows}
+            assert scores["other"] == pytest.approx(0.9)
+            assert scores["second"] == pytest.approx(0.5)
+            assert sum(row[0] == "Среднее" for row in rows) == 1
+            assert scores["Среднее"] == pytest.approx(0.7)
+        finally:
+            workbook.close()
