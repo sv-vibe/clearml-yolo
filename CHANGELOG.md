@@ -1,6 +1,35 @@
 # CHANGELOG
 
 
+## v0.58.1 (2026-12-11)
+
+### Performance Improvements
+
+- Reuse the prediction CSV digest within its writing invocation (#281)
+  ([#296](https://github.com/sv-vibe/clearml-yolo/pull/296),
+  [`bd61908`](https://github.com/sv-vibe/clearml-yolo/commit/bd6190889a7f36c15b23148361289229721a8b42))
+
+- Reuse the training checkpoint digest during publication (#279)
+  ([#294](https://github.com/sv-vibe/clearml-yolo/pull/294),
+  [`a214943`](https://github.com/sv-vibe/clearml-yolo/commit/a214943f100513fac76cbbc2f77860f6133afebc))
+
+- **checkpoint**: Reuse verified local digest during training publication
+  ([#294](https://github.com/sv-vibe/clearml-yolo/pull/294),
+  [`a214943`](https://github.com/sv-vibe/clearml-yolo/commit/a214943f100513fac76cbbc2f77860f6133afebc))
+
+- **provenance**: Carry the final CSV digest across one invocation
+  ([#296](https://github.com/sv-vibe/clearml-yolo/pull/296),
+  [`bd61908`](https://github.com/sv-vibe/clearml-yolo/commit/bd6190889a7f36c15b23148361289229721a8b42))
+
+- **provenance**: Verify prediction CSV once per consuming operation
+  ([#296](https://github.com/sv-vibe/clearml-yolo/pull/296),
+  [`bd61908`](https://github.com/sv-vibe/clearml-yolo/commit/bd6190889a7f36c15b23148361289229721a8b42))
+
+- **publication**: Validate remote bytes when a consumer fetches them (#280)
+  ([#294](https://github.com/sv-vibe/clearml-yolo/pull/294),
+  [`a214943`](https://github.com/sv-vibe/clearml-yolo/commit/a214943f100513fac76cbbc2f77860f6133afebc))
+
+
 ## v0.58.0 (2026-12-11)
 
 ### Bug Fixes
