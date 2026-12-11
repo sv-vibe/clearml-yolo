@@ -1007,8 +1007,9 @@ def test_direct_pipeline_preflight_calls_the_public_validator(
     calls: list[bool] = []
     public = validation.validate_pipeline_configuration
 
-    def spy(config: DictConfig, *, direct: bool = False) -> None:
+    def spy(config: DictConfig, *, direct: bool = False, queue_admission: bool = False) -> None:
         calls.append(direct)
+        assert not queue_admission
         public(config, direct=direct)
 
     monkeypatch.setattr(validation, "validate_pipeline_configuration", spy)
