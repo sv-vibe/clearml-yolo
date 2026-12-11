@@ -13,10 +13,34 @@ def checkpoint_sha256(path: Path) -> str:
     return file_sha256(path)
 
 
+class CheckpointDigest:
+    """Remember one local checkpoint only for the lifetime of a publication."""
+
+    def __init__(self) -> None:
+        self._file: tuple[int, int, int, int, int] | None = None
+        self._sha256 = ""
+
+    @staticmethod
+    def _identity(path: Path) -> tuple[int, int, int, int, int]:
+        stat = path.stat()
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+    def digest(self, path: Path) -> str:
+        current = self._identity(path)
+        if current != self._file:
+            digest = checkpoint_sha256(path)
+            if self._identity(path) != current:
+                raise ValueError("Checkpoint changed while computing its digest")
+            self._sha256, self._file = digest, current
+        return self._sha256
+
+
 @trace_operation("storage.checkpoint.identity.write")
-def write_checkpoint_identity(path: Path, identity: ModelIdentity) -> Path:
+def write_checkpoint_identity(
+    path: Path, identity: ModelIdentity, *, materialized: CheckpointDigest | None = None
+) -> Path:
     """Persist checkpoint identity beside local weights after checking their bytes."""
-    actual_hash = checkpoint_sha256(path)
+    actual_hash = (materialized or CheckpointDigest()).digest(path)
     if identity.checkpoint_sha256 != actual_hash:
         raise ValueError("Checkpoint identity does not match local checkpoint bytes")
     sidecar = write_path(path.with_name(path.name + ".identity.json"))

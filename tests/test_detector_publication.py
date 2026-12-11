@@ -69,12 +69,7 @@ class _Model:
         return cast(dict[str, dict[str, str]], self.record.metadata)
 
     def get_local_copy(self, **kwargs: Any) -> str:
-        assert kwargs == {
-            "extract_archive": False,
-            "raise_on_error": True,
-            "force_download": True,
-        }
-        return str(self.record.download)
+        pytest.fail(f"Publication must not download model bytes: {kwargs}")
 
 
 class _Output(_Model):
@@ -219,20 +214,18 @@ def test_publisher_verifies_one_model_and_registers_calibration_owner(sdk: tuple
     assert owned is not None
     assert owned.model_id == "model-id"
     assert len(barriers) == 1
-    record.download.write_bytes(b"changed after upload")
-    with pytest.raises(NativeModelError, match="does not match"):
+    record.metadata["clearml_yolo_checkpoint_sha256"]["value"] = "changed"
+    with pytest.raises(NativeModelError):
         barriers[0]()
 
 
-@pytest.mark.parametrize("failure", ["local_hash", "download", "flush", "metadata"])
+@pytest.mark.parametrize("failure", ["local_hash", "flush", "metadata"])
 def test_publisher_rejects_unverified_checkpoint(sdk: tuple[Any, ...], failure: str) -> None:
     from clearml_yolo.adapters.clearml.detectors import publish_detector_model
 
     task, weights, descriptor, barriers = sdk
     if failure == "local_hash":
         weights.write_bytes(b"different checkpoint")
-    elif failure == "download":
-        _Output.corrupt = True
     elif failure == "flush":
         task.flush_ok = False
     else:
@@ -328,3 +321,34 @@ def test_publisher_requires_owner_before_creating_model(sdk: tuple[Any, ...]) ->
     with pytest.raises(NativeModelError, match="owned task"):
         publish_detector_model(cast(Any, None), weights, descriptor, "native")
     assert _Output.constructions == 0
+
+
+def test_training_binding_and_publication_read_one_local_digest(
+    sdk: tuple[Any, ...], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from zipfile import ZipFile
+
+    from clearml_yolo.adapters.clearml.detectors import publish_detector_model
+    from clearml_yolo.adapters.storage import identity
+    from clearml_yolo.adapters.storage.checkpoint import bind_checkpoint
+    from clearml_yolo.core.models import CheckpointMetadata
+
+    task, weights, descriptor, _ = sdk
+    with ZipFile(weights, "w") as archive:
+        archive.writestr("checkpoint/data.pkl", b"fixture")
+    reads = []
+    digest = identity.checkpoint_sha256
+
+    def counted(path: Path) -> str:
+        reads.append(path)
+        return digest(path)
+
+    monkeypatch.setattr(identity, "checkpoint_sha256", counted)
+    materialized = identity.CheckpointDigest()
+    metadata = CheckpointMetadata.model_validate(descriptor.model_dump(exclude={"checkpoint_sha256"}))
+    descriptor = bind_checkpoint(weights, metadata, materialized=materialized)
+    publish_detector_model(task, weights, descriptor, "detector", materialized)
+    assert reads == [weights]
+    weights.write_bytes(b"replaced")
+    assert materialized.digest(weights) != descriptor.checkpoint_sha256
+    assert reads == [weights, weights]
