@@ -11,6 +11,7 @@ saved YAML, a ClearML replay or a queued job.
 import inspect
 from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
 
@@ -573,9 +574,12 @@ def _validate_compare(values: dict[str, Any]) -> None:
 
 
 def _validate_export_inputs(values: dict[str, Any]) -> None:
-    ExportSettings.model_validate(values["export"]).validate_input_presence(
+    settings = ExportSettings.model_validate(values["export"])
+    settings.validate_input_presence(
         has_weights=values["weights"] is not None, has_ground_truth=values["ground_truth"] is not None
     )
+    if settings.operation in {"build", "verify"} and find_spec("tensorrt") is None:
+        raise ValueError("TensorRT is required for build and verify. Install cy-training-pipelines[tensorrt].")
 
 
 def _validate_ground_truth(values: dict[str, Any]) -> None:

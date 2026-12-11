@@ -1264,8 +1264,9 @@ _VERIFY = ["export.operation=verify", "export.engine=model.engine", "export.devi
     ],
 )
 def test_export_preflight_checks_input_presence(
-    operation: list[str], weights: bool, truth: bool, message: str | None
+    operation: list[str], weights: bool, truth: bool, message: str | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(validation, "find_spec", lambda _: object())
     overrides = [*operation, *(["weights=w.pt"] if weights else []), *(["ground_truth=truth.csv"] if truth else [])]
     config = _compose("export", overrides)
     if message is None:
@@ -1421,3 +1422,10 @@ def test_explicit_batch_table_lookup_waits_for_queue_assignment(
     validation.validate_command_configuration(config, COMMANDS["train"], queue_admission=True)
     with pytest.raises(ValueError, match="No training batch table entry"):
         validation.validate_command_configuration(config, COMMANDS["train"])
+
+
+def test_missing_tensorrt_stops_export_before_task(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(validation, "find_spec", lambda _: None)
+    config = _compose("export", [*_VERIFY, "weights=w.pt", "ground_truth=truth.csv"])
+    with pytest.raises(ValueError, match=r"cy-training-pipelines\[tensorrt\]"):
+        validation.validate_command_configuration(config, export_model)

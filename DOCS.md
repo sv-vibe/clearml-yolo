@@ -128,7 +128,7 @@ Structured report callers pass two per-model metrics tables and both model ident
 ## Export
 
 - `cy-export` (Faster R-CNN only) runs one `export.operation`: `onnx` (CPU fp32, opset 17, bakes `conf`/`iou`/`max_det`), `build` (one GPU, fp32/fp16, `ROIAlign_TRT` v2, `export.workspace_gib=4`), `verify` (mAP50-95 loss <= 0.001 FP32 / 0.005 FP16 on `export.split=test`). Validate input sidecars `<artifact>.json`. Repeating export or build at the same output path may replace the output sidecar; no Output Model.
-- TensorRT profiles: full frames min `(1,3,608,960)` opt `(2,3,608,960)` max `(4,3,736,960)`; strips min `(1,3,128,1536)` opt `(2,3,256,1920)` max `(4,3,256,1920)`; H, W divisible by 32. `TensorRTRunner` needs TensorRT 10.13.0 and `ROIAlign_TRT:2`, no Torch/ClearML.
+- TensorRT profiles: full frames min `(1,3,608,960)` opt `(2,3,608,960)` max `(4,3,736,960)`; strips min `(1,3,128,1536)` opt `(2,3,256,1920)` max `(4,3,256,1920)`; H, W divisible by 32. `TensorRTRunner` needs CUDA 13 TensorRT 10.13.3.9 and `ROIAlign_TRT:2`, no Torch/ClearML.
 
 ## Process ownership
 
