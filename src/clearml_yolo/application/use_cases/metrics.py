@@ -109,10 +109,11 @@ def compute_metrics(
         task = deps.tracking.init_task(clearml, stage="metrics")
         ground_truth = resolve_ground_truth(ground_truth, task=task, deps=deps).path
         publisher = prepare_publisher(task, fiftyone, factory=deps.publisher_factory, deps=deps)
+        provenance = deps.tracking.prediction_provenance(Path(predictions))
         identity = require_model_identity(
-            deps.tracking.prediction_model_identity(Path(predictions)),
+            provenance.model_identity,
             model_label,
-            checkpoint_hash=deps.tracking.prediction_checkpoint_hash(Path(predictions)),
+            checkpoint_hash=provenance.checkpoint_sha256,
         )
         requested = list(dict.fromkeys(splits or ["train", "val", "test"]))
         calibration_split = frozen_calibration_split(requested, calibration_split)
@@ -133,7 +134,7 @@ def compute_metrics(
         validate_prediction_identity(
             ground_truth_frame,
             predictions_frame,
-            image_name=deps.tracking.prediction_image_name(Path(predictions)),
+            image_name=provenance.image_name,
         )
         destination = deps.storage.write_path(output_dir)
         deps.tracking.declare_result_producers(task, ["metrics"], output_dir=destination)
@@ -174,7 +175,7 @@ def compute_metrics(
                 deps.tracking.associate_calibration_thresholds(
                     task,
                     thresholds,
-                    prediction_checkpoint_sha256=deps.tracking.prediction_checkpoint_hash(Path(predictions)),
+                    prediction_checkpoint_sha256=provenance.checkpoint_sha256,
                 )
             deps.tracking.record_run_configuration(
                 task,

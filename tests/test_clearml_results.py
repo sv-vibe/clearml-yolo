@@ -384,3 +384,28 @@ def test_raw_publication_preserves_literal_names_and_labels_and_assigns_media_sp
     assert predicted.source_row_id.tolist() == ["pred:0", "pred:1"]
     assert set(predicted.evaluation_status) == {"not_evaluated"}
     assert predicted.is_below_threshold.isna().all()
+
+
+def test_operation_reuses_verified_prediction_provenance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    predictions = tmp_path / "predictions.csv"
+    predictions.write_text("confidence\n0.5\n")
+    checkpoint = tmp_path / "weights.pt"
+    checkpoint.write_bytes(b"checkpoint")
+    reads = []
+    digest = results.file_digest
+
+    def counted(path: Path) -> str:
+        reads.append(path)
+        return digest(path)
+
+    monkeypatch.setattr(results, "file_digest", counted)
+    expected = results.write_prediction_provenance(predictions, checkpoint, prediction_image_name="stem")
+    assert reads.count(predictions) == 1
+    provenance = results.prediction_provenance(predictions)
+    assert provenance.checkpoint_sha256 == expected
+    assert provenance.image_name == "stem"
+    assert provenance.model_identity is None
+    assert reads.count(predictions) == 2  # one write operation and one independent consuming operation
+    predictions.write_text("confidence\n0.7\n")
+    with pytest.raises(ValueError, match="CSV bytes"):
+        results.prediction_provenance(predictions)

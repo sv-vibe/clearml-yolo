@@ -20,7 +20,7 @@ from clearml_yolo.adapters.clearml.session import (
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.file_io import read_detection_csv, read_ground_truth
 from clearml_yolo.adapters.storage.filesystem import file_sha256, write_path
-from clearml_yolo.application.contracts import ImageNameMode
+from clearml_yolo.application.contracts import ImageNameMode, PredictionProvenance
 from clearml_yolo.application.ports import ResultProducer
 from clearml_yolo.core import artifact_names
 from clearml_yolo.core.evaluation.models import EvaluatedSplit
@@ -68,11 +68,11 @@ def write_prediction_provenance(
     return checkpoint_hash
 
 
-def prediction_checkpoint_hash(predictions: Path) -> str | None:
-    """Reject stale provenance instead of assigning thresholds to another checkpoint."""
+def prediction_provenance(predictions: Path) -> PredictionProvenance:
+    """Read and validate the sidecar against this materialized CSV once per operation."""
     path = _provenance_path(predictions)
     if not path.is_file():
-        return None
+        return PredictionProvenance()
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or payload.get("predictions_sha256") != file_digest(predictions):
         raise ValueError("Prediction provenance does not match prediction CSV bytes")
@@ -83,37 +83,27 @@ def prediction_checkpoint_hash(predictions: Path) -> str | None:
         or any(character not in "0123456789abcdef" for character in digest)
     ):
         raise ValueError("Prediction provenance contains an invalid checkpoint hash")
-    return digest
+    identity = (
+        ModelIdentity.model_validate(payload["model_identity"]) if payload.get("model_identity") is not None else None
+    )
+    if identity is not None and identity.checkpoint_sha256 != digest:
+        raise ValueError("Prediction model identity does not match its checkpoint association")
+    mode = payload.get("prediction_image_name")
+    if "prediction_image_name" in payload and (not isinstance(mode, str) or mode not in {"name", "stem", "path"}):
+        raise ValueError("Prediction provenance contains an invalid prediction_image_name")
+    return PredictionProvenance(digest, identity, cast(ImageNameMode | None, mode))
+
+
+def prediction_checkpoint_hash(predictions: Path) -> str | None:
+    return prediction_provenance(predictions).checkpoint_sha256
 
 
 def prediction_model_identity(predictions: Path) -> ModelIdentity | None:
-    """Read only source identity associated with these exact prediction bytes."""
-    checkpoint_hash = prediction_checkpoint_hash(predictions)
-    path = _provenance_path(predictions)
-    if not path.is_file():
-        return None
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if payload.get("model_identity") is None:
-        return None
-    identity = ModelIdentity.model_validate(payload["model_identity"])
-    if identity.checkpoint_sha256 != checkpoint_hash:
-        raise ValueError("Prediction model identity does not match its checkpoint association")
-    return identity
+    return prediction_provenance(predictions).model_identity
 
 
 def prediction_image_name(predictions: Path) -> ImageNameMode | None:
-    """Read naming mode only from provenance bound to these exact CSV bytes."""
-    prediction_checkpoint_hash(predictions)
-    path = _provenance_path(predictions)
-    if not path.is_file():
-        return None
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if "prediction_image_name" not in payload:
-        return None
-    mode = payload["prediction_image_name"]
-    if not isinstance(mode, str) or mode not in {"name", "stem", "path"}:
-        raise ValueError("Prediction provenance contains an invalid prediction_image_name")
-    return cast(ImageNameMode, mode)
+    return prediction_provenance(predictions).image_name
 
 
 def _read_rows(path: Path) -> pd.DataFrame:
