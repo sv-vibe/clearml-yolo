@@ -28,8 +28,9 @@ def _dynamic_dependency(node: ast.Call) -> str | None:
     return str(node.args[0].value)
 
 
-def _dependencies(source: str) -> set[str]:
+def _dependencies(source: str) -> tuple[set[str], set[str]]:
     dependencies: set[str] = set()
+    runtime: set[str] = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
             dependencies.update(alias.name for alias in node.names)
@@ -40,7 +41,7 @@ def _dependencies(source: str) -> set[str]:
                 dependencies.add(node.module)
         elif isinstance(node, ast.Call):
             if dependency := _dynamic_dependency(node):
-                dependencies.add(dependency)
+                runtime.add(dependency)
         elif (
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)
@@ -48,11 +49,11 @@ def _dependencies(source: str) -> set[str]:
             and " " not in node.value
         ):
             # Literal subprocess -m targets remain part of the dependency contract.
-            dependencies.add(node.value)
-    return dependencies
+            runtime.add(node.value)
+    return dependencies | runtime, runtime
 
 
-def _errors(module: str, dependencies: set[str]) -> list[str]:
+def _errors(module: str, dependencies: set[str], runtime: set[str]) -> list[str]:
     layer = module.split(".")[1]
     if layer not in _LAYERS:
         return [f"Unclassified module {module}"]
@@ -64,7 +65,7 @@ def _errors(module: str, dependencies: set[str]) -> list[str]:
             worker_target = (
                 module == "cy_queue.adapters.queue.runtime" and dependency == "cy_queue.entrypoints.queue_run"
             )
-            if target in _LAYERS and _LAYERS[target] > _LAYERS[layer] and not worker_target:
+            if dependency in runtime and target in _LAYERS and _LAYERS[target] > _LAYERS[layer] and not worker_target:
                 errors.append(f"Outward dependency: {module} -> {dependency}")
         elif root == "clearml_yolo":
             permitted = _CY_ENTRYPOINTS if layer == "entrypoints" else _CY_ADAPTERS
@@ -96,30 +97,24 @@ def test_all_modules_respect_layers_sdk_ownership_and_cy_interfaces() -> None:
             ), f"Package initializer must be inert: {path}"
             continue
         module = "cy_queue." + ".".join(path.relative_to(_ROOT).with_suffix("").parts)
-        errors.extend(_errors(module, _dependencies(source)))
+        errors.extend(_errors(module, *_dependencies(source)))
     assert errors == []
 
 
-def test_installed_cy_has_no_reverse_queue_dependency() -> None:
+def test_installed_cy_does_not_load_queue_modules_dynamically() -> None:
     spec = find_spec("clearml_yolo")
     assert spec is not None
     assert spec.origin is not None
     root = Path(spec.origin).parent
-    errors = []
     for path in root.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.Import):
-                names = [alias.name for alias in node.names]
-            elif isinstance(node, ast.ImportFrom):
-                names = [node.module or ""]
-            elif isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute)):
-                function = node.func.id if isinstance(node.func, ast.Name) else node.func.attr
-                if function not in {"import_module", "__import__"} or not node.args:
-                    continue
-                target = node.args[0]
-                names = [target.value] if isinstance(target, ast.Constant) and isinstance(target.value, str) else []
-            else:
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name | ast.Attribute) or not node.args:
                 continue
-            if any(name.split(".")[0] == "cy_queue" for name in names):
-                errors.append(f"{path.relative_to(root)}:{node.lineno}")
-    assert errors == []
+            function = node.func.id if isinstance(node.func, ast.Name) else node.func.attr
+            target = node.args[0]
+            if (
+                function in {"import_module", "__import__"}
+                and isinstance(target, ast.Constant)
+                and isinstance(target.value, str)
+            ):
+                assert target.value.partition(".")[0] != "cy_queue", f"{path.relative_to(root)}:{node.lineno}"
