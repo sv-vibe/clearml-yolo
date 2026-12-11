@@ -281,16 +281,17 @@ def test_extraction_scratch_stays_under_cy_home(tmp_path: Path, monkeypatch: pyt
         lambda url, destination, **kwargs: destination.write_bytes(archive.read_bytes()),
     )
     default_temp = tempfile.gettempdir()
-    original_verify = bundles._verify
+    original_copy = bundles._copy_member
     extracted: list[Path] = []
 
-    def verify(path: Path, size: int, checksum: str) -> str:
-        if path.name in {"weight", "config.json"}:
-            extracted.append(path)
-            assert path.is_relative_to(tmp_path / ".cache" / "clearml-yolo" / "weight-bundles")
-        return original_verify(path, size, checksum)
+    def copy(
+        archive: tarfile.TarFile, members: dict[str, tarfile.TarInfo], member: str, path: Path, size: int, checksum: str
+    ) -> str:
+        extracted.append(path)
+        assert path.is_relative_to(tmp_path / ".cache" / "clearml-yolo" / "weight-bundles")
+        return original_copy(archive, members, member, path, size, checksum)
 
-    monkeypatch.setattr(bundles, "_verify", verify)
+    monkeypatch.setattr(bundles, "_copy_member", copy)
     bundles.seed_bundle_asset(spec, manifest)
     assert extracted
     assert all(not path.parent.exists() for path in extracted)

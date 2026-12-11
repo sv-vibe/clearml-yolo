@@ -510,14 +510,16 @@ def test_download_hash_is_reused_and_independent_native_read_revalidates(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     hub = importlib.import_module("clearml_yolo.adapters.assets.hub")
+    from clearml_yolo.adapters.assets import validation
+
     calls: list[Path] = []
-    original = hub.validate_asset
+    original = validation.file_sha256
 
-    def validate(path: Path, spec: AssetSpec) -> str:
+    def digest(path: Path) -> str:
         calls.append(path)
-        return original(path, spec)
+        return original(path)
 
-    monkeypatch.setattr(hub, "validate_asset", validate)
+    monkeypatch.setattr(validation, "file_sha256", digest)
     monkeypatch.setattr(hub, "hf_hub_download", lambda **kwargs: str(_cache(tmp_path, kwargs["filename"])))
     spec = _spec(tmp_path)
     downloaded = hub.resolve_hub_asset(spec)
