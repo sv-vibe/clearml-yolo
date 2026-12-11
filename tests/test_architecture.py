@@ -88,7 +88,7 @@ def _config_targets(value: object) -> set[str]:
     targets: set[str] = set()
     if isinstance(value, Mapping):
         target = value.get("_target_")
-        if isinstance(target, str) and target.startswith(("clearml_yolo",)):
+        if isinstance(target, str):
             targets.add(target)
         for child in value.values():
             targets.update(_config_targets(child))
