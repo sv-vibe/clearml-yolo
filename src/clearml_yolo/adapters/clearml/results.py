@@ -12,6 +12,7 @@ import pandas as pd
 
 from clearml_yolo.adapters.clearml.report import report_confusion_matrices, report_pr_curves
 from clearml_yolo.adapters.clearml.session import (
+    active_task,
     expect_artifacts,
     invocation_resource,
     register_finalizer,
@@ -39,6 +40,26 @@ def _provenance_path(predictions: Path) -> Path:
     return predictions.with_suffix(predictions.suffix + ".provenance.json")
 
 
+def _prediction_digest(path: Path) -> str:
+    """Reuse the completed CSV's digest only in its owning invocation."""
+    task = active_task()
+    if task is None:
+        return file_digest(path)
+    digests: dict[tuple[int, int, int, int, int], str] = invocation_resource(task, "prediction-csv-digests", dict)
+
+    def file_version() -> tuple[int, int, int, int, int]:
+        stat = path.stat()
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+    version = file_version()
+    if version not in digests:
+        digest = file_digest(path)
+        if file_version() != version:
+            raise ValueError("Prediction CSV changed while computing its digest")
+        digests[version] = digest
+    return digests[version]
+
+
 def write_prediction_provenance(
     predictions: Path,
     checkpoint: Path,
@@ -55,7 +76,7 @@ def write_prediction_provenance(
     write_path(_provenance_path(predictions)).write_text(
         json.dumps(
             {
-                "predictions_sha256": file_digest(predictions),
+                "predictions_sha256": _prediction_digest(predictions),
                 "prediction_image_name": prediction_image_name,
                 "checkpoint_sha256": checkpoint_hash,
                 "model_identity": model_identity.model_dump() if model_identity else None,
@@ -74,7 +95,7 @@ def prediction_provenance(predictions: Path) -> PredictionProvenance:
     if not path.is_file():
         return PredictionProvenance()
     payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict) or payload.get("predictions_sha256") != file_digest(predictions):
+    if not isinstance(payload, dict) or payload.get("predictions_sha256") != _prediction_digest(predictions):
         raise ValueError("Prediction provenance does not match prediction CSV bytes")
     digest = payload.get("checkpoint_sha256")
     if digest is not None and (
