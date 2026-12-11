@@ -546,6 +546,7 @@ class TrackingSession(Protocol):  # noqa: PLR0904
         model_identity: ModelIdentity | None = None,
         *,
         prediction_image_name: ImageNameMode = "name",
+        checkpoint_sha256: str | None = None,
     ) -> str | None: ...
 
     def has_owned_native_model(self, task: TaskHandle | None) -> bool: ...
