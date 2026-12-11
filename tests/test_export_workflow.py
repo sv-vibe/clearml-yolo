@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from PIL import Image
 
+from clearml_yolo.adapters.export import verification
 from clearml_yolo.adapters.export.metadata import sha256, write_metadata
 from clearml_yolo.adapters.export.verification import _corpus, _verify_corpus, verification_cases
 from clearml_yolo.adapters.integrations.export_operations import DetectorExporter
@@ -133,7 +134,9 @@ def test_changed_graph_is_rejected_before_tensor_rt_loading(tmp_path: Path) -> N
 
 
 @pytest.mark.parametrize("changed", ["image", "ground_truth"])
-def test_quality_corpus_bytes_are_frozen_across_verification(tmp_path: Path, changed: str) -> None:
+def test_quality_corpus_bytes_are_frozen_across_verification(
+    tmp_path: Path, changed: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     image = tmp_path / "image.png"
     Image.new("RGB", (16, 12)).save(image)
     truth = tmp_path / "truth.csv"
@@ -157,13 +160,33 @@ def test_quality_corpus_bytes_are_frozen_across_verification(tmp_path: Path, cha
         engine=tmp_path / "model.engine",
         ground_truth=truth,
     )
-    images, manifest = _corpus(request, tmp_path)
+    scans: list[Path] = []
+
+    def digest(path: Path) -> str:
+        scans.append(path)
+        return sha256(path)
+
+    read_bytes = Path.read_bytes
+
+    def read(path: Path) -> bytes:
+        if path == truth:
+            scans.append(path)
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", read)
+    monkeypatch.setattr(verification, "sha256", digest)
+    stamps: dict[Path, tuple[int, int, int]] = {}
+    images, manifest = _corpus(request, tmp_path, source_stamps=stamps)
+    assert manifest.is_file()
     assert len(images) == 1
-    _verify_corpus(request, manifest)
+    _verify_corpus(request, manifest, stamps)
+    assert scans == [truth, image]
     if changed == "image":
         Image.new("RGB", (16, 12), color="white").save(image)
     else:
         truth.write_text(truth.read_text().replace("thing", "other"))
+    with pytest.raises(ValueError, match="changed during verification"):
+        _verify_corpus(request, manifest, stamps)
     with pytest.raises(ValueError, match="changed during verification"):
         _verify_corpus(request, manifest)
 

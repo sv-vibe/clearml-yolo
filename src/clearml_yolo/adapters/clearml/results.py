@@ -66,11 +66,14 @@ def write_prediction_provenance(
     model_identity: ModelIdentity | None = None,
     *,
     prediction_image_name: ImageNameMode = "name",
+    checkpoint_sha256: str | None = None,
 ) -> str | None:
     """Bind prediction bytes to a local checkpoint, when one is available."""
     if prediction_image_name not in {"name", "stem", "path"}:
         raise ValueError("prediction_image_name must be name, stem, or path")
-    checkpoint_hash = file_digest(checkpoint) if checkpoint.is_file() else None
+    checkpoint_hash = checkpoint_sha256
+    if checkpoint_hash is None and checkpoint.is_file():
+        checkpoint_hash = file_digest(checkpoint)
     if model_identity is not None and model_identity.checkpoint_sha256 != checkpoint_hash:
         raise ValueError("Model identity does not match prediction checkpoint bytes")
     write_path(_provenance_path(predictions)).write_text(
