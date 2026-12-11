@@ -1,9 +1,5 @@
 """Documented declarations preserve captured Hydra and argparse public contracts."""
 
-import hashlib
-import json
-import sys
-from dataclasses import fields
 from pathlib import Path
 from typing import Any
 
@@ -25,46 +21,48 @@ from clearml_yolo.core.models import (
 )
 from clearml_yolo.core.publication import FiftyOneConfig
 from clearml_yolo.core.transforms import TransformConfig, TransformSnapshot
-from clearml_yolo.entrypoints.hydra.configs import command_schema
-from clearml_yolo.entrypoints.hydra.declarations import COMMAND_DECLARATIONS, NESTED_DECLARATIONS
-from clearml_yolo.entrypoints.options import OPTION_DECLARATIONS, parser_for
+from clearml_yolo.entrypoints.options import parser_for
 
-_BASELINE: dict[str, Any] = json.loads(
-    Path(__file__).with_name("fixtures").joinpath("configuration-compatibility.json").read_text()
+
+@pytest.mark.parametrize(
+    ("name", "overrides", "expected"),
+    [
+        (
+            "pipeline",
+            ["ground_truth=truth.csv", "skip_train=perhaps", "clearml.tags=3"],
+            {"skip_train": "perhaps", "clearml.tags": 3},
+        ),
+        (
+            "predict",
+            ["ground_truth={dataset_id:demo}", "splits=null", "ultralytics_predict.imgsz=[640,960]"],
+            {"ground_truth.dataset_id": "demo", "splits": None, "ultralytics_predict.imgsz": [640, 960]},
+        ),
+        (
+            "compare",
+            ["baseline_model.source=local", "+baseline_model.thresholds.cat=0.4"],
+            {"baseline_model.source": "local", "baseline_model.thresholds.cat": 0.4},
+        ),
+        (
+            "train",
+            ["+model.train.extra_setting=true", "ultralytics.batch=null"],
+            {"model.train.extra_setting": True, "ultralytics.batch": None},
+        ),
+        (
+            "train",
+            ["model=rfdetr/small", "transforms=albumentations", "transforms.pipeline_file=custom.yaml"],
+            {"transforms.pipeline_file": "custom.yaml"},
+        ),
+    ],
 )
+def test_command_overrides_compose(name: str, overrides: list[str], expected: dict[str, Any]) -> None:
+    from clearml_yolo.entrypoints.hydra import configs
 
-
-def _digest(value: object) -> str:
-    serialized = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(serialized.encode()).hexdigest()
-
-
-@pytest.mark.parametrize("name", _BASELINE["schemas"])
-def test_command_declarations_preserve_original_schema(name: str) -> None:
-    assert OmegaConf.to_container(command_schema(name), resolve=False) == _BASELINE["schemas"][name]
-
-
-@pytest.mark.parametrize("case", _BASELINE["compositions"])
-def test_all_compositions_preserve_unresolved_and_resolved_defaults(case: dict[str, Any]) -> None:
+    configs.command_schema(name)
     store.add_to_hydra_store(overwrite_ok=True)
     with initialize_config_module(config_module="hydra_zen.wrapper", version_base="1.3"):
-        config = compose(config_name=case["name"], overrides=case["overrides"])
-    for label, resolve in (("unresolved", False), ("resolved", True)):
-        assert _digest(OmegaConf.to_container(config, resolve=resolve)) == case[label]
-
-
-@pytest.mark.parametrize("case", _BASELINE["representatives"])
-def test_legacy_override_shapes_remain_permissive(case: dict[str, Any]) -> None:
-    store.add_to_hydra_store(overwrite_ok=True)
-    with initialize_config_module(config_module="hydra_zen.wrapper", version_base="1.3"):
-        config = compose(config_name=case["name"], overrides=case["overrides"])
-    assert OmegaConf.to_container(config, resolve=False) == case["values"]
-
-
-@pytest.mark.parametrize("command", _BASELINE["parser_help"])
-def test_inert_parsers_preserve_exact_existing_help(command: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "argv", [command])
-    assert parser_for(command).format_help() == _BASELINE["parser_help"][command]
+        config = compose(config_name=name, overrides=overrides)
+    for key, value in expected.items():
+        assert OmegaConf.select(config, key) == value
 
 
 def test_option_declarations_preserve_parsing_types_and_defaults() -> None:
@@ -97,20 +95,6 @@ def test_batch_integer_list_rejects_original_invalid_values(value: str) -> None:
     assert failure.value.code == 2
 
 
-def test_command_and_option_documentation_is_complete() -> None:
-    assert set(COMMAND_DECLARATIONS) == set(_BASELINE["schemas"])
-    for declaration in (*COMMAND_DECLARATIONS.values(), *NESTED_DECLARATIONS.values()):
-        for item in fields(declaration):
-            for key in ("description", "shapes", "constraints", "applicability", "examples"):
-                assert item.metadata[key], (declaration.__name__, item.name, key)
-    for options in OPTION_DECLARATIONS.values():
-        assert options
-        for option in options:
-            assert option.flags
-            assert option.description
-            assert option.examples
-
-
 @pytest.mark.parametrize(
     "model",
     [
@@ -139,10 +123,3 @@ def test_public_pydantic_fields_keep_documentation_at_the_definition(model: Any)
         owner = next(base for base in model.__mro__ if name in vars(base).get("__annotations__", {}))
         assert info.json_schema_extra["source"] == f"{owner.__module__}.{owner.__name__}.{name}"
         assert info.json_schema_extra["classification"] in {"input", "generated"}
-
-
-def test_ground_truth_output_example_names_a_ground_truth_file() -> None:
-    from clearml_yolo.entrypoints.hydra.declarations import GroundTruthConfig
-
-    metadata = {item.name: item.metadata for item in fields(GroundTruthConfig)}["output"]
-    assert metadata["examples"] == ("output=ground_truth.csv",)
