@@ -13,7 +13,7 @@ from hydra_zen import store
 from omegaconf import OmegaConf
 
 from clearml_yolo.application.contracts import ClearMLConfig, ClearMLDatasetRef, ModelRef
-from clearml_yolo.core.evaluation.models import EvaluationConfig
+from clearml_yolo.core.evaluation.models import EvaluationConfig, FixedEvaluationConfig
 from clearml_yolo.core.export_requests import ExportSettings
 from clearml_yolo.core.models import (
     DeimAugmentationOverrides,
@@ -124,6 +124,7 @@ def test_command_and_option_documentation_is_complete() -> None:
         DeimAugmentationOverrides,
         RFDETRAugmentationOverrides,
         EvaluationConfig,
+        FixedEvaluationConfig,
         ExportSettings,
         FiftyOneConfig,
         TransformConfig,
@@ -134,7 +135,9 @@ def test_public_pydantic_fields_keep_documentation_at_the_definition(model: Any)
     for name, info in model.model_fields.items():
         assert info.description, (model.__name__, name)
         assert info.examples, (model.__name__, name)
-        assert info.json_schema_extra["source"] == f"{model.__module__}.{model.__name__}.{name}"
+        # An inherited field is documented where it is defined.
+        owner = next(base for base in model.__mro__ if name in vars(base).get("__annotations__", {}))
+        assert info.json_schema_extra["source"] == f"{owner.__module__}.{owner.__name__}.{name}"
         assert info.json_schema_extra["classification"] in {"input", "generated"}
 
 

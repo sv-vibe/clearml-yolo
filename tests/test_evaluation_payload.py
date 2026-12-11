@@ -201,7 +201,7 @@ def test_metrics_retains_local_payload_and_publishes_readable_workbook(
     payload = EvaluationPayload.model_validate_json(payload_path.read_text(encoding="utf-8"))
     assert payload_path == tmp_path / "metrics" / "evaluation_test.json"
     assert payload.image_names == ["test.jpg", "background.jpg"]
-    assert payload.methodology == EvaluationConfig(iou_threshold=0.5).model_dump(mode="json")
+    assert payload.methodology == EvaluationConfig(iou_threshold=0.5).methodology()
     assert [(box.index, box.status) for box in payload.predictions] == [
         (1, "TP"),
         (2, "filtered"),

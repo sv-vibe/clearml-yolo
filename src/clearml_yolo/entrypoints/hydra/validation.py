@@ -4,6 +4,8 @@
 listed per command below and in DOCS.md, which the composed configuration alone decides,
 before the invocation creates the ClearML task. The checks that need the task, files,
 downloads or the SDK, and cy-compare's ``inference`` values, stay in the use cases alone.
+A removed setting fails here with the migration message, whether it comes from an override,
+saved YAML, a ClearML replay or a queued job.
 """
 
 import inspect
@@ -21,6 +23,7 @@ from clearml_yolo.adapters.storage.dataset_cache import dataset_cache_root
 from clearml_yolo.adapters.storage.filesystem import cy_home, runs_root, write_path
 from clearml_yolo.adapters.storage.run_identity import resolve_run_dir
 from clearml_yolo.adapters.yolo.config import (
+    REMOVED_GROUP_KEYS,
     execution_settings,
     prediction_settings,
     validate_group_keys,
@@ -35,7 +38,7 @@ from clearml_yolo.application.contracts import (
 )
 from clearml_yolo.application.ground_truth import normalize_ground_truth
 from clearml_yolo.application.use_cases.compare import compare as run_comparison
-from clearml_yolo.application.use_cases.compare import frozen_evaluation_config, reject_owned_prediction_overrides
+from clearml_yolo.application.use_cases.compare import reject_owned_prediction_overrides
 from clearml_yolo.application.use_cases.metrics import compute_metrics, frozen_calibration_split
 from clearml_yolo.application.use_cases.pipeline import (
     pipeline_stage_settings,
@@ -49,11 +52,12 @@ from clearml_yolo.application.use_cases.report import report as run_report
 from clearml_yolo.application.use_cases.train import reject_csv_resume, require_training_model
 from clearml_yolo.core.comparison.results import validate_q
 from clearml_yolo.core.datasets import csv_dataset_policy
-from clearml_yolo.core.evaluation.models import EvaluationConfig
+from clearml_yolo.core.evaluation.models import EvaluationConfig, FixedEvaluationConfig
 from clearml_yolo.core.evaluation.policy import validate_evaluation_image_name
 from clearml_yolo.core.export_requests import ExportSettings
 from clearml_yolo.core.models import ModelConfig, inactive_model_paths
 from clearml_yolo.core.publication import FiftyOneConfig
+from clearml_yolo.core.removed_settings import removed_settings_message
 from clearml_yolo.entrypoints.hydra.sweeps import Sweep, compose_jobs
 from clearml_yolo.entrypoints.hydra.transforms import prepare_transforms
 
@@ -188,8 +192,6 @@ def validate_project_destinations(config: DictConfig) -> None:
             write_path(project)
         if name is not None:
             write_path(Path(project) / str(name) if project is not None else cy_home() / "runs" / str(name))
-        if native.get("save_dir") is not None:
-            write_path(native.save_dir)
 
 
 def _target(request: type[BaseModel]) -> str:
@@ -208,6 +210,13 @@ def _request_fields(config: object, request: type[BaseModel]) -> dict[str, Any]:
 
 def _validate_request(config: object, request: type[BaseModel]) -> None:
     request.model_validate(_request_fields(config, request))
+
+
+def _validate_evaluation(evaluation: object, request: type[FixedEvaluationConfig], group: str = "evaluation") -> None:
+    """Validate an evaluation record; a removed key fails before a stale ``_target_`` does."""
+    if isinstance(evaluation, Mapping):
+        request.reject_removed_keys(evaluation, group)
+    _validate_request(evaluation, request)
 
 
 def _validate_comparison(compare: dict[str, Any]) -> None:
@@ -256,8 +265,8 @@ def validate_pipeline_configuration(config: DictConfig, *, direct: bool = False)
     pure transformations the run applies first: the detector's native groups, Hydra's
     record instantiation, the CSV dataset policy (when training) and the prediction
     projection. It adds the run's own checks on the same values: ``split='all'``, the
-    frozen-evaluation backend, the training model, ``resume``, the Ultralytics
-    ``dataset_format`` and the native routes (see ``_validate_pipeline_routes``).
+    training model, ``resume``, the Ultralytics ``dataset_format`` and the native routes
+    (see ``_validate_pipeline_routes``).
     Accepted exceptions: ``fiftyone=null`` is rejected although the run would publish
     with defaults, a required key missing from a saved or replayed configuration fails
     as the call binds it, and a ``_target_`` naming a different class is rejected.
@@ -276,7 +285,7 @@ def validate_pipeline_configuration(config: DictConfig, *, direct: bool = False)
     normalize_ground_truth(values["ground_truth"])
     _validate_pipeline_types(values)
     metrics, report, compare = pipeline_stage_settings(values["metrics"], values["report"], values["compare"])
-    _validate_request(metrics["evaluation"], EvaluationConfig)
+    _validate_evaluation(metrics["evaluation"], EvaluationConfig, "metrics.evaluation")
     if metrics["calibration_split"] != "val":
         raise ValueError("calibration_split must be exactly 'val'")
     _validate_comparison(compare)
@@ -293,7 +302,6 @@ def validate_pipeline_configuration(config: DictConfig, *, direct: bool = False)
         execution_settings(values["ultralytics_predict"], "predict")
     if direct:
         frozen_calibration_split(values["splits"] or (), metrics["calibration_split"])
-        _validate_frozen_evaluation(metrics["evaluation"])
         _validate_train(values)
     _validate_pipeline_routes(values, strict=not direct)
 
@@ -314,10 +322,9 @@ def _validate_pipeline_routes(values: dict[str, Any], *, strict: bool) -> None:
     ``strict`` keeps cy-queue admission as it was: the literal ``run_dir``, the cache rule
     only for an explicit ``dataset_cache_dir``, and no native output key without a run
     directory. Otherwise the directories resolve as ``run_pipeline`` resolves them. Without
-    ``run_dir`` or ``run_id`` the run directory needs the task id: a non-null ``project`` or
-    train ``save_dir`` cannot name it and fails with cy-queue admission's message, a null
-    ``save_dir`` key or a ``name`` other than the stage's fails as ``routed_native`` fails,
-    and only the dataset cache rule is left to the run.
+    ``run_dir`` or ``run_id`` the run directory needs the task id: a non-null ``project``
+    cannot name it and fails with cy-queue admission's message, a ``name`` other than the
+    stage's fails as ``routed_native`` fails, and only the dataset cache rule is left to the run.
     """
     run_dir, run_id, cache = values["run_dir"], values["run_id"], values["dataset_cache_dir"]
     directory: Path | None = None
@@ -340,8 +347,8 @@ def _validate_pipeline_routes(values: dict[str, Any], *, strict: bool) -> None:
             routed_native(settings, directory / relative, stage)
             continue
         # No run directory: strict admission takes no output key; the direct run names its
-        # directory after the task, which no project or save_dir can name before it exists.
-        unroutable = ("project", "name", "save_dir") if strict else ("project", "save_dir")
+        # directory after the task, which no project can name before it exists.
+        unroutable = ("project", "name") if strict else ("project",)
         if any(settings.get(key) is not None for key in unroutable):
             raise ValueError("Native pipeline output overrides require an explicit run_dir")
         if not strict:
@@ -402,9 +409,13 @@ def _instantiated_record(record: object, request: type[BaseModel]) -> object:
     return values
 
 
-def _with_records(values: dict[str, Any]) -> dict[str, Any]:
+def _with_records(values: dict[str, Any], *, comparison: bool = False) -> dict[str, Any]:
+    records = dict(_RECORDS)
+    if comparison:
+        # cy-compare calibrates nothing, so its evaluation record has no calibration key.
+        records["evaluation"] = FixedEvaluationConfig
     return {
-        key: _instantiated_record(value, request) if (request := dict(_RECORDS).get(key)) else value
+        key: _instantiated_record(value, request) if (request := records.get(key)) else value
         for key, value in values.items()
     }
 
@@ -434,7 +445,7 @@ def _direct_values(values: dict[str, Any], function: Callable[..., Any]) -> dict
         if function.__name__ in {"train", "run_pipeline"}:
             values["dataset_format"] = _detector_dataset_format(values, model)
     names = (name for name in inspect.signature(function).parameters if name != "deps")
-    return _with_records(values | _call_arguments(function, values, names))
+    return _with_records(values | _call_arguments(function, values, names), comparison=function.__name__ == "compare")
 
 
 def _direct_pipeline_values(values: dict[str, Any]) -> dict[str, Any]:
@@ -501,10 +512,6 @@ def _validate_train(values: dict[str, Any]) -> None:
         reject_csv_resume(settings)
 
 
-def _validate_frozen_evaluation(evaluation: object) -> None:
-    frozen_evaluation_config(None if evaluation is None else _request_fields(evaluation, EvaluationConfig))
-
-
 def _validate_train_command(values: dict[str, Any]) -> None:
     validate_dataset_format(values["dataset_format"])
     _validate_train(values)
@@ -517,15 +524,13 @@ def _validate_predict(values: dict[str, Any]) -> None:
 
 def _validate_val(values: dict[str, Any]) -> None:
     _validate_prediction_model(values)
-    _validate_request(values["evaluation"], EvaluationConfig)
-    _validate_frozen_evaluation(values["evaluation"])
+    _validate_evaluation(values["evaluation"], EvaluationConfig)
     frozen_calibration_split(values["splits"] or (), "val")
 
 
 def _validate_metrics(values: dict[str, Any]) -> None:
     frozen_calibration_split(values["splits"] or (), values["calibration_split"])
-    _validate_request(values["evaluation"], EvaluationConfig)
-    _validate_frozen_evaluation(values["evaluation"])
+    _validate_evaluation(values["evaluation"], EvaluationConfig)
     _validate_fiftyone(values)
 
 
@@ -536,7 +541,9 @@ def _validate_compare(values: dict[str, Any]) -> None:
         reject_owned_prediction_overrides(values["ultralytics_predict"])
         prediction_settings(values["ultralytics_predict"] or {})
     require_specified_candidate(ModelRef.model_validate(_request_fields(values["candidate_model"], ModelRef)))
-    _validate_frozen_evaluation(values["evaluation"])
+    if values["evaluation"] is not None:
+        # A removed evaluation group takes the use case's defaults.
+        _validate_evaluation(values["evaluation"], FixedEvaluationConfig)
 
 
 def _validate_export_inputs(values: dict[str, Any]) -> None:
@@ -575,6 +582,22 @@ def validate_command_configuration(config: DictConfig, function: Callable[..., A
     check = _COMMAND_CHECKS.get(function.__name__)
     if check is not None:
         check(values)
+
+
+def _removed_settings(name: str) -> frozenset[str]:
+    """Name the removed settings of one command as its overrides spell them."""
+    evaluation = FixedEvaluationConfig if name == "compare" else EvaluationConfig
+    prefix = "metrics.evaluation" if name == "pipeline" else "evaluation"
+    native = {f"{group}.{key}" for group, keys in REMOVED_GROUP_KEYS.items() for key in keys}
+    return frozenset(native | {f"{prefix}.{key}" for key in evaluation.removed_keys})
+
+
+def reject_removed_overrides(overrides: Iterable[str], name: str) -> None:
+    """Explain a removed setting before Hydra reports that the key cannot be overridden."""
+    paths = {override.split("=", 1)[0].lstrip("+~") for override in overrides}
+    removed = paths & _removed_settings(name)
+    if removed:
+        raise ValueError(removed_settings_message(removed))
 
 
 def reject_saved_legacy_controls(directory: Path, name: str) -> None:
@@ -625,6 +648,7 @@ def validate_launch_arguments(name: str, function: Callable[..., Any]) -> Genera
         key = override.split("=", 1)[0].lstrip("+~").split(".", 1)[0]
         if key in _LEGACY_CONTROLS or override.lstrip("+~") == "hydra/launcher=cy_queue":
             raise ValueError(_MIGRATION)
+    reject_removed_overrides(arguments.overrides, name)
     if arguments.help or arguments.hydra_help or arguments.shell_completion or arguments.info:
         yield local_source
         return

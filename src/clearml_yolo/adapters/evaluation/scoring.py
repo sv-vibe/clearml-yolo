@@ -33,6 +33,7 @@ from clearml_yolo.core.evaluation.models import (
     DetectionMetrics,
     EvaluationConfig,
     EvaluationFrames,
+    FixedEvaluationConfig,
     MatchResult,
     PreparationExclusions,
     SplitOutcome,
@@ -302,7 +303,9 @@ def prepare_predictions(
 
 
 @trace_operation("evaluation.prepare")
-def prepare_frames(ground_truth: pd.DataFrame, predictions: pd.DataFrame, config: EvaluationConfig) -> EvaluationFrames:
+def prepare_frames(
+    ground_truth: pd.DataFrame, predictions: pd.DataFrame, config: FixedEvaluationConfig
+) -> EvaluationFrames:
     """Prepare once across images so split replays retain the original prepared indices."""
     validate_split_membership(ground_truth)
     if not REQUIRED_COLS_PREDS.issubset(predictions) or not REQUIRED_COLS_GT.issubset(ground_truth):

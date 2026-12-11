@@ -71,10 +71,6 @@ def _prepare(
     *,
     deps: WorkflowDependencies,
 ) -> tuple[EvaluationFrames, list[str]]:
-    if config.backend is not None:
-        raise ValueError(
-            f"Frozen thresholds require the native digital-metrics backend; backend={config.backend!r} is unsupported"
-        )
     validate_prediction_identity(ground_truth, predictions)
     frames = prepare_frames(ground_truth, predictions, config, deps=deps)
     classes = sorted(
@@ -205,7 +201,7 @@ def compute_metrics(
                 iou_threshold=evaluation.iou_threshold,
                 matching_strategy=evaluation.matching_strategy,
                 ap_method=evaluation.ap_method,
-                skip_cohen_kappa=evaluation.skip_cohen_kappa,
+                skip_cohen_kappa=True,
                 output_dir=destination,
                 suffix=split,
                 methodology=evaluation.model_dump(mode="json"),
@@ -228,7 +224,7 @@ def compute_metrics(
                 workbook_path,
                 evaluated,
                 methodology={
-                    **evaluation.model_dump(mode="json"),
+                    **evaluation.methodology(),
                     "calibration_split": calibration_split,
                     "evaluated_splits": requested,
                     "test_calibration": False,

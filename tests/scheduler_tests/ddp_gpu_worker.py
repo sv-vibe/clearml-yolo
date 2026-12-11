@@ -207,7 +207,7 @@ def _prepare(root: Path, request: dict[str, Any]) -> None:
             "val": True,
             "save": True,
         },
-        "ultralytics_predict": {"imgsz": 64, "batch": 2, "verbose": False},
+        "ultralytics_predict": {"imgsz": 64, "batch": 2},
     }
     directory = root / "config"
     directory.mkdir()
