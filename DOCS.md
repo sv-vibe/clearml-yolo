@@ -64,7 +64,7 @@ What the installed commands do: defaults, accepted and rejected settings, file f
 - Order: read CSVs, assign `source_row_id`/`object_id`; validate splits and names; dedupe GT only with `preprocess=true`; geometry filter in memory (reasons `missing`, `nonnumeric`, `nonfinite`, `reversed_corners`, `zero_area`); optional pred preprocessing. Prediction-only classes count as FP. The FiftyOne aggregate labels `micro avg`, `macro avg` and `weighted avg` are reserved class names.
 - Fixed-threshold TP/FP/FN/confusion use prepared predictions; AP and PR use geometry-valid predictions before preprocessing.
 - Convert prediction confidence to NumPy float32 before scientific processing. Validate the converted score as finite and in [0, 1]. NMS keeps the first occurrence when scores round to the same float32 value. Source evidence retains the input confidence and row ID.
-- Reconstructed AP50 per class must equal the library's AP50 or evaluation fails. The pinned digital-metrics release reports precision and its interval as zero when a class has no predictions (TP + FP = 0). Its dashboard therefore shows perebrak as one and includes zero precision in macro averages. The paired comparison reports this precision as unavailable. Thresholds are written to `metrics_best_confidences_val.csv` (17 significant digits).
+- Reconstructed AP50 per class must equal the library's AP50 or evaluation fails. When a class has no predictions (TP + FP = 0), digital-metrics reports precision, its Wilson interval and perebrak as unavailable. The dashboard and FiftyOne report use the upstream rates. Macro averages exclude classes for which the corresponding metric is undefined. Thresholds are written to `metrics_best_confidences_val.csv` (17 significant digits).
 - Per split: `full_dashboard_<split>.xlsx`, `метрики_дтрк_<split>.xlsx`, `matrix_<split>.xlsx`, four CI plots, `evaluation_<split>.json`, `metrics_evaluation_<split>.xlsx` plus sibling CSVs. Row statuses `TP`, `FP`, `FN`, `background`, `filtered`, `excluded`, `not_evaluated`.
 - Computation errors fail standalone commands but become a warning completion inside a pipeline whose training succeeded; invalid geometry alone never fails.
 
@@ -157,7 +157,7 @@ Structured report callers pass two per-model metrics tables and both model ident
 ## Installation and dependencies
 
 - The distribution is `cy-training-pipelines` (import packages `clearml_yolo` and `cy_queue`). Code that reads its own installed version asks for that name; persisted keys such as `clearml_yolo_version` and the batch-profile key `clearml-yolo` keep their historical spelling.
-- `digital-metrics==0.12.1` and `digital-report-generator==0.7.3` (module `report_generator`) are exact PyPI pins; PyPI rejects direct references, so no runtime dependency may be a Git URL.
+- `digital-metrics==0.12.2` and `digital-report-generator==0.7.3` (module `report_generator`) are exact PyPI pins; PyPI rejects direct references, so no runtime dependency may be a Git URL.
 - `detection-dataset-contract==1.0.2` comes from PyPI; the lock records its wheel and sdist hashes.
 - Linux process supervision requires pidfds. Experiment publication requires ClearML remote storage. CY installs no dependencies at runtime.
 
