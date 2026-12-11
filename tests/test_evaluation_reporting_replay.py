@@ -146,7 +146,16 @@ def test_metrics_calibration_lineage_and_pr(
         model_label=PROTOCOL["models"]["candidate"]["label"],
         deps=workflow_dependencies,
     )
-    _assert_evaluation_workbook(result.output_dir / "metrics_evaluation_test.xlsx")
+    metrics_workbook = result.output_dir / "metrics_evaluation_test.xlsx"
+    _assert_evaluation_workbook(metrics_workbook)
+    classes = pd.read_excel(metrics_workbook, sheet_name="per_class", index_col="class_name")
+    rates = classes.loc[["silent", "unused"], ["precision", "recall"]]
+    np.testing.assert_array_equal(rates.to_numpy(dtype=float), [[np.nan, 0.0], [0.0, np.nan]])
+    summary = pd.read_excel(metrics_workbook, sheet_name="summary").iloc[0]
+    # Four classes contribute precision, six recall, and three have both rates defined.
+    assert summary[["mean_precision", "mean_recall", "mean_f1_score"]].tolist() == pytest.approx(
+        [3 / 4, 11 / 24, 20 / 21]
+    )
     payload = json.loads(result.evaluations["test"].read_text())
     assert payload["schema_version"] == 1
     assert payload["image_names"] == ["a.png", "b.png", "c.png", "d.png", "empty.png"]
@@ -232,14 +241,12 @@ def _assert_evaluation_workbook(path: Path) -> None:
                     assert (cell.value, cell.data_type) == ("=part", "s"), (path.name, sheet, coordinate, data_only)
         finally:
             workbook.close()
-    # Independently derived from the verified CY 0.53.3 metrics workbook by round-tripping
-    # only per_class!F2:F3 (0.65 and 0.6) through float32 and Excel serialization.
-    digests = json.loads((FIXTURE / "workbooks-float32-confidence.json").read_text(encoding="utf-8"))
-    assert _workbook_digest(path) == digests.get(path.name, expected["sha256"])
+    digests = json.loads((FIXTURE / "workbooks-defined-rates.json").read_text(encoding="utf-8"))
+    assert _workbook_digest(path) == digests["evaluation"][path.name]
 
 
 def _assert_reports(memory: Path, replay: Path) -> None:
-    expected = json.loads((FIXTURE / "workbooks.json").read_text(encoding="utf-8"))
+    expected = json.loads((FIXTURE / "workbooks-defined-rates.json").read_text(encoding="utf-8"))
     for route, path in [("memory", memory), ("replay", replay)]:
         assert _workbook_digest(path) == expected[route][path.name]
         workbook = load_workbook(path)

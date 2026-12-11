@@ -117,7 +117,9 @@ def test_rendered_metrics_preserve_every_backend_value(tmp_path: Path) -> None:
         {"cat": threshold},
     )
     compute_map(gt, scored, upstream_metrics, ["a"], method="interp", strategy="iou_prior")
-    assert computed.metrics["cat"].model_dump() == upstream_metrics["cat"].model_dump()
+    assert computed.metrics["cat"].model_dump() == pytest.approx(
+        upstream_metrics["cat"].model_dump(), rel=0, abs=0, nan_ok=True
+    )
     computed = replace(
         computed,
         training_counts={"cat": 12},
@@ -148,7 +150,8 @@ def test_rendered_metrics_preserve_every_backend_value(tmp_path: Path) -> None:
     assert all(path.is_file() for path in evaluated.plot_paths.values())
     per_class, summary = summarize_evaluation(evaluated.metrics)
     assert per_class.loc["cat", "confidence"] == threshold
-    assert summary["mean_precision"] == summary["mean_recall"] == 0.0
+    assert math.isnan(summary["mean_precision"])
+    assert summary["mean_recall"] == 0.0
 
 
 def test_summary_matrix_keeps_na_like_labels_and_integer_counts(tmp_path: Path) -> None:
