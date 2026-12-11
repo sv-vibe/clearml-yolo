@@ -1,10 +1,4 @@
-"""Shared inert declarations for utility command parsing and Russian help reference.
-
-Parser construction neither initializes runtime environments nor invokes applications.
-The original English argparse text remains stable; Russian semantics are separate metadata.
-"""
-
-# ruff: noqa: RUF001 -- Public configuration documentation is intentionally Russian.
+"""Inert declarations for utility command parsing and help."""
 
 import argparse
 import math
@@ -18,8 +12,6 @@ from typing import Any, Protocol, override
 class OptionDeclaration:
     flags: tuple[str, ...]
     kwargs: dict[str, Any]
-    description: str
-    examples: tuple[str, ...]
 
 
 def integer_list(value: str) -> tuple[int, ...]:
@@ -62,8 +54,6 @@ def unit_fraction(value: str) -> float:
 _HELP = OptionDeclaration(
     ("-h", "--help"),
     {"action": "help", "default": argparse.SUPPRESS, "help": "show this help message and exit"},
-    "Показать справку команды и завершить работу без её выполнения.",
-    ("--help",),
 )
 
 OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
@@ -72,8 +62,6 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
         OptionDeclaration(
             ("directory",),
             {"help": "directory for example YAML configurations"},
-            "Каталог с примерами YAML или кэш изображений; назначение определяется командой.",
-            ("configs",),
         ),
         OptionDeclaration(
             ("--command",),
@@ -92,20 +80,14 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "default": "cy",
                 "help": "execution command to configure (default: cy)",
             },
-            "Команда CY, для которой создаётся редактируемое дерево YAML.",
-            ("--command cy-train",),
         ),
         OptionDeclaration(
             ("--force",),
             {"action": "store_true", "help": "overwrite existing example files"},
-            "Разрешить замену уже существующих файлов примеров.",
-            ("--force",),
         ),
         OptionDeclaration(
             ("--model",),
             {"help": "model preset (default: ultralytics; Faster R-CNN for cy-export)"},
-            "Пресет модели backend/preset; по умолчанию Ultralytics, для экспорта — Faster R-CNN.",
-            ("--model rfdetr/small",),
         ),
     ),
     "cy-dedup": (
@@ -117,8 +99,6 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "type": Path,
                 "help": ("cache to scan (default: CY_HOME/.cache or .cache in the current directory)"),
             },
-            "Каталог с примерами YAML или кэш изображений; назначение определяется командой.",
-            ("configs",),
         ),
         OptionDeclaration(
             ("--dry-run",),
@@ -126,8 +106,6 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "action": "store_true",
                 "help": "report duplicate candidates without creating or replacing files",
             },
-            "Показать кандидатов на дедупликацию без создания и замены файлов.",
-            ("--dry-run",),
         ),
     ),
     "cy-batch-estimate": (
@@ -138,32 +116,22 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "action": "store_true",
                 "help": "list editable table coverage and known capacity failures; no GPU needed",
             },
-            "Показать покрытие редактируемой таблицы и известные неудачные измерения; GPU не требуется.",
-            ("--list", "--list --models yolo11n,rfdetr/small"),
         ),
         OptionDeclaration(
             ("--imgsz",),
             {"type": positive_int, "help": "nominal square training resolution; required unless --list"},
-            "Положительное квадратное разрешение измерения; обязательно, кроме режима --list.",
-            ("--imgsz 640",),
         ),
         OptionDeclaration(
             ("--objects-per-image",),
             {"type": positive_int, "default": 300, "help": "synthetic objects (default: 300)"},
-            "Количество синтетических объектов на изображение для измерения памяти.",
-            ("--objects-per-image 300",),
         ),
         OptionDeclaration(
             ("--models",),
             {"help": "comma-separated models to measure freshly; default: fill missing entries for all"},
-            ("Модели через запятую для нового измерения; без параметра заполняются пропуски таблицы."),
-            ("--models rfdetr/small",),
         ),
         OptionDeclaration(
             ("--devices",),
             {"type": integer_list, "help": "ordered logical visible CUDA indexes; default: all"},
-            "Уникальные неотрицательные логические индексы видимых CUDA-устройств через запятую.",
-            ("--devices 0,1",),
         ),
         OptionDeclaration(
             ("--gpu-counts",),
@@ -171,8 +139,6 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "type": integer_list,
                 "help": ("report recommendations for first N selected GPUs; no extra searches; default: 1..all"),
             },
-            ("Положительное количество первых выбранных GPU для экстраполяции; отдельные поиски не запускаются."),
-            ("--gpu-counts 1,2",),
         ),
         OptionDeclaration(
             ("--jobs",),
@@ -180,8 +146,6 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "type": positive_int,
                 "help": "maximum concurrent single-GPU searches; default: available selected GPUs",
             },
-            "Положительный предел одновременных поисков; по умолчанию используются свободные выбранные GPU.",
-            ("--jobs 1",),
         ),
         OptionDeclaration(
             ("--force",),
@@ -189,15 +153,10 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "action": "store_true",
                 "help": ("allow unattributed GPU activity; retain telemetry and foreign-process checks"),
             },
-            "Разрешить неатрибутированную активность GPU с сохранением проверок телеметрии "
-            "и посторонних вычислительных процессов.",
-            ("--force",),
         ),
         OptionDeclaration(
             ("--refresh",),
             {"action": "store_true", "help": "remeasure all selected combinations"},
-            "Повторно измерить все выбранные сочетания модели, разрешения и GPU.",
-            ("--refresh",),
         ),
         OptionDeclaration(
             ("--memory-budget",),
@@ -206,8 +165,6 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "default": 0.9,
                 "help": "fraction of each GPU's total memory (default: 0.9)",
             },
-            "Доля полной памяти GPU, доступная измеряемому запуску, строго больше 0 и не больше 1.",
-            ("--memory-budget 0.9",),
         ),
         OptionDeclaration(
             ("--search-limit",),
@@ -216,14 +173,10 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "default": 1024,
                 "help": ("per-GPU search ceiling (default: 1024); extrapolated global batches may exceed it"),
             },
-            ("Положительный верхний предел поиска пакета на одном GPU; экстраполированные пакеты могут быть больше."),
-            ("--search-limit 1024",),
         ),
         OptionDeclaration(
             ("--trial-timeout",),
             {"type": positive_float, "default": 300, "help": "seconds per fresh trial group (default: 300)"},
-            "Положительный таймаут одной свежей группы проб в секундах.",
-            ("--trial-timeout 300",),
         ),
     ),
     "cy-download-weights": (_HELP,),
@@ -235,8 +188,6 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
                 "action": "store_true",
                 "help": "print the pointer to paste into a project's AGENTS.md instead of the page list",
             },
-            "Вместо списка страниц вывести указатель на документацию для файла AGENTS.md проекта.",
-            ("--agents-md",),
         ),
     ),
 }
