@@ -1,6 +1,25 @@
 # CHANGELOG
 
 
+## v0.58.4 (2026-12-11)
+
+### Bug Fixes
+
+- **identity**: Bind profiles and queue snapshots to installed version
+  ([#299](https://github.com/sv-vibe/clearml-yolo/pull/299),
+  [`80ee447`](https://github.com/sv-vibe/clearml-yolo/commit/80ee4470dcea6e41ef40fd343cb32b8f161f77cf))
+
+- **queue**: Identify saved profiles by installed package version (#284)
+  ([#299](https://github.com/sv-vibe/clearml-yolo/pull/299),
+  [`80ee447`](https://github.com/sv-vibe/clearml-yolo/commit/80ee4470dcea6e41ef40fd343cb32b8f161f77cf))
+
+### Testing
+
+- **identity**: Compare versions against a stable package environment
+  ([#299](https://github.com/sv-vibe/clearml-yolo/pull/299),
+  [`80ee447`](https://github.com/sv-vibe/clearml-yolo/commit/80ee4470dcea6e41ef40fd343cb32b8f161f77cf))
+
+
 ## v0.58.3 (2026-12-11)
 
 ### Performance Improvements
