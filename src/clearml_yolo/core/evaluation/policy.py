@@ -1,9 +1,18 @@
 """Pure class vocabulary, threshold and split-membership rules."""
 
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 import pandas as pd
+
+
+def validate_report_classes(classes: Iterable[str]) -> None:
+    """Reject dataset labels that collide with the native FiftyOne report aggregates."""
+    for name in classes:
+        if name in {"micro avg", "macro avg", "weighted avg"}:
+            raise ValueError(
+                f"Class {name!r} is reserved for an evaluation aggregate. Rename the class before evaluation."
+            )
 
 
 def validate_thresholds(thresholds: Mapping[str, float | int], required_classes: list[str]) -> dict[str, float]:
