@@ -37,16 +37,27 @@ def verification_cases() -> tuple[tuple[int, int, int], ...]:
     return endpoints + interiors
 
 
-def _corpus(request: ExportRequest, destination: Path) -> tuple[list[ImageRecord], Path]:
+def _source_stamp(path: Path) -> tuple[int, int, int]:
+    state = path.stat()
+    return state.st_dev, state.st_ino, state.st_ctime_ns
+
+
+def _corpus(
+    request: ExportRequest, destination: Path, *, source_stamps: dict[Path, tuple[int, int, int]] | None = None
+) -> tuple[list[ImageRecord], Path]:
     destination = write_path(destination)
     if request.ground_truth is None:
         raise ValueError("Verification requires labeled ground truth")
+    if source_stamps is not None:
+        source_stamps[request.ground_truth] = _source_stamp(request.ground_truth)
     records = validate_ground_truth(request.ground_truth, required_splits=(request.split,), require_training=False)
     if records.errors:
         raise ValueError("Export quality corpus contains invalid boxes; correct them before verification")
     images = [image for image in records.images if image.split == request.split]
     if not images or not any(image.boxes for image in images):
         raise ValueError("Export quality corpus requires images with labeled foreground objects")
+    if source_stamps is not None:
+        source_stamps.update((image.path, _source_stamp(image.path)) for image in images)
     manifest = write_path(destination / "corpus.json")
     manifest.write_text(
         json.dumps(
@@ -72,8 +83,17 @@ def _read_image(image: ImageRecord) -> NDArray[np.uint8]:
     return pixels
 
 
-def _verify_corpus(request: ExportRequest, manifest: Path) -> None:
-    """Fail if any source bytes changed while the fixed-corpus run was in progress."""
+def _verify_corpus(
+    request: ExportRequest,
+    manifest: Path,
+    source_stamps: dict[Path, tuple[int, int, int]] | None = None,
+) -> None:
+    if source_stamps is not None:
+        for path, stamp in source_stamps.items():
+            if _source_stamp(path) != stamp:
+                raise ValueError(f"Quality corpus input changed during verification: {path}")
+        return
+    # An independently opened manifest has no trusted in-process file stamps.
     recorded = json.loads(manifest.read_text(encoding="utf-8"))
     if request.ground_truth is None or sha256(request.ground_truth) != recorded["ground_truth_sha256"]:
         raise ValueError("Quality ground truth changed during verification")
@@ -241,7 +261,8 @@ def verify_engine(
 
     if request.engine is None or request.weights is None:
         raise ValueError("Verification requires an engine and native checkpoint")
-    images, manifest = _corpus(request, destination)
+    source_stamps: dict[Path, tuple[int, int, int]] = {}
+    images, manifest = _corpus(request, destination, source_stamps=source_stamps)
     if artifact_ready is not None:
         artifact_ready("export_corpus", manifest)
     evaluator = evaluator_identity()
@@ -300,7 +321,7 @@ def verify_engine(
             evidence["cases"].append(_case(images, metadata, runner, detector, device, case))
             report_path.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
         evidence["rejections"] = _rejections(runner)
-        _verify_corpus(request, manifest)
+        _verify_corpus(request, manifest, source_stamps)
         evidence["corpus_unchanged"] = True
         evidence["passed"] = all(
             value["quality_passed"] and value["preprocessing_passed"] for value in evidence["cases"]
