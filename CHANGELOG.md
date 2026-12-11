@@ -1,6 +1,31 @@
 # CHANGELOG
 
 
+## v0.57.3 (2026-12-11)
+
+### Bug Fixes
+
+- **report**: Check destination containment before inspecting dashboards
+  ([#301](https://github.com/sv-vibe/clearml-yolo/pull/301),
+  [`0667a5f`](https://github.com/sv-vibe/clearml-yolo/commit/0667a5fad7736f2e860c8b0d78359f983756dc9f))
+
+- **report**: Delegate empty dashboard validation to the reader
+  ([#301](https://github.com/sv-vibe/clearml-yolo/pull/301),
+  [`0667a5f`](https://github.com/sv-vibe/clearml-yolo/commit/0667a5fad7736f2e860c8b0d78359f983756dc9f))
+
+- **report**: Distinguish a counted class from legacy summary rows
+  ([#301](https://github.com/sv-vibe/clearml-yolo/pull/301),
+  [`0667a5f`](https://github.com/sv-vibe/clearml-yolo/commit/0667a5fad7736f2e860c8b0d78359f983756dc9f))
+
+- **report**: Distinguish reserved class labels from historical average rows (#289)
+  ([#301](https://github.com/sv-vibe/clearml-yolo/pull/301),
+  [`0667a5f`](https://github.com/sv-vibe/clearml-yolo/commit/0667a5fad7736f2e860c8b0d78359f983756dc9f))
+
+- **report**: Reject reserved labels in structured and historical class rows
+  ([#301](https://github.com/sv-vibe/clearml-yolo/pull/301),
+  [`0667a5f`](https://github.com/sv-vibe/clearml-yolo/commit/0667a5fad7736f2e860c8b0d78359f983756dc9f))
+
+
 ## v0.57.2 (2026-12-11)
 
 ### Bug Fixes
