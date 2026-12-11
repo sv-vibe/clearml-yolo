@@ -159,7 +159,7 @@ Batch profiles bind code identity to the installed `cy-training-pipelines` versi
 ## Installation and dependencies
 
 - The distribution is `cy-training-pipelines` (import packages `clearml_yolo` and `cy_queue`). Code that reads its own installed version asks for that name; persisted keys such as `clearml_yolo_version` and the batch-profile key `clearml-yolo` keep their historical spelling.
-- `digital-metrics==0.12.2` and `digital-report-generator==0.7.3` (module `report_generator`) are exact PyPI pins; PyPI rejects direct references, so no runtime dependency may be a Git URL.
+- `digital-metrics==0.12.3` and `digital-report-generator==0.7.3` (module `report_generator`) are exact PyPI pins; PyPI rejects direct references, so no runtime dependency may be a Git URL.
 - `detection-dataset-contract==1.0.2` comes from PyPI; the lock records its wheel and sdist hashes.
 - Linux process supervision requires pidfds. Experiment publication requires ClearML remote storage. CY installs no dependencies at runtime.
 

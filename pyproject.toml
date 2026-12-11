@@ -63,7 +63,7 @@ dependencies = [
     "detection-dataset-contract==1.0.2",
     "textual>=0.89.0",
     "nvidia-ml-py>=12.535.77",
-    "digital-metrics==0.12.2",
+    "digital-metrics==0.12.3",
     "digital-report-generator==0.7.3",
     "names-generator>=0.4.0,<0.5",
 ]
