@@ -163,6 +163,11 @@ class TrainingProfile(_Record):
 
     @model_validator(mode="after")
     def unique_configuration(self) -> Self:
+        if self.implementation_revision.startswith("batch-v1:"):
+            raise ValueError(
+                f"Batch profile {self.implementation_revision!r} uses a legacy source hash. "
+                "Regenerate the profile with cy-batch-estimate using the installed cy-training-pipelines version."
+            )
         if len(set(self.optimizers)) != len(self.optimizers):
             raise ValueError("Optimizer paths must be unique")
         identities = [gpu.uuid for gpu in self.gpus if gpu.uuid is not None]

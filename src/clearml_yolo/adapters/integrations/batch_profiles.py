@@ -4,7 +4,7 @@ A profile identifies everything that changes memory use: architecture, nominal a
 effective input shape (native multiscale included), precision, compilation, optimizer paths
 (YOLO ``optimizer=auto`` measures both ``AdamW`` and ``MuSGD``), accumulation, EMA, a digest
 of the training recipe plus any custom augmentation snapshot, installed dependency, CUDA
-library and compiler versions, and a digest of the editable implementation sources. Settings
+library and compiler versions, and the installed CY distribution version. Settings
 that do not change memory use (routing, epochs, workers, logging) and resolved default asset
 paths are left out so they do not split measurements.
 
@@ -17,7 +17,6 @@ import importlib.metadata
 import json
 import math
 import platform
-from pathlib import Path
 from typing import Any
 
 from clearml_yolo.adapters.assets.execution import prepare_model_assets
@@ -34,25 +33,8 @@ def _digest(value: object) -> str:
 
 
 def _implementation() -> str:
-    """Editable source changes invalidate measurements before a version is released."""
-    root = Path(__file__).resolve().parents[2]
-    digest = hashlib.sha256()
-    for folder in (
-        "core",
-        "adapters/augmentation",
-        "adapters/yolo",
-        "adapters/deim",
-        "adapters/rfdetr",
-        "adapters/fcos",
-        "adapters/fasterrcnn",
-        "adapters/torchvision",
-        "adapters/integrations",
-        "adapters/runtime",
-    ):
-        for path in sorted((root / folder).glob("*.py")):
-            digest.update(str(path.relative_to(root)).encode())
-            digest.update(path.read_bytes())
-    return "batch-v1:" + digest.hexdigest()
+    """Identify the implementation by its owning distribution release."""
+    return "cy-training-pipelines:" + importlib.metadata.version("cy-training-pipelines")
 
 
 def _versions(backend: str, *, custom: bool = False) -> dict[str, str]:
