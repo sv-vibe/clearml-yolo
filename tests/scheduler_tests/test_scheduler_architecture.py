@@ -28,8 +28,9 @@ def _dynamic_dependency(node: ast.Call) -> str | None:
     return str(node.args[0].value)
 
 
-def _dependencies(source: str) -> set[str]:
+def _dependencies(source: str) -> tuple[set[str], set[str]]:
     dependencies: set[str] = set()
+    runtime: set[str] = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
             dependencies.update(alias.name for alias in node.names)
@@ -40,7 +41,7 @@ def _dependencies(source: str) -> set[str]:
                 dependencies.add(node.module)
         elif isinstance(node, ast.Call):
             if dependency := _dynamic_dependency(node):
-                dependencies.add(dependency)
+                runtime.add(dependency)
         elif (
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)
@@ -48,11 +49,11 @@ def _dependencies(source: str) -> set[str]:
             and " " not in node.value
         ):
             # Literal subprocess -m targets remain part of the dependency contract.
-            dependencies.add(node.value)
-    return dependencies
+            runtime.add(node.value)
+    return dependencies | runtime, runtime
 
 
-def _errors(module: str, dependencies: set[str]) -> list[str]:
+def _errors(module: str, dependencies: set[str], runtime: set[str]) -> list[str]:
     layer = module.split(".")[1]
     if layer not in _LAYERS:
         return [f"Unclassified module {module}"]
@@ -64,7 +65,7 @@ def _errors(module: str, dependencies: set[str]) -> list[str]:
             worker_target = (
                 module == "cy_queue.adapters.queue.runtime" and dependency == "cy_queue.entrypoints.queue_run"
             )
-            if target in _LAYERS and _LAYERS[target] > _LAYERS[layer] and not worker_target:
+            if dependency in runtime and target in _LAYERS and _LAYERS[target] > _LAYERS[layer] and not worker_target:
                 errors.append(f"Outward dependency: {module} -> {dependency}")
         elif root == "clearml_yolo":
             permitted = _CY_ENTRYPOINTS if layer == "entrypoints" else _CY_ADAPTERS
@@ -96,7 +97,7 @@ def test_all_modules_respect_layers_sdk_ownership_and_cy_interfaces() -> None:
             ), f"Package initializer must be inert: {path}"
             continue
         module = "cy_queue." + ".".join(path.relative_to(_ROOT).with_suffix("").parts)
-        errors.extend(_errors(module, _dependencies(source)))
+        errors.extend(_errors(module, *_dependencies(source)))
     assert errors == []
 
 

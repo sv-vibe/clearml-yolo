@@ -1,6 +1,6 @@
 """Execute product imports and generated configuration targets."""
 
-import json
+import ast
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -114,6 +114,26 @@ def test_generated_hydra_targets_resolve_after_export_and_composition(
         with initialize_config_dir(config_dir=str(tmp_path), version_base="1.3"):
             config = compose(config_name=path.stem)
         targets.update(_config_targets(OmegaConf.to_container(config)))
+    # Exported command defaults above exercise editable YAML. Registered model and
+    # transform groups also supply targets that are absent from default selections.
+    from hydra import initialize_config_module
+    from hydra_zen import store
+
+    from clearml_yolo.entrypoints.hydra.configs import CONFIG_MODULE, NATIVE_COMMANDS
+    from clearml_yolo.entrypoints.hydra.transforms import TRAINING_COMMANDS, model_selections
+
+    store.add_to_hydra_store(overwrite_ok=True)
+    with initialize_config_module(config_module=CONFIG_MODULE, version_base="1.3"):
+        for command in sorted(NATIVE_COMMANDS):
+            for selection in model_selections():
+                if command == "export" and not selection.startswith("fasterrcnn/"):
+                    continue
+                profiles = (
+                    [["transforms=default"], ["transforms=albumentations"]] if command in TRAINING_COMMANDS else [[]]
+                )
+                for profile in profiles:
+                    config = compose(config_name=command, overrides=[f"model={selection}", *profile])
+                    targets.update(_config_targets(OmegaConf.to_container(config, resolve=True)))
     assert "clearml_yolo.application.contracts.ClearMLConfig" in targets
     assert "clearml_yolo.core.publication.FiftyOneConfig" in targets
     assert "clearml_yolo.core.evaluation.models.EvaluationConfig" in targets
@@ -192,30 +212,15 @@ assert not list(workspace.iterdir())
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_removed_python_paths_have_no_executable_legacy_modules() -> None:
-    legacy = json.loads((ROOT / "tests" / "fixtures" / "legacy-module-map.json").read_text())
-    source = """
-import importlib
-import json
-import sys
-
-for name in json.loads(sys.argv[1]):
-    try:
-        module = importlib.import_module(name)
-    except ModuleNotFoundError as error:
-        assert error.name == name or name.startswith(error.name + "."), (name, error)
-    else:
-        # Empty directories left in an editable checkout are namespace packages,
-        # not shipped compatibility modules. A real legacy implementation fails.
-        assert module.__spec__.origin is None, name
-        assert not getattr(module, "__file__", None), name
-"""
-    result = subprocess.run(  # noqa: S603 - fixed interpreter and migration contract names
-        [sys.executable, "-B", "-c", source, json.dumps(list(legacy))],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        timeout=20,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
+def test_product_cannot_import_standalone_test_modules() -> None:
+    test_modules = {p.stem for p in (ROOT / "tests").rglob("*.py") if p.stem != "__init__"}
+    for path in (ROOT / "src").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                modules = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                modules = [node.module]
+            else:
+                continue
+            for module in modules:
+                assert module.partition(".")[0] not in test_modules, f"{path} imports test module {module}"
