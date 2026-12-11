@@ -28,6 +28,7 @@ from clearml_yolo.application.contracts import (
     ImageNameMode,
     ModelRef,
     PairedDashboards,
+    PredictionProvenance,
     PreparedDataset,
     ResolvedGroundTruth,
     ScoredResolution,
@@ -472,6 +473,8 @@ class TrackingSession(Protocol):  # noqa: PLR0904
     def file_digest(self, path: Path) -> str: ...
 
     def init_task(self, config: ClearMLConfig, stage: str) -> TaskHandle | None: ...
+
+    def prediction_provenance(self, predictions: Path) -> PredictionProvenance: ...
 
     def prediction_checkpoint_hash(self, predictions: Path) -> str | None: ...
 

@@ -384,3 +384,37 @@ def test_raw_publication_preserves_literal_names_and_labels_and_assigns_media_sp
     assert predicted.source_row_id.tolist() == ["pred:0", "pred:1"]
     assert set(predicted.evaluation_status) == {"not_evaluated"}
     assert predicted.is_below_threshold.isna().all()
+
+
+def test_operation_reuses_verified_prediction_provenance(
+    owner: tuple[type[Any], FakeTask], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    predictions = tmp_path / "predictions.csv"
+    predictions.write_text("confidence\n0.5\n")
+    checkpoint = tmp_path / "weights.pt"
+    checkpoint.write_bytes(b"checkpoint")
+    reads = []
+    digest = results.file_digest
+
+    def counted(path: Path) -> str:
+        reads.append(path)
+        return digest(path)
+
+    monkeypatch.setattr(results, "file_digest", counted)
+    with invocation(ClearMLConfig(), "pipeline"):
+        expected = results.write_prediction_provenance(predictions, checkpoint, prediction_image_name="stem")
+        assert results.prediction_checkpoint_hash(predictions) == expected
+        assert results.prediction_image_name(predictions) == "stem"
+        assert results.prediction_model_identity(predictions) is None
+        assert reads.count(predictions) == 1
+        new = tmp_path / "replacement.csv"
+        new.write_text("confidence\n0.7\n")
+        new.replace(predictions)
+        with pytest.raises(ValueError, match="CSV bytes"):
+            results.prediction_provenance(predictions)
+        assert reads.count(predictions) == 2
+        results.write_prediction_provenance(predictions, checkpoint, prediction_image_name="stem")
+        assert results.prediction_checkpoint_hash(predictions) == expected
+        assert reads.count(predictions) == 2
+    assert results.prediction_checkpoint_hash(predictions) == expected
+    assert reads.count(predictions) == 3  # independent consumption verifies bytes again

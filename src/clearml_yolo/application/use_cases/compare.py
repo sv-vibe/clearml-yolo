@@ -347,9 +347,10 @@ def _validate_cached_identity(
     predictions: Path, weights: Path, identity: ModelIdentity | None, *, deps: WorkflowDependencies
 ) -> None:
     """Reject stale source metadata before cached bytes can be reused or rebound."""
-    validate_evaluation_image_name(deps.tracking.prediction_image_name(predictions))
-    previous = deps.tracking.prediction_model_identity(predictions)
-    checkpoint_hash = deps.tracking.prediction_checkpoint_hash(predictions)
+    provenance = deps.tracking.prediction_provenance(predictions)
+    validate_evaluation_image_name(provenance.image_name)
+    previous = provenance.model_identity
+    checkpoint_hash = provenance.checkpoint_sha256
     if checkpoint_hash is not None and checkpoint_hash != deps.tracking.file_digest(weights):
         raise ValueError("Cached prediction provenance refers to a different checkpoint")
     if previous is not None and previous != identity:

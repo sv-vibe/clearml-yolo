@@ -31,6 +31,13 @@ PREDICTION_COLUMNS = [
 
 
 @dataclass(frozen=True)
+class PredictionProvenance:
+    checkpoint_sha256: str | None = None
+    model_identity: ModelIdentity | None = None
+    image_name: ImageNameMode | None = None
+
+
+@dataclass(frozen=True)
 class GroundTruthRead:
     """Original source rows and a row-aligned execution view with resolved media paths."""
 
