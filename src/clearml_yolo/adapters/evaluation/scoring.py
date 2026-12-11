@@ -48,6 +48,7 @@ from clearml_yolo.core.evaluation.payload import (
 )
 from clearml_yolo.core.evaluation.policy import (
     validate_prediction_identity,
+    validate_report_classes,
     validate_split_membership,
     validate_thresholds,
 )
@@ -306,6 +307,8 @@ def prepare_frames(ground_truth: pd.DataFrame, predictions: pd.DataFrame, config
     validate_split_membership(ground_truth)
     if not REQUIRED_COLS_PREDS.issubset(predictions) or not REQUIRED_COLS_GT.issubset(ground_truth):
         validate_dataframes(predictions, ground_truth)
+    for frame in (ground_truth, predictions):
+        validate_report_classes(frame["instance_label"].dropna().unique())
     prepared = dm.prepare_evaluation(
         ground_truth,
         predictions,
@@ -535,6 +538,7 @@ def compute_prepared_evaluation(
     model_identity: ModelIdentity | None = None,
 ) -> ComputedEvaluation:
     """Compute a split at frozen thresholds without rendering or writing outputs."""
+    validate_report_classes(classes)
     EvaluationConfig.model_validate(
         {
             "iou_threshold": iou_threshold,

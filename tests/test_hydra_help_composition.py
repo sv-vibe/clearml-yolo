@@ -35,10 +35,13 @@ _MODEL_GROUPS = [
 
 @pytest.fixture
 def hydra_store() -> Iterator[ConfigStore]:
-    store = ConfigStore.instance()
-    saved = store.repo["hydra"]["config.yaml"]
-    yield store
-    store.repo["hydra"]["config.yaml"] = saved
+    # Flush the deferred application registration before snapshotting it. A launch
+    # consumes that queue, so saving Hydra's built-in entry would lose CY's run dir.
+    store.add_to_hydra_store(overwrite_ok=True)
+    config_store = ConfigStore.instance()
+    saved = config_store.repo["hydra"]["config.yaml"]
+    yield config_store
+    config_store.repo["hydra"]["config.yaml"] = saved
     # A launched application leaves Hydra's process-wide singletons initialized.
     GlobalHydra.instance().clear()
     HydraConfig.instance().cfg = None

@@ -218,3 +218,14 @@ def test_selected_map_preserves_compensated_mean_duplicates_and_absent_classes(
     results = _results(native, payload)
     assert results.mAP(["cat", "dog", "dog", "dog", "absent", "unknown"]) == 0.25000000000000006
     assert results.mAP(["absent", "unknown"]) is None
+
+
+@pytest.mark.parametrize("name", ["micro avg", "macro avg", "weighted avg"])
+def test_saved_report_rejects_reserved_class(native: Any, payload: EvaluationPayload, name: str) -> None:
+    import json
+
+    historical = EvaluationPayload.model_validate_json(payload.model_dump_json().replace('"cat"', json.dumps(name)))
+    results = _results(native, historical)
+    for render in (results.report, results.print_report):
+        with pytest.raises(ValueError, match=name):
+            render(classes=["dog"])
