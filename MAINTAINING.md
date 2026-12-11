@@ -23,7 +23,9 @@ Install the three Git hooks with `uv run --locked prek install --hook-type pre-c
 - Review changed diagnostics and exclusion reasons when upgrading Ruff. Keep type-only imports under `TYPE_CHECKING` when their annotations are unevaluated. Pydantic model fields and Hydra structured configurations need their types at runtime.
 - A package-wide mypy missing-import exemption also masks missing submodules.
 - Vulture's 80% gate and 60% advisory audit do not establish reachability for framework members.
-- import-linter checks layers including function-local and type-only imports; standalone pytest module names are listed by hand.
+- import-linter checks layers including function-local and type-only imports; the architecture tests discover standalone test modules directly from the test tree. Static queue layers are enforced by import-linter. The scheduler architecture test checks literal dynamic imports and subprocess targets.
+
+Hydra declarations supply defaults for composition. The configuration tests exercise public overrides, generated targets and utility option parsing. Argparse options retain their flags, converters, defaults and English help for the installed CLIs. Public Pydantic field descriptions, examples and source/classification information are emitted by the JSON Schema API.
 
 ## Dependencies
 
