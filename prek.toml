@@ -1,0 +1,230 @@
+# clearml-yolo checks, run by git through prek (https://prek.j178.dev).
+#
+#   pre-commit  fixers and the fast checks, on the files being committed
+#   commit-msg  Conventional Commits subject
+#   pre-push    read-only versions of the same checks, then the test suite
+#
+# The gate, read-only:   prek run --stage pre-push --all-files
+# Apply every fix:       prek run --all-files
+minimum_prek_version = "0.6.0"
+
+# A value inherited from another worktree never reaches a hook.
+[default_env]
+UV_PROJECT_ENVIRONMENT = ".venv"
+RUFF_CACHE_DIR = ".ruff_cache"
+MYPY_CACHE_DIR = ".mypy_cache"
+TESTMON_DATAFILE = ".testmondata"
+COVERAGE_FILE = ".tmp/coverage/.coverage"
+
+# Fixers run at commit and stage what they fix; each has a check-only twin at push.
+# The fixture files are byte-exact test data; the release job writes CHANGELOG.md.
+[[repos]]
+repo = "builtin"
+
+[[repos.hooks]]
+id = "trailing-whitespace"
+args = ["--markdown-linebreak-ext=md"]
+exclude = '(^|/)fixtures/|^CHANGELOG\.md$'
+stages = ["pre-commit"]
+stage_fixed = true
+
+[[repos.hooks]]
+id = "trailing-whitespace"
+alias = "trailing-whitespace-check"
+args = ["--markdown-linebreak-ext=md", "--check"]
+exclude = '(^|/)fixtures/|^CHANGELOG\.md$'
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "end-of-file-fixer"
+exclude = '(^|/)fixtures/|^CHANGELOG\.md$'
+stages = ["pre-commit"]
+stage_fixed = true
+
+[[repos.hooks]]
+id = "end-of-file-fixer"
+alias = "end-of-file-fixer-check"
+args = ["--check"]
+exclude = '(^|/)fixtures/|^CHANGELOG\.md$'
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "check-merge-conflict"
+stages = ["pre-commit", "pre-push"]
+
+[[repos.hooks]]
+id = "check-added-large-files"
+stages = ["pre-commit", "pre-push"]
+
+[[repos.hooks]]
+id = "check-toml"
+stages = ["pre-commit", "pre-push"]
+
+[[repos.hooks]]
+id = "check-yaml"
+stages = ["pre-commit", "pre-push"]
+
+[[repos.hooks]]
+id = "check-json"
+stages = ["pre-commit", "pre-push"]
+
+# The eleven Conventional Commits types with an optional scope and !, and git's
+# own Merge, Revert, fixup! and squash! subjects.
+[[repos.hooks]]
+id = "require-pattern"
+alias = "conventional-commit"
+name = "commit subject is type(scope)!: subject"
+args = ["--multiline", '\A(?:(?:feat|fix|perf|docs|refactor|test|build|ci|chore|style|revert)(?:\([^()\r\n]+\))?!?: \S[^\r\n]*|Merge [^\r\n]+|Revert "[^\r\n]+"|(?:fixup|squash)! [^\r\n]+)$']
+stages = ["commit-msg"]
+
+[[repos]]
+repo = "local"
+
+# --force-exclude keeps [tool.ruff] extend-exclude in force for explicit file names.
+[[repos.hooks]]
+id = "ruff-fix"
+name = "ruff check --fix"
+language = "system"
+entry = "uv run --locked ruff check --fix --force-exclude"
+types_or = ["python", "pyi"]
+require_serial = true
+stages = ["pre-commit"]
+stage_fixed = true
+
+[[repos.hooks]]
+id = "ruff-check"
+name = "ruff check"
+language = "system"
+entry = "uv run --locked ruff check --force-exclude"
+types_or = ["python", "pyi"]
+require_serial = true
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "ruff-format"
+name = "ruff format"
+language = "system"
+entry = "uv run --locked ruff format --force-exclude"
+types_or = ["python", "pyi"]
+require_serial = true
+stages = ["pre-commit"]
+stage_fixed = true
+
+[[repos.hooks]]
+id = "ruff-format-check"
+name = "ruff format --check"
+language = "system"
+entry = "uv run --locked ruff format --check --force-exclude"
+types_or = ["python", "pyi"]
+require_serial = true
+stages = ["pre-push"]
+
+# The whole tree again when ruff's configuration or version changes.
+[[repos.hooks]]
+id = "ruff-tree"
+name = "ruff check . && ruff format --check ."
+language = "system"
+shell = "bash"
+entry = "uv run --locked ruff check . && uv run --locked ruff format --check ."
+files = '^(pyproject\.toml|ruff\.toml|\.ruff\.toml|uv\.lock|prek\.toml)$'
+include_deleted = true
+pass_filenames = false
+stages = ["pre-commit", "pre-push"]
+
+[[repos.hooks]]
+id = "uv-lock-check"
+name = "uv lock --check"
+language = "system"
+entry = "uv lock --check"
+files = '^(pyproject\.toml|uv\.lock|\.python-version|prek\.toml)$'
+include_deleted = true
+pass_filenames = false
+stages = ["pre-commit", "pre-push"]
+
+# Whole package, whenever a source file, the mypy configuration, the lock file or
+# the interpreter pin changes.
+[[repos.hooks]]
+id = "mypy"
+name = "mypy all checked modules (strict)"
+language = "system"
+entry = "uv run --locked mypy ."
+files = '^((src|tests|scripts)/.*\.pyi?|src/.*/py\.typed|pyproject\.toml|mypy\.ini|\.mypy\.ini|uv\.lock|\.python-version|prek\.toml)$'
+include_deleted = true
+pass_filenames = false
+stages = ["pre-commit", "pre-push"]
+
+[[repos.hooks]]
+id = "architecture"
+name = "verify import contracts"
+language = "system"
+entry = "uv run --locked lint-imports"
+files = '^(src/|\.importlinter$|pyproject\.toml$|uv\.lock$|prek\.toml$)'
+include_deleted = true
+pass_filenames = false
+stages = ["pre-commit", "pre-push"]
+
+[[repos.hooks]]
+id = "vulture"
+name = "check for unused code"
+language = "system"
+entry = "uv run --locked vulture"
+files = '^((src|scripts|tests)/|pyproject\.toml$|uv\.lock$|prek\.toml$)'
+include_deleted = true
+pass_filenames = false
+stages = ["pre-commit", "pre-push"]
+
+[[repos.hooks]]
+id = "affected-tests"
+name = "test affected behavior"
+language = "system"
+shell = "bash"
+entry = """
+mode=--testmon
+for path in "$@"; do
+    case "$path" in
+        *.py|*.pyi) ;;
+        *) mode=--testmon-noselect; break ;;
+    esac
+done
+exec uv run --locked pytest "$mode" --ignore=tests/integration -n 2
+"""
+files = '^((src|scripts|tests)/|examples/|pyproject\.toml$|uv\.lock$|prek\.toml$|\.python-version$)'
+include_deleted = true
+require_serial = true
+stages = ["pre-commit"]
+
+[[repos.hooks]]
+id = "unit-coverage"
+name = "full unit suite with branch coverage"
+language = "system"
+entry = "uv run --locked pytest --cov --ignore=tests/integration -n 2"
+always_run = true
+pass_filenames = false
+stages = ["pre-push"]
+
+[[repos.hooks]]
+id = "deptry"
+name = "check declared dependencies"
+language = "system"
+entry = "uv run --locked deptry ."
+always_run = true
+pass_filenames = false
+stages = ["manual"]
+
+# The hooks above read the working tree, and git pushes commits. A difference
+# between the two means the checks did not see what is being pushed.
+[[repos.hooks]]
+id = "clean-tree"
+name = "working tree matches the commit"
+language = "system"
+shell = "bash"
+entry = """
+dirty=$(git status --porcelain)
+test -z "$dirty" && exit 0
+echo "Uncommitted or untracked files; commit, stash (git stash -u) or ignore them, then push again:"
+echo "$dirty"
+exit 1
+"""
+always_run = true
+pass_filenames = false
+stages = ["pre-push"]

@@ -1,7 +1,7 @@
 name: PyPI
 
 on:
-  # scripts/release.py pushes each release tag with the deploy key, and such a push starts
+  # Python Semantic Release pushes each release tag with the deploy key, and such a push starts
   # workflows. The run uses this file as it is at the tagged commit.
   push:
     tags: ['v*']
@@ -53,7 +53,6 @@ jobs:
       - name: Check the files that will be uploaded
         run: |
           uvx 'twine==7.0.0' check --strict dist/*
-          bash scripts/check_wheel.sh dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
