@@ -38,8 +38,10 @@ def build_reports(
     config_path: str | Path | None,
 ) -> tuple[TrainingCountIssue, ...]:
     for path in dict.fromkeys((candidate, baseline)):
-        labels = read_dashboard(path, usecols=[0], dtype=object, keep_default_na=False).iloc[:, 0]
-        class_rows = [label for label in labels if isinstance(label, str) and label.strip()]
+        labels = read_dashboard(path, usecols=[0], dtype=object, keep_default_na=False)
+        if labels.empty:
+            continue
+        class_rows = [label for label in labels.iloc[:, 0] if isinstance(label, str) and label.strip()]
         # A historical average footer follows the class rows. A matching label
         # inside those rows is unambiguously a class, including with a later footer.
         if "Среднее" in class_rows[:-1]:
