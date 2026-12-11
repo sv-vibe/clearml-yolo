@@ -4,4 +4,6 @@ The pipeline and the individual experiment commands need to produce replayable r
 
 Contain writes beneath CY_HOME and retain process identity by PID and start time for cancellation. Local stdout, stderr, scalar and progress records survive failures. The full pipeline journals later stage failures after a usable training checkpoint, while standalone commands retain their strict exit behavior. Output Model publication uses SDK upload completion, task flush acknowledgement, owner association and a metadata readback containing the local checkpoint digest. A consumer validates checkpoint bytes when downloading the model. An uncertain delivery is recorded and an unconfirmed close prevents reuse in the process. This avoids launching a duplicate publication to repair an ambiguous acknowledgement.
 
+The controller hashes scientific inputs independently of the executable replay configuration. Cache policy version 2 omits host-local asset paths from parsed model asset records and keeps their identity fields. Opaque asset documents remain byte-sensitive. This change invalidates prior controller cache entries once.
+
 [Pipeline and skip behavior](../commands/cy.md) · [Publication and replay](../publication.md) · [Workspace and diagnostics](../workspace.md)
