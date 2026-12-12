@@ -10,7 +10,7 @@ import pytest
 from cy_queue.adapters.queue.runtime import QueueProcesses
 from cy_queue.adapters.queue.storage import NFSQueueStore
 from cy_queue.application.queue import QueueService
-from cy_queue.core.queue import GPUObservation, JobSnapshot, JobState, WorkerIdentity
+from cy_queue.core.queue import GPUObservation, JobSnapshot, JobState, PublicJob, WorkerIdentity
 
 
 class _NoGPUs:
@@ -123,6 +123,41 @@ def test_mixed_queue_preserves_summaries_and_recovers(tmp_path: Path, fault: str
     assert restored.refresh_issues == ()
     assert restored.jobs[0].progress == "repaired progress"
     assert restored.jobs[0].state == original_job.state
+
+
+@pytest.mark.parametrize("count", [2, 12])
+def test_monitoring_scans_committed_queue_a_bounded_number_of_times(tmp_path: Path, count: int) -> None:
+    from unittest.mock import patch
+
+    service, store, _ = _service(tmp_path)
+    jobs = service.submit([_snapshot(tmp_path, "finished")] * count)
+    for job in jobs:
+        store.update(job.id, "completed")
+        _status(tmp_path, job.id, "late progress")
+
+    with patch.object(store, "_view", wraps=store._view) as scans:
+        view = service.list(visibility="all")
+
+    assert scans.call_count <= 3
+    assert len(view.jobs) == count
+    assert all(job.state == "completed" and job.progress == "late progress" for job in view.jobs)
+    assert service.list(visibility="all").revision == view.revision
+
+
+def test_monitoring_publishes_to_the_current_job_revision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from cy_queue.adapters.queue.records import ChildStatus
+
+    service, store, processes = _service(tmp_path)
+    submitted = service.submit((_snapshot(tmp_path, "running"),))[0]
+
+    def finish_while_reading(job: PublicJob, snapshot: JobSnapshot) -> ChildStatus:
+        assert snapshot.id == job.id
+        store.update(job.id, "completed", expected_state="pending")
+        return ChildStatus(progress="done")
+
+    monkeypatch.setattr(processes, "_read_status", finish_while_reading)
+    result = service.list(visibility="all").jobs[0]
+    assert (result.state, result.progress, result.revision) == ("completed", "done", submitted.revision + 2)
 
 
 @pytest.mark.parametrize("state", ["pending", "running", "completed", "recovery_required"])
