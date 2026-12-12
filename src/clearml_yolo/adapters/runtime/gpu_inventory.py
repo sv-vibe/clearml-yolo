@@ -141,7 +141,7 @@ def discover_gpus() -> tuple[GPUDevice, ...]:
 
 def require_idle(devices: tuple[GPUDevice, ...], *, force: bool = False) -> tuple[int, ...]:
     # Utilization covers a sampling interval and can outlive the previous owned
-    # CUDA context. Force permits unattributed activity, never known compute PIDs.
+    # CUDA context. Forced measurements include the current background workload.
     deadline = time.monotonic() + 2
     while True:
         states = gpu_states()
@@ -150,7 +150,7 @@ def require_idle(devices: tuple[GPUDevice, ...], *, force: bool = False) -> tupl
             state = states.get(device.uuid)
             if state is None:
                 raise RuntimeError(f"GPU {device.index} telemetry is unavailable")
-            if state.pids:
+            if state.pids and not force:
                 raise RuntimeError(f"GPU {device.index} is busy with compute processes: {sorted(state.pids)}")
             if state.utilization and not force:
                 active.append((device.index, state.utilization))
@@ -168,18 +168,17 @@ def monitor_devices(
     *,
     force: bool = False,
 ) -> tuple[int, ...]:
-    """Reject foreign compute; force permits activity with no attributable PID."""
+    """Sample whole-device memory and check exclusive use for ordinary measurements."""
     states = gpu_states()
     # Native compiler/loader children may start during the query. Verify current
     # births afterwards; disappeared or replaced PIDs remain unidentifiable.
-    owners = set(owned_pids())
+    owners = set(owned_pids()) if not force else None
     peaks = []
     for device in devices:
         state = states.get(device.uuid)
         if state is None:
             raise RuntimeError(f"GPU {device.index} telemetry disappeared during the trial")
-        foreign = state.pids - owners
-        if foreign:
+        if owners is not None and (foreign := state.pids - owners):
             raise RuntimeError(f"GPU {device.index} measurement contaminated by foreign PIDs {sorted(foreign)}")
         if state.utilization and not state.pids and not force:
             raise RuntimeError(f"GPU {device.index} measurement contaminated: active compute has no PID telemetry")

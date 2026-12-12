@@ -976,26 +976,20 @@ def test_force_reaches_each_optimizer_boundary_and_retains_memory_budget(
 ) -> None:
     workers = _Workers(allocator_peak=850)
     _install_workers(monkeypatch, tmp_path, workers)
-    preflight_flags: list[bool] = []
-    monitor_flags: list[bool] = []
+    # Admission, two optimizer starts and their live samples see changing desktop PIDs.
+    samples = iter([(100, {42}), (100, {42}), (950, {101, 43}), (100, {43}), (900, {101, 44})])
 
-    def preflight(devices: Any, *, force: bool = False) -> tuple[int, ...]:
-        preflight_flags.append(force)
-        if not force:
-            raise RuntimeError("GPU has unattributed activity")
-        return (100,)
+    def telemetry() -> dict[str, gpu_inventory.GPUState]:
+        used, pids = next(samples)
+        return {"GPU-0": gpu_inventory.GPUState(used, 75, frozenset(pids), free_bytes=1000 - used)}
 
-    def monitor(devices: Any, pids: Any, *, force: bool = False) -> tuple[int, ...]:
-        monitor_flags.append(force)
-        return (950,)
-
-    monkeypatch.setattr(adapter, "require_idle", preflight)
-    monkeypatch.setattr(adapter, "monitor_devices", monitor)
+    monkeypatch.setattr(gpu_inventory, "gpu_states", telemetry)
+    monkeypatch.setattr(adapter, "require_idle", gpu_inventory.require_idle)
+    monkeypatch.setattr(adapter, "monitor_devices", gpu_inventory.monitor_devices)
     settings = SearchSettings(force=True, search_strategy="exponential_binary_v1")
     result = adapter.NativeBatchProbe().run(_profile(), SyntheticWorkload(), settings, 1)
     assert result.status == "success"
-    assert preflight_flags == [True, True, True]
-    assert monitor_flags == [True, True]
+    assert next(samples, None) is None
     assert all(request.settings.force for request in workers.requests)
     assert result.peak_memory_bytes == (950,)
     assert BatchSearch.start(_profile(), settings).observe(result).status == "no_capacity"
