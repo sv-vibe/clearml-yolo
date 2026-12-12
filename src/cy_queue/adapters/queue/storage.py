@@ -6,7 +6,7 @@ import os
 import re
 import stat
 import time
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -17,6 +17,7 @@ from cy_queue.adapters.queue.coordination import host_transaction, require_share
 from cy_queue.core.queue import (
     CANCELLED_BEFORE_START_ERROR,
     TERMINAL_JOB_STATES,
+    UNKNOWN_JOB_REFERENCE,
     ArchiveRecord,
     JobSnapshot,
     JobState,
@@ -106,7 +107,7 @@ def _read(path: Path, uid: int, *, private: bool = False) -> str:
     return path.read_text(encoding="utf-8")
 
 
-class NFSQueueStore:
+class NFSQueueStore:  # noqa: PLR0904 - single-job and bulk operations share the same transaction and ownership rules.
     """Effects stay here; public reads never load another owner's configuration."""
 
     def __init__(self, root: Path, identity: WorkerIdentity, *, local_root: Path | None = None) -> None:
@@ -373,22 +374,36 @@ class NFSQueueStore:
 
     def load_snapshot(self, identifier: str) -> JobSnapshot:
         with self.transaction():
-            job = self._find(identifier)
-            self._require_owner(job)
-            path = self.actor_root / "jobs" / job.id / "snapshot.json"
+            return self._read_snapshot(self._find(identifier))
+
+    def monitoring_snapshots(self) -> Iterator[tuple[PublicJob, JobSnapshot | None]]:
+        """Read immutable private snapshots against one committed local membership view."""
+        for job in self.view().jobs:
+            if job.owner_uid != self.identity.owner_uid:
+                continue
             try:
-                payload = _read(path, job.owner_uid, private=True)
-            except (OSError, ValueError) as error:
-                raise PrivateSnapshotError("Private queue snapshot is unreadable") from error
-            if hashlib.sha256(payload.encode()).hexdigest() != job.snapshot_hash:
-                raise PrivateSnapshotError("Private queue snapshot hash mismatch; execution refused")
-            try:
-                snapshot = JobSnapshot.model_validate_json(payload)
-            except ValidationError as error:
-                raise PrivateSnapshotError("Private queue snapshot is corrupt") from error
-            if snapshot.id != job.id or snapshot.owner_uid != job.owner_uid or snapshot.host_id != job.host_id:
-                raise PrivateSnapshotError("Private queue snapshot identity mismatch")
-            return snapshot
+                snapshot = self._read_snapshot(job)
+            except PrivateSnapshotError:
+                yield job, None
+            else:
+                yield job, snapshot
+
+    def _read_snapshot(self, job: PublicJob) -> JobSnapshot:
+        self._require_owner(job)
+        path = self.actor_root / "jobs" / job.id / "snapshot.json"
+        try:
+            payload = _read(path, job.owner_uid, private=True)
+        except (OSError, ValueError) as error:
+            raise PrivateSnapshotError("Private queue snapshot is unreadable") from error
+        if hashlib.sha256(payload.encode()).hexdigest() != job.snapshot_hash:
+            raise PrivateSnapshotError("Private queue snapshot hash mismatch; execution refused")
+        try:
+            snapshot = JobSnapshot.model_validate_json(payload)
+        except ValidationError as error:
+            raise PrivateSnapshotError("Private queue snapshot is corrupt") from error
+        if snapshot.id != job.id or snapshot.owner_uid != job.owner_uid or snapshot.host_id != job.host_id:
+            raise PrivateSnapshotError("Private queue snapshot identity mismatch")
+        return snapshot
 
     def _require_owner(self, job: PublicJob) -> None:
         if job.owner_uid != os.geteuid() or job.owner_uid != self.identity.owner_uid:
@@ -603,18 +618,32 @@ class NFSQueueStore:
 
     def publish_status(self, identifier: str, *, progress: str | float | None, clearml_url: str | None) -> None:
         with self.transaction():
-            job = self._find(identifier)
-            self._require_owner(job)
-            if job.progress != progress or job.clearml_url != clearml_url:
-                result = PublicJob.model_validate(
-                    job.model_dump()
-                    | {
-                        "progress": progress,
-                        "clearml_url": clearml_url,
-                        "revision": job.revision + 1,
-                    }
-                )
-                atomic_write(self.actor_root / "jobs" / job.id / "public.json", result.model_dump_json())
+            self._write_status(self._find(identifier), progress=progress, clearml_url=clearml_url)
+
+    def publish_statuses(self, statuses: Mapping[str, tuple[str | float | None, str | None]]) -> None:
+        """Publish telemetry for committed job IDs, retaining concurrent public record changes."""
+        if not statuses:
+            return
+        with self.transaction():
+            jobs = {job.id: job for job in self._view(self.identity.host_id).jobs}
+            for identifier, (progress, clearml_url) in statuses.items():
+                job = jobs.get(identifier)
+                if job is None:
+                    raise ValueError(UNKNOWN_JOB_REFERENCE)
+                self._write_status(job, progress=progress, clearml_url=clearml_url)
+
+    def _write_status(self, job: PublicJob, *, progress: str | float | None, clearml_url: str | None) -> None:
+        self._require_owner(job)
+        if job.progress != progress or job.clearml_url != clearml_url:
+            result = PublicJob.model_validate(
+                job.model_dump()
+                | {
+                    "progress": progress,
+                    "clearml_url": clearml_url,
+                    "revision": job.revision + 1,
+                }
+            )
+            atomic_write(self.actor_root / "jobs" / job.id / "public.json", result.model_dump_json())
 
     def finish_recovery(self, identifier: str, release_verified: Callable[[], None]) -> PublicJob:
         """Readers observe terminal status only after the verified local release commits."""
