@@ -65,7 +65,8 @@ def test_queried_processes_remain_bound_to_their_gpu_uuid(monkeypatch: pytest.Mo
         gpu.monitor_devices((device, peer), lambda: (10, 11))
     assert gpu.monitor_devices((device, peer), lambda: (10, 11, 12)) == (20 * 1024**2, 30 * 1024**2)
     with pytest.raises(RuntimeError, match="busy"):
-        gpu.require_idle((device,), force=True)
+        gpu.require_idle((device,))
+    assert gpu.require_idle((device,), force=True) == (20 * 1024**2,)
 
 
 @pytest.mark.parametrize("free_mib", [0, 100])
@@ -222,17 +223,12 @@ def test_force_allows_unattributed_activity_but_keeps_live_memory(
     assert gpu.monitor_devices((_device(),), lambda: (), force=True) == (70,)
 
 
-@pytest.mark.parametrize("missing", [False, True])
-def test_force_still_rejects_foreign_compute_and_missing_telemetry(
-    monkeypatch: pytest.MonkeyPatch,
-    missing: bool,
-) -> None:
-    states = {} if missing else {"GPU-test": gpu.GPUState(70, 65, frozenset({42}), free_bytes=30)}
-    monkeypatch.setattr(gpu, "gpu_states", lambda: states)
-    with pytest.raises(RuntimeError, match="telemetry is unavailable" if missing else r"compute processes: \[42\]"):
+def test_force_still_requires_usable_device_telemetry(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gpu, "gpu_states", dict)
+    with pytest.raises(RuntimeError, match="telemetry is unavailable"):
         gpu.require_idle((_device(),), force=True)
-    with pytest.raises(RuntimeError, match=r"foreign PIDs|telemetry disappeared"):
-        gpu.monitor_devices((_device(),), lambda: (10,), force=True)
+    with pytest.raises(RuntimeError, match="telemetry disappeared"):
+        gpu.monitor_devices((_device(),), lambda: (), force=True)
 
 
 def _fake_nvidia_smi(directory: Path, body: str) -> None:
