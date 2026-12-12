@@ -1,6 +1,21 @@
 # CHANGELOG
 
 
+## v0.59.1 (2026-12-12)
+
+### Bug Fixes
+
+- **batch**: Honor forced measurements on desktop GPUs
+  ([#309](https://github.com/sv-vibe/clearml-yolo/pull/309),
+  [`43af03d`](https://github.com/sv-vibe/clearml-yolo/commit/43af03d11da57010427bc41643d733c807608472))
+
+### Testing
+
+- **batch**: Use an empty telemetry mapping for missing devices
+  ([#309](https://github.com/sv-vibe/clearml-yolo/pull/309),
+  [`43af03d`](https://github.com/sv-vibe/clearml-yolo/commit/43af03d11da57010427bc41643d733c807608472))
+
+
 ## v0.59.0 (2026-12-11)
 
 ### Bug Fixes
