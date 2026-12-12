@@ -224,7 +224,7 @@ def test_force_allows_unattributed_activity_but_keeps_live_memory(
 
 
 def test_force_still_requires_usable_device_telemetry(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gpu, "gpu_states", lambda: {})
+    monkeypatch.setattr(gpu, "gpu_states", dict)
     with pytest.raises(RuntimeError, match="telemetry is unavailable"):
         gpu.require_idle((_device(),), force=True)
     with pytest.raises(RuntimeError, match="telemetry disappeared"):
