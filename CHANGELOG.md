@@ -1,6 +1,15 @@
 # CHANGELOG
 
 
+## v0.59.2 (2026-12-12)
+
+### Performance Improvements
+
+- **queue**: Bound committed record scans during status refresh
+  ([#310](https://github.com/sv-vibe/clearml-yolo/pull/310),
+  [`638e0e2`](https://github.com/sv-vibe/clearml-yolo/commit/638e0e2bcb4bb99b38eb06c648ccebed1b00a3d1))
+
+
 ## v0.59.1 (2026-12-12)
 
 ### Bug Fixes
