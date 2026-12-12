@@ -160,24 +160,17 @@ class QueueProcesses:
             if process.poll() is not None:
                 process.wait()
                 del self._guardians[pid]
-        jobs = self._owned_jobs()
-        for job in jobs:
-            self._refresh_job(job)
-        return self._publish_statuses(jobs)
+        for job in self.store.view().jobs:
+            if job.owner_uid == self.identity.owner_uid:
+                self._refresh_job(job)
+        return self.refresh_monitoring()
 
     def refresh_monitoring(self) -> tuple[QueueRefreshIssue, ...]:
         """Refresh private telemetry without changing outcomes or process ownership."""
-        return self._publish_statuses(self._owned_jobs())
-
-    def _owned_jobs(self) -> tuple[PublicJob, ...]:
-        return tuple(job for job in self.store.view().jobs if job.owner_uid == self.identity.owner_uid)
-
-    def _publish_statuses(self, jobs: Sequence[PublicJob]) -> tuple[QueueRefreshIssue, ...]:
         issues: list[QueueRefreshIssue] = []
-        for job in jobs:
-            try:
-                snapshot = self.store.load_snapshot(job.id)
-            except PrivateSnapshotError:
+        statuses: dict[str, tuple[str | float | None, str | None]] = {}
+        for job, snapshot in self.store.monitoring_snapshots():
+            if snapshot is None:
                 issues.append(QueueRefreshIssue(job_id=job.id, source="snapshot"))
                 continue
             try:
@@ -187,8 +180,9 @@ class QueueProcesses:
                 issues.append(QueueRefreshIssue(job_id=job.id))
                 continue
             if status is not None:
-                # Shared publication/coordination failures must remain queue-wide errors.
-                self.store.publish_status(job.id, progress=status.progress, clearml_url=status.task_url)
+                statuses[job.id] = (status.progress, status.task_url)
+        # Shared publication/coordination failures must remain queue-wide errors.
+        self.store.publish_statuses(statuses)
         return tuple(issues)
 
     def _refresh_job(self, job: PublicJob) -> None:
