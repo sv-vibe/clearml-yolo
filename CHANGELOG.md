@@ -37,6 +37,8 @@
   ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
   [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
 
+  The controller cache policy changes to version 2. On the first run after upgrading, previously cached pipeline steps run again. Later runs can reuse the new entries.
+
 - **export**: Declare CUDA 13 TensorRT and check it before task creation
   ([#304](https://github.com/sv-vibe/clearml-yolo/pull/304),
   [`2cc4e0f`](https://github.com/sv-vibe/clearml-yolo/commit/2cc4e0fe4abadee1f48a01b2c3ce4c625a91b855))
