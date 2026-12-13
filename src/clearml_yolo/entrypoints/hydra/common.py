@@ -10,7 +10,7 @@ matching native runtime before ClearML starts package detection, then join the s
 through ``invocation``. A replay must not switch the initialized runtime family. Remote
 ``General`` parameters apply only to YOLO training, never to detector ``model`` settings, and
 ``project``, ``name`` and ``save_dir`` always come from the current request. Remote YOLO
-replay passes ``legacy_native_general``, so a task whose ``run`` lacks an ``ultralytics``
+replay identifies the training backend, so a task whose ``run`` lacks an ``ultralytics``
 group keeps the ``device``, ``data`` and ``exist_ok`` recorded in ``General``. ``run`` is
 published before naming, and implicit ``output``/``output_dir`` routes are derived only
 after the task exists.
@@ -65,11 +65,11 @@ from clearml_yolo.core.models import ModelConfig, model_preset
 from clearml_yolo.entrypoints.hydra.config_resolution import resolve_config_file
 from clearml_yolo.entrypoints.hydra.config_tree import COMMAND_OF_CONFIG
 from clearml_yolo.entrypoints.hydra.configs import NATIVE_COMMANDS, command_schema, register_command_help
+from clearml_yolo.entrypoints.hydra.removed import reject_legacy_controls
 from clearml_yolo.entrypoints.hydra.sweeps import Sweep, new_multirun_tag, tag_multirun_job
 from clearml_yolo.entrypoints.hydra.transforms import prepare_transforms, profile_values
 from clearml_yolo.entrypoints.hydra.validation import (
     detector_native_groups,
-    reject_legacy_controls,
     validate_command_configuration,
     validate_launch_arguments,
     validate_project_destinations,
@@ -226,7 +226,7 @@ def execute_owned(name: str, config: DictConfig, function: Callable[..., Any]) -
     ):
         remote_native = name in {"pipeline", "train"} and not uses_detector and not task.running_locally()
         replay = (
-            replay_configuration(task, inputs, legacy_native_general=True, publish=False)
+            replay_configuration(task, inputs, training_backend="ultralytics", publish=False)
             if remote_native
             else replay_configuration(task, inputs, publish=False)
         )

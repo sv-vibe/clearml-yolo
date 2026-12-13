@@ -102,12 +102,38 @@ def native_prediction_settings(
     return result
 
 
-class DetectorRunner:
-    """Keep legacy YOLO behavior while resolving described checkpoints independently."""
+class _NativeRecipe:
+    """Native detector settings share validation for stage and execution."""
 
-    def __init__(self, config: ModelConfig, legacy: ModelRunner, *, transforms: TransformConfig | None = None) -> None:
+    def __init__(self, config: ModelConfig) -> None:
         self.config = config
-        self.legacy = legacy
+
+    stage_settings = staticmethod(native_stage_settings)
+    execution_settings = staticmethod(native_stage_settings)
+
+    @staticmethod
+    def requested_settings(settings: dict[str, Any], stage: Stage) -> dict[str, Any]:
+        return requested_settings(settings, stage, group=f"model.{stage}")
+
+    def prediction_settings(
+        self, ultralytics_predict: dict[str, Any], weights: str | Path | None = None
+    ) -> dict[str, Any]:
+        return native_prediction_settings(self.config, ultralytics_predict, weights)
+
+
+class DetectorRunner:
+    """Select recipe settings once and resolve each comparison checkpoint independently."""
+
+    def __init__(
+        self, config: ModelConfig, ultralytics: ModelRunner, *, transforms: TransformConfig | None = None
+    ) -> None:
+        self.config = config
+        self.ultralytics = ultralytics
+        recipe = ultralytics if config.backend == "ultralytics" else _NativeRecipe(config)
+        self.stage_settings = recipe.stage_settings
+        self.requested_settings = recipe.requested_settings
+        self.execution_settings = recipe.execution_settings
+        self.prediction_settings = recipe.prediction_settings
         self.transforms = transforms
         self._references: dict[Path, ModelRef] = {}
 
@@ -171,7 +197,7 @@ class DetectorRunner:
         if reference.preprocessing is not None and reference.preprocessing != descriptor.preprocessing:
             raise ValueError("Model reference preprocessing disagrees with checkpoint descriptor")
 
-    def _legacy_prediction(self, values: dict[str, Any], *, comparison: bool = False) -> dict[str, Any]:
+    def _ultralytics_prediction(self, values: dict[str, Any], *, comparison: bool = False) -> dict[str, Any]:
         from clearml_yolo.adapters.yolo.reinfer import COMPARISON_KEYS
 
         # A native selected group has no YOLO-only controls. Supply their defaults
@@ -203,39 +229,17 @@ class DetectorRunner:
             raise ValueError("Native detector comparisons require an explicit confidence threshold")
         return PredictSettings.model_validate(result)
 
-    def stage_settings(self, settings: dict[str, Any], stage: Stage) -> dict[str, Any]:
-        if self.config.backend == "ultralytics":
-            return self.legacy.stage_settings(settings, stage)
-        return native_stage_settings(settings, stage)
-
-    def execution_settings(self, settings: dict[str, Any], stage: Stage) -> dict[str, Any]:
-        if self.config.backend == "ultralytics":
-            return self.legacy.execution_settings(settings, stage)
-        return self.stage_settings(settings, stage)
-
-    def requested_settings(self, settings: dict[str, Any], stage: Stage) -> dict[str, Any]:
-        if self.config.backend == "ultralytics":
-            return self.legacy.requested_settings(settings, stage)
-        return requested_settings(settings, stage, group=f"model.{stage}")
-
-    def prediction_settings(
-        self, ultralytics_predict: dict[str, Any], weights: str | Path | None = None
-    ) -> dict[str, Any]:
-        if self.config.backend == "ultralytics":
-            return self.legacy.prediction_settings(ultralytics_predict, weights)
-        return native_prediction_settings(self.config, ultralytics_predict, weights)
-
     def trained_imgsz(self, weights: str | Path) -> int | list[int] | None:
         descriptor = self._descriptor(weights)
         if descriptor is None:
-            return self.legacy.trained_imgsz(weights)
+            return self.ultralytics.trained_imgsz(weights)
         size = descriptor.preprocessing.size
         return size if isinstance(size, int) else list(size)
 
     def resolution_of(self, weights: str | Path, imgsz: int | list[int] | None) -> ScoredResolution:
         descriptor = self._descriptor(weights)
         if descriptor is None:
-            return self.legacy.resolution_of(weights, imgsz)
+            return self.ultralytics.resolution_of(weights, imgsz)
         recorded = descriptor.preprocessing.size
         size = recorded if isinstance(recorded, int) else list(recorded)
         return ScoredResolution(
@@ -253,7 +257,7 @@ class DetectorRunner:
                 stage == "predict" and isinstance(weights, (str, Path)) and self._descriptor(weights) is not None
             )
             if not described:
-                return self.legacy.write_native_yaml(path, settings, stage)
+                return self.ultralytics.write_native_yaml(path, settings, stage)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             yaml.safe_dump(sanitize_configuration(settings), sort_keys=False, allow_unicode=True),
@@ -306,12 +310,12 @@ class DetectorRunner:
     ) -> pd.DataFrame:
         descriptor = self._descriptor(weights)
         if descriptor is None:
-            return self.legacy.predict_on_images(
+            return self.ultralytics.predict_on_images(
                 weights,
                 image_paths,
                 image_name=image_name,
                 manifest_dir=manifest_dir,
-                **self._legacy_prediction(model_kwargs),
+                **self._ultralytics_prediction(model_kwargs),
             )
         if image_name not in {"name", "stem", "path"}:
             raise ValueError(f"Unsupported image_name mode: {image_name}")
@@ -383,8 +387,8 @@ class DetectorRunner:
             "reuse_existing": reuse_existing,
         }
         if self._descriptor(weights) is None:
-            arguments["native_kwargs"] = self._legacy_prediction(arguments["native_kwargs"] or {}, comparison=True)
-            return self.legacy.reinfer_split(weights, ground_truth, split, output, **arguments)
+            arguments["native_kwargs"] = self._ultralytics_prediction(arguments["native_kwargs"] or {}, comparison=True)
+            return self.ultralytics.reinfer_split(weights, ground_truth, split, output, **arguments)
         from clearml_yolo.adapters.yolo.reinfer import reinfer_split
 
         return reinfer_split(
@@ -406,7 +410,7 @@ class DetectorRunner:
         prepared: PreparedDataset,
     ) -> TrainResult:
         if self.config.backend == "ultralytics":
-            return self.legacy.train(task, architecture, settings, prepared)
+            return self.ultralytics.train(task, architecture, settings, prepared)
         if str(architecture) not in {
             self.config.preset,
             f"{self.config.backend}/{self.config.preset}",

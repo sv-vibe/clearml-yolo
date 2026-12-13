@@ -12,6 +12,7 @@ only, so callers that pass ClearML dataset selectors must inject a repository.
 """
 
 from contextlib import AbstractContextManager
+from functools import partial
 from pathlib import Path
 from typing import Any, override
 
@@ -48,14 +49,11 @@ from clearml_yolo.adapters.storage import (
     native_archive,
     run_identity,
 )
-from clearml_yolo.adapters.yolo import config as yolo_config
 from clearml_yolo.adapters.yolo import ground_truth as yolo_ground_truth
-from clearml_yolo.adapters.yolo import inference, reinfer
+from clearml_yolo.adapters.yolo.runner import UltralyticsRunner
 from clearml_yolo.application.contracts import (
     DatasetFormat,
-    ModelRef,
     PreparedDataset,
-    TrainResult,
     require_ultralytics_dataset_format,
 )
 from clearml_yolo.application.ports import (
@@ -100,36 +98,6 @@ class _DetectorDatasetStore(_DatasetStore):
         # use the shared programmatic train API's legacy default argument.
         del dataset_format
         return dataset_cache.cached_dataset(ground_truth, cache_dir, "coco", required_splits=required_splits)
-
-
-class _ModelRunner:
-    def __init__(self, transforms: TransformConfig | None = None) -> None:
-        self.transforms = transforms
-
-    @staticmethod
-    def bind_reference(weights: Path, reference: ModelRef) -> None:
-        del weights
-        if reference.backend not in {None, "ultralytics"}:
-            raise ValueError("A native detector reference requires the detector dispatcher")
-
-    execution_settings = staticmethod(yolo_config.execution_settings)
-    predict_on_images = staticmethod(inference.predict_on_images)
-    prediction_settings = staticmethod(yolo_config.prediction_settings)
-    reinfer_split = staticmethod(reinfer.reinfer_split)
-    requested_settings = staticmethod(yolo_config.requested_settings)
-    resolution_of = staticmethod(inference.resolution_of)
-    stage_settings = staticmethod(yolo_config.stage_settings)
-    trained_imgsz = staticmethod(inference.trained_imgsz)
-    write_native_yaml = staticmethod(yolo_config.write_native_yaml)
-
-    def train(
-        self,
-        task: object,
-        architecture: str | Path,
-        settings: dict[str, Any],
-        prepared: PreparedDataset,
-    ) -> TrainResult:
-        return training.execute_training(task, architecture, settings, prepared, transforms=self.transforms)
 
 
 class _ModelRepository:
@@ -252,7 +220,11 @@ def build_dependencies(
         dataset=_DatasetStore() if selected.backend == "ultralytics" else _DetectorDatasetStore(),
         ground_truth_repository=clearml_datasets.ClearMLGroundTruthRepository(),
         validate_published_csv=dataset_records.validate_published_csv,
-        model=DetectorRunner(selected, _ModelRunner(transforms), transforms=transforms),
+        model=DetectorRunner(
+            selected,
+            UltralyticsRunner(partial(training.execute_training, transforms=transforms)),
+            transforms=transforms,
+        ),
         repository=_ModelRepository(),
         evaluation=_EvaluationEngine(),
         evaluation_writer=_EvaluationWriter(),

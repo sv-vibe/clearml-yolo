@@ -15,7 +15,7 @@ import digital_metrics as dm
 import numpy as np
 import pandas as pd
 from digital_metrics.fixed import evaluate_fixed
-from digital_metrics.matching import compute_iou_matrix, find_duplicates_bboxes, match_boxes
+from digital_metrics.matching import match_boxes
 from digital_metrics.preprocess import PredictionPreprocessor
 from digital_metrics.scoring import (
     slice_by_conf,
@@ -207,15 +207,15 @@ def prepare_ground_truth(ground_truth: pd.DataFrame, *, deduplicate: bool) -> pd
     validate_split_membership(frame)
     if not deduplicate:
         return frame.reset_index(drop=True)
-    duplicates: list[int] = []
-    for image_name in frame["image_name"].unique():
-        image = frame[frame["image_name"] == image_name].dropna(subset=BBOX_COLUMNS)
-        if image.empty:
-            continue
-        boxes = image[BBOX_COLUMNS].to_numpy(np.float64)
-        duplicate_positions, _ = find_duplicates_bboxes(compute_iou_matrix(boxes, boxes))
-        duplicates.extend(image.iloc[duplicate_positions].index.tolist())
-    return frame.drop(duplicates).reset_index(drop=True)
+    # Use the same image-level policy and source IDs as full frame preparation.
+    prepared = dm.prepare_evaluation(
+        frame,
+        pd.DataFrame(columns=sorted(REQUIRED_COLS_PREDS)),
+        images=frame["image_name"].unique().tolist(),
+        deduplicate=True,
+    )
+    # Keep the original image ID type when projecting the exclusions.
+    return frame.loc[~frame["source_row_id"].isin(prepared.excluded_ground_truth)].reset_index(drop=True)
 
 
 def _prediction_coordinates(

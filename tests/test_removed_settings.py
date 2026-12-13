@@ -19,10 +19,10 @@ from clearml_yolo.adapters.yolo.config import (
     stage_settings,
     validate_group_keys,
 )
-from clearml_yolo.application.use_cases.compare import fixed_evaluation_config
+from clearml_yolo.application.comparison_policy import fixed_evaluation_config
 from clearml_yolo.core.evaluation.models import COHEN_KAPPA_METHODOLOGY, EvaluationConfig, FixedEvaluationConfig
 from clearml_yolo.core.removed_settings import removed_settings_message
-from clearml_yolo.entrypoints.hydra.validation import reject_removed_overrides
+from clearml_yolo.entrypoints.hydra.removed import reject_removed_overrides
 
 
 def test_migration_message_names_the_settings_in_order_and_says_what_to_delete() -> None:
