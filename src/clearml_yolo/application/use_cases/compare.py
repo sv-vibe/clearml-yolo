@@ -10,12 +10,17 @@ __all__ = [
 ]
 import hashlib
 import json
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal, cast
 
 import pandas as pd
 
+from clearml_yolo.application.comparison_policy import (
+    comparison_inference,
+    fixed_evaluation_config,
+    is_automatic_baseline,
+    raw_metadata,
+)
 from clearml_yolo.application.contracts import (
     ClearMLConfig,
     CompareResult,
@@ -51,7 +56,6 @@ from clearml_yolo.core.evaluation.policy import (
 )
 from clearml_yolo.core.evaluation.result_rows import assign_source_ids
 from clearml_yolo.core.identity import ModelIdentity, require_model_identity
-from clearml_yolo.core.models import CheckpointMetadata
 from clearml_yolo.core.redaction import sanitize_configuration
 
 ModelSource = Literal["clearml", "local"]
@@ -60,18 +64,6 @@ MANIFEST_NAME = "comparison_manifest.json"
 
 class NoBaselineModelError(LookupError):
     """Automatic baseline resolution found no previous promoted run."""
-
-
-def _is_automatic_baseline(model: ModelRef) -> bool:
-    """Whether the conventional latest ``prod`` lookup may be absent."""
-    return (
-        model.source == "clearml"
-        and model.task_id is None
-        and (model.project_name is None)
-        and (model.task_name is None)
-        and (model.weights is None)
-        and (model.tags == ["prod"])
-    )
 
 
 def _resolved_task_id(
@@ -95,16 +87,6 @@ def _resolved_task_id(
     if automatic_absence_is_skip:
         raise NoBaselineModelError(message)
     raise ValueError(message)
-
-
-def _raw_metadata(model: ModelRef) -> CheckpointMetadata | None:
-    if model.backend in {None, "ultralytics"} or any(
-        value is None for value in (model.preset, model.class_names, model.preprocessing)
-    ):
-        return None
-    return CheckpointMetadata.model_validate(
-        model.model_dump(include={"backend", "preset", "class_names", "preprocessing"})
-    )
 
 
 def _resolve_model(
@@ -147,7 +129,7 @@ def _resolve_model(
     thresholds = (
         dict(model.thresholds) if model.thresholds is not None else deps.repository.fetch_best_confidences(task_id)
     )
-    metadata = _raw_metadata(model)
+    metadata = raw_metadata(model)
     weights, links = (
         deps.repository.resolve_task_model(task_id)
         if metadata is None
@@ -517,51 +499,6 @@ def _skip_without_baseline(
             )
 
 
-def reject_owned_prediction_overrides(ultralytics_predict: dict[str, Any] | None) -> None:
-    """Reject prediction routes and models that comparison selects itself."""
-    conflicts = {key for key in ("model", "project", "name") if (ultralytics_predict or {}).get(key) is not None}
-    if conflicts:
-        raise ValueError(
-            f"Prediction {sorted(conflicts)} are owned by comparison; use baseline_model/candidate_model and output_dir"
-        )
-
-
-def comparison_inference(
-    inference: dict[str, Any],
-    ultralytics_predict: dict[str, Any] | None,
-    normalize: Callable[[dict[str, Any]], dict[str, Any]],
-) -> InferenceConfig:
-    """Validate paired inference with the selected model's native settings."""
-    reject_owned_prediction_overrides(ultralytics_predict)
-    unknown = set(inference) - {"reuse_existing", "image_name"}
-    if unknown:
-        raise ValueError(f"Unsupported inference settings: {sorted(unknown)}")
-    settings = normalize(ultralytics_predict or {})
-    fields = {key: settings[key] for key in ("conf", "iou", "imgsz", "batch", "device") if key in settings}
-    owned = {
-        "model",
-        "backend",
-        "preset",
-        "source",
-        "stream",
-        "project",
-        "name",
-        "save_dir",
-        "mode",
-        "task",
-    }
-    extras = {key: value for key, value in settings.items() if key not in {*fields, *owned}}
-    return InferenceConfig(**inference, **fields, ultralytics=extras)
-
-
-def fixed_evaluation_config(evaluation: FixedEvaluationConfig | dict[str, Any] | None) -> FixedEvaluationConfig:
-    """Keep the settings comparison applies; the thresholds come from the models, not calibration."""
-    if isinstance(evaluation, FixedEvaluationConfig):
-        # The pipeline passes its metrics settings, which also carry the calibration key.
-        evaluation = evaluation.model_dump(include=set(FixedEvaluationConfig.model_fields))
-    return FixedEvaluationConfig.model_validate(evaluation or {})
-
-
 def _publish_comparison_workbook(
     task: TaskHandle | None,
     tables: ComparisonTables,
@@ -643,7 +580,7 @@ def compare(
                 baseline_model,
                 clearml.project_name,
                 exclude_task_id=current_task_id,
-                automatic_absence_is_skip=_is_automatic_baseline(baseline_model),
+                automatic_absence_is_skip=is_automatic_baseline(baseline_model),
                 deps=deps,
             )
         except NoBaselineModelError as error:

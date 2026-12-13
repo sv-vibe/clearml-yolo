@@ -3,7 +3,7 @@
 import pytest
 from omegaconf import OmegaConf
 
-from clearml_yolo.entrypoints.hydra.validation import reject_legacy_controls
+from clearml_yolo.entrypoints.hydra.removed import reject_legacy_controls
 
 
 @pytest.mark.parametrize("force", [True, False, "true", None])

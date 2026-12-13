@@ -579,3 +579,15 @@ def test_published_and_training_decisions(tmp_path: Path) -> None:
     source.write_text(",".join(REQUIRED_COLUMNS) + "\n001.png,images/001.png,001,0,,1,1,train\n")
     with pytest.raises(ValueError, match=r"CSV row 2.*incomplete"):
         validate_published_csv(source)
+
+
+def test_publication_compares_literal_labels_before_optional_deduplication(tmp_path: Path) -> None:
+    source = tmp_path / "dataset.csv"
+    header = ",".join(REQUIRED_COLUMNS)
+    first = "a.png,images/a.png,007,0,0,10,10,test"
+    second = "a.png,images/a.png,7,0,0,10,10,test"
+    source.write_text(f"{header}\n{first}\n{second}\n", encoding="utf-8")
+    validate_published_csv(source)
+    source.write_text(f"{header}\n{first}\n{first}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate annotation"):
+        validate_published_csv(source)

@@ -25,11 +25,11 @@ from clearml_yolo.adapters.storage.dataset_cache import dataset_cache_root
 from clearml_yolo.adapters.storage.filesystem import cy_home, model_weights_path, runs_root, write_path
 from clearml_yolo.adapters.storage.run_identity import resolve_run_dir
 from clearml_yolo.adapters.yolo.config import (
-    REMOVED_GROUP_KEYS,
     execution_settings,
     prediction_settings,
     validate_group_keys,
 )
+from clearml_yolo.application.comparison_policy import comparison_inference
 from clearml_yolo.application.contracts import (
     ClearMLConfig,
     ModelRef,
@@ -40,7 +40,6 @@ from clearml_yolo.application.contracts import (
 )
 from clearml_yolo.application.ground_truth import normalize_ground_truth
 from clearml_yolo.application.use_cases.compare import compare as run_comparison
-from clearml_yolo.application.use_cases.compare import comparison_inference
 from clearml_yolo.application.use_cases.metrics import compute_metrics, frozen_calibration_split
 from clearml_yolo.application.use_cases.pipeline import (
     pipeline_stage_settings,
@@ -59,7 +58,11 @@ from clearml_yolo.core.evaluation.policy import validate_evaluation_image_name
 from clearml_yolo.core.export_requests import ExportSettings
 from clearml_yolo.core.models import ModelConfig, inactive_model_paths
 from clearml_yolo.core.publication import FiftyOneConfig
-from clearml_yolo.core.removed_settings import removed_settings_message
+from clearml_yolo.entrypoints.hydra.removed import (
+    reject_legacy_controls,
+    reject_removed_overrides,
+    reject_saved_legacy_controls,
+)
 from clearml_yolo.entrypoints.hydra.sweeps import Sweep, compose_jobs
 from clearml_yolo.entrypoints.hydra.transforms import prepare_transforms
 
@@ -162,19 +165,6 @@ def validate_model_recipe(config: DictConfig, *, training: bool) -> None:
         require_ultralytics_dataset_format(config.dataset_format)
     prepare_transforms(config)
     _validate_export(config, model)
-
-
-_LEGACY_CONTROLS = frozenset({"queue", "autogpu", "auto_gpu"})
-_MIGRATION = (
-    "Legacy queue/autogpu controls are removed from direct cy commands. "
-    "Remove these settings from CLI overrides and saved YAML. "
-    "Use cy-queue submit for scheduled execution; direct commands preserve native devices."
-)
-
-
-def reject_legacy_controls(config: Mapping[str, Any] | DictConfig) -> None:
-    if _LEGACY_CONTROLS.intersection(config):
-        raise ValueError(_MIGRATION)
 
 
 def validate_project_destinations(config: DictConfig) -> None:
@@ -647,51 +637,6 @@ def validate_command_configuration(
         _check_direct_batch(values)
 
 
-def _removed_settings(name: str) -> frozenset[str]:
-    """Name the removed settings of one command as its overrides spell them."""
-    evaluation = FixedEvaluationConfig if name == "compare" else EvaluationConfig
-    prefix = "metrics.evaluation" if name == "pipeline" else "evaluation"
-    native = {f"{group}.{key}" for group, keys in REMOVED_GROUP_KEYS.items() for key in keys}
-    return frozenset(native | {f"{prefix}.{key}" for key in evaluation.removed_keys})
-
-
-def reject_removed_overrides(overrides: Iterable[str], name: str) -> None:
-    """Explain a removed setting before Hydra reports that the key cannot be overridden."""
-    paths = {override.split("=", 1)[0].lstrip("+~") for override in overrides}
-    removed = paths & _removed_settings(name)
-    if removed:
-        raise ValueError(removed_settings_message(removed))
-
-
-def reject_saved_legacy_controls(directory: Path, name: str) -> None:
-    """Explain retired defaults before Hydra attempts to import missing plugins."""
-    _inspect_saved_configuration(directory, name, set())
-
-
-def _inspect_saved_configuration(directory: Path, name: str, visited: set[Path]) -> None:
-    selected = (directory / f"{name}.yaml").resolve()
-    if not selected.is_file() or selected in visited:
-        return
-    visited.add(selected)
-    document = OmegaConf.load(selected)
-    if not isinstance(document, DictConfig):
-        return
-    reject_legacy_controls(document)
-    for entry in document.get("defaults", []):
-        if isinstance(entry, str) and entry != "_self_":
-            target = entry.lstrip("/")
-            if target.split("/")[0] in _LEGACY_CONTROLS:
-                raise ValueError(_MIGRATION)
-            _inspect_saved_configuration(directory, target, visited)
-        elif isinstance(entry, DictConfig):
-            for raw_group, selection in entry.items_ex(resolve=False):
-                group = str(raw_group).removeprefix("override ").lstrip("/")
-                if group.split("/")[0] in _LEGACY_CONTROLS or (group == "hydra/launcher" and selection == "cy_queue"):
-                    raise ValueError(_MIGRATION)
-                if isinstance(selection, str):
-                    _inspect_saved_configuration(directory, f"{group}/{selection}", visited)
-
-
 def _validate_sweep_job(job: DictConfig, function: Callable[..., Any]) -> None:
     application = OmegaConf.masked_copy(job, [str(key) for key in job if key != "hydra"])
     validate_wrapper_keys(application, function)
@@ -707,10 +652,6 @@ def validate_launch_arguments(name: str, function: Callable[..., Any]) -> Genera
 
     arguments = get_args_parser().parse_args()
     local_source = str(Path(arguments.config_dir).expanduser().resolve()) if arguments.config_dir is not None else None
-    for override in arguments.overrides:
-        key = override.split("=", 1)[0].lstrip("+~").split(".", 1)[0]
-        if key in _LEGACY_CONTROLS or override.lstrip("+~") == "hydra/launcher=cy_queue":
-            raise ValueError(_MIGRATION)
     reject_removed_overrides(arguments.overrides, name)
     if arguments.help or arguments.hydra_help or arguments.shell_completion or arguments.info:
         yield local_source
