@@ -250,3 +250,9 @@ def test_image_level_deduplication_preserves_original_identifiers_and_background
     assert prepared["image_name"].tolist() == [7, 8]
     assert prepared["source_row_id"].tolist() == ["first", "background"]
     assert prepare_ground_truth(truth, deduplicate=False)["source_row_id"].tolist() == truth["source_row_id"].tolist()
+
+
+def test_standalone_deduplication_rejects_ambiguous_image_keys() -> None:
+    truth = pd.DataFrame([(7, "car", 0, 0, 10, 10), ("7", "car", 0, 0, 10, 10)], columns=COLUMNS).assign(split="test")
+    with pytest.raises(ValueError, match="image_name normalization collision"):
+        prepare_ground_truth(truth, deduplicate=True)
