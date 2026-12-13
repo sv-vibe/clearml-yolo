@@ -4,4 +4,6 @@ A score is meaningful only with its image scope, checkpoint and threshold source
 
 The pinned digital-metrics interface scores operating points on prepared predictions and AP/PR on the full ranking. CY re-infers both models on the same split with common inference settings and each model’s thresholds. Precision differences are paired by image, recall by labelled object, and the per-class tests share a multiple-testing correction family. The pooled result stays separate. This yields comparable statistics even when the detectors’ original training vocabularies differ.
 
+The standalone ground-truth path and complete frame preparation use the same digital-metrics image-level duplicate policy. The standalone adapter projects excluded source IDs onto original rows to preserve input identifiers. Two overlapping annotations with different labels can therefore be valid at publication and still be reduced during optional preprocessing. The separate class-aware Evaluation API groups by image and label.
+
 [Metric outputs and calibration](../commands/cy-metrics.md) · [Checkpoint comparison](../commands/cy-compare.md) · [Prediction file identity](../formats/predictions.md)

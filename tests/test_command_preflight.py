@@ -12,7 +12,8 @@ from hydra_zen import store
 from omegaconf import DictConfig, OmegaConf
 from omegaconf.errors import MissingMandatoryValue
 
-from clearml_yolo.adapters.clearml.session import RemoteReplay, _plain_config_document, sanitize_configuration
+from clearml_yolo.adapters.clearml.configuration import plain_config_document
+from clearml_yolo.adapters.clearml.session import RemoteReplay, sanitize_configuration
 from clearml_yolo.application.use_cases.compare import compare
 from clearml_yolo.application.use_cases.export import export_model
 from clearml_yolo.application.use_cases.ground_truth import ground_truth
@@ -1050,7 +1051,7 @@ def test_relative_run_dir_is_resolved_like_the_use_case(
 
 def _published_run(name: str, overrides: list[str]) -> dict[str, Any]:
     """Build the canonical ``run`` the way publish_run_configuration stores it."""
-    published = sanitize_configuration(_plain_config_document(common._publication_inputs(_compose(name, overrides))))
+    published = sanitize_configuration(plain_config_document(common._publication_inputs(_compose(name, overrides))))
     assert isinstance(published, dict)
     return published
 

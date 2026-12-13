@@ -239,3 +239,14 @@ def test_preparation_rejects_reserved_evaluation_classes(name: str) -> None:
     predictions = truth.drop(columns="split").assign(confidence=0.9)
     with pytest.raises(ValueError, match=name):
         prepare_frames(truth, predictions, EvaluationConfig())
+
+
+def test_image_level_deduplication_preserves_original_identifiers_and_background() -> None:
+    truth = pd.DataFrame(
+        [(7, "007", 0, 0, 10, 10), (7, "7", 0, 0, 10, 10), (8, None, None, None, None, None)],
+        columns=COLUMNS,
+    ).assign(split="test", source_row_id=["first", "overlap", "background"])
+    prepared = prepare_ground_truth(truth, deduplicate=True)
+    assert prepared["image_name"].tolist() == [7, 8]
+    assert prepared["source_row_id"].tolist() == ["first", "background"]
+    assert prepare_ground_truth(truth, deduplicate=False)["source_row_id"].tolist() == truth["source_row_id"].tolist()
