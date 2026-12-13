@@ -6,4 +6,6 @@ Validate original v1 CSV identity and background rows before consulting the prep
 
 YOLO, DEIMv2, RF-DETR, Faster R-CNN and FCOS project the recipe into family-specific execution and checkpoint selection. Freeze custom augmentation for distributed ranks, preserve the requested batch, precision and compiler on failures, and use the selected best checkpoint. Prediction and validation must interpret that checkpoint’s classes and geometry consistently.
 
+Composition injects the training operation into the Ultralytics runner and selects a settings implementation for the recipe once. Prediction and comparison still resolve each checkpoint separately because candidate and baseline may belong to different families.
+
 [YOLO conversion](../commands/cy-ground-truth.md) · [Ground truth and formats](../formats/datasets.md) · [Model family contracts](../configuration/model.md) · [Augmentation](../configuration/transforms.md) · [Training](../commands/cy-train.md) · [Prediction](../commands/cy-predict.md) · [Validation](../commands/cy-val.md) · [Cache deduplication](../commands/cy-dedup.md) · [Asset preparation](../commands/cy-download-weights.md)

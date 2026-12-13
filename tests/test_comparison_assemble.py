@@ -20,6 +20,7 @@ from clearml_yolo.adapters.reporting.comparison_workbook import (
     write_comparison_workbook,
 )
 from clearml_yolo.adapters.reporting.workbook_identity import read_dashboard
+from clearml_yolo.application.comparison_policy import is_automatic_baseline
 from clearml_yolo.application.ports import PairedComparisonEngine, WorkflowDependencies
 from clearml_yolo.core.comparison.assemble import (
     DEGRADED,
@@ -638,7 +639,6 @@ def test_explicit_missing_baseline_is_an_error(
     from clearml_yolo.application.use_cases.compare import (
         ModelRef,
         NoBaselineModelError,
-        _is_automatic_baseline,
         _resolve_model,
     )
 
@@ -650,13 +650,13 @@ def test_explicit_missing_baseline_is_an_error(
     )
 
     model = ModelRef.model_validate(explicit)
-    assert not _is_automatic_baseline(model)
+    assert not is_automatic_baseline(model)
     with pytest.raises(ValueError, match="No completed") as error:
         _resolve_model(
             model,
             "fallback-project",
             exclude_task_id="current-task",
-            automatic_absence_is_skip=_is_automatic_baseline(model),
+            automatic_absence_is_skip=is_automatic_baseline(model),
             deps=workflow_dependencies,
         )
 
@@ -664,9 +664,9 @@ def test_explicit_missing_baseline_is_an_error(
 
 
 def test_default_missing_baseline_is_the_only_skippable_lookup() -> None:
-    from clearml_yolo.application.use_cases.compare import ModelRef, _is_automatic_baseline
+    from clearml_yolo.application.use_cases.compare import ModelRef
 
-    assert _is_automatic_baseline(ModelRef())
+    assert is_automatic_baseline(ModelRef())
 
 
 def test_resolved_clearml_model_keeps_exact_task_id(

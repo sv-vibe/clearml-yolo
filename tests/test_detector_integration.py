@@ -225,7 +225,8 @@ def test_same_raw_checkpoint_accepts_distinct_thresholds_and_display_labels(tmp_
 
 
 def test_new_family_comparison_passes_shared_precision_to_yolo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from clearml_yolo.entrypoints.composition import _ModelRunner
+    from clearml_yolo.adapters.integrations.training import execute_training
+    from clearml_yolo.adapters.yolo.runner import UltralyticsRunner
 
     received: dict[str, Any] = {}
 
@@ -233,8 +234,8 @@ def test_new_family_comparison_passes_shared_precision_to_yolo(tmp_path: Path, m
         received.update(kwargs)
         return pd.DataFrame()
 
-    monkeypatch.setattr(_ModelRunner, "predict_on_images", staticmethod(legacy_predict))
-    runner = DetectorRunner(model_preset("rfdetr/small"), _ModelRunner())
+    monkeypatch.setattr(UltralyticsRunner, "predict_on_images", staticmethod(legacy_predict))
+    runner = DetectorRunner(model_preset("rfdetr/small"), UltralyticsRunner(execute_training))
     runner.bind_reference(
         tmp_path / "old.pt",
         ModelRef(source="local", weights=tmp_path / "old.pt", thresholds={"cat": 0.5}),

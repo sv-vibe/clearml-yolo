@@ -6,4 +6,6 @@ Contain writes beneath CY_HOME and retain process identity by PID and start time
 
 The controller hashes scientific inputs independently of the executable replay configuration. Cache policy version 2 omits host-local asset paths from parsed model asset records and keeps their identity fields. Opaque asset documents remain byte-sensitive. This change invalidates prior controller cache entries once.
 
+The replay adapter reads the task snapshot once. Remote Ultralytics training interprets a missing native group as the historical format and recovers only `device`, `data` and `exist_ok` from General. An explicitly empty native group already belongs to the current format. The adapter detaches configuration values before handling overrides and redacts only the published copy.
+
 [Pipeline and skip behavior](../commands/cy.md) · [Publication and replay](../publication.md) · [Workspace and diagnostics](../workspace.md)

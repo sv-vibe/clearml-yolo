@@ -18,6 +18,32 @@ How the repository is built, checked and released. What the installed commands d
 
 Install the three Git hooks with `uv run --locked prek install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push`. Pre-commit uses testmon on source and configuration changes. Pre-push runs the unit suite with the coverage floor and checks that the tested working tree matches the commit. The deploy-key release workflow invokes Python Semantic Release directly and stages the root lock version in the release commit.
 
+### Checking a shared library change
+
+Run the locked suite first. To compare proposed sibling checkouts against the
+same consumer fixtures, use the following command from the CY root. It fails
+on missing sources before Python can fall back to an installed release.
+
+```bash
+(
+  set -eu
+  root="$(cd .. && pwd)"
+  test -f "$root/digital-metrics/src/digital_metrics/__init__.py"
+  test -f "$root/detection-dataset-contract/src/detection_dataset_contract/__init__.py"
+  test -f "$root/report-generator/report_generator/__init__.py"
+  export PYTHONPATH="$root/digital-metrics/src:$root/detection-dataset-contract/src:$root/report-generator"
+  uv run --frozen --no-sync python -m pytest -q tests/test_dataset_records.py \
+    tests/test_scoring_evidence.py tests/test_shared_extraction_compatibility.py \
+    tests/test_result_export.py tests/test_report_business_layout.py
+)
+```
+
+Record the three source revisions with the result. A passing source comparison
+does not verify a published wheel. Keep the release pins until the wheel passes
+the same tests. For an API retirement, identify callers and the supported
+replacement, publish a migration example and remove the old name in a breaking
+release. Keep persisted data readable unless a migration has been verified.
+
 ## Static analysis
 
 - Review changed diagnostics and exclusion reasons when upgrading Ruff. Keep type-only imports under `TYPE_CHECKING` when their annotations are unevaluated. Pydantic model fields and Hydra structured configurations need their types at runtime.

@@ -541,8 +541,8 @@ def test_compare_keeps_legacy_baseline_usable_with_native_candidate(
     def legacy_reinfer(*args: Any, **kwargs: Any) -> Any:
         return reinfer_split(*args, **kwargs, predictor=legacy_predict, class_names=lambda _: {0: "thing"})
 
-    monkeypatch.setattr(harness.deps.model.legacy, "reinfer_split", legacy_reinfer)
-    monkeypatch.setattr(harness.deps.model.legacy, "trained_imgsz", lambda weights: 640)
+    monkeypatch.setattr(harness.deps.model.ultralytics, "reinfer_split", legacy_reinfer)
+    monkeypatch.setattr(harness.deps.model.ultralytics, "trained_imgsz", lambda weights: 640)
     evaluated = _paired_comparison(harness, baseline, candidate, monkeypatch)
     assert len(evaluated) == 2
     assert len(legacy_calls) == 1

@@ -286,6 +286,7 @@ precision = 2
 fail_under = 84.12
 
 [tool.deptry]
+package_module_name_map = { "tensorrt-cu13" = ["tensorrt"] }
 known_first_party = ["cy_queue", "clearml_yolo", "tests", "scripts"]
 extend_exclude = ["external", "outputs", "runs", "multirun", "mutants", "weights"]
 

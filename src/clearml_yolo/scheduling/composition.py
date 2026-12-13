@@ -20,6 +20,7 @@ import clearml_yolo.entrypoints.hydra.configs  # noqa: F401 - register shared Co
 from clearml_yolo.adapters.storage.filesystem import write_path
 from clearml_yolo.application.use_cases.pipeline import run_pipeline
 from clearml_yolo.application.use_cases.train import train
+from clearml_yolo.entrypoints.hydra.removed import reject_saved_legacy_controls
 from clearml_yolo.entrypoints.hydra.sweeps import (
     compose_jobs,
     new_multirun_tag,
@@ -27,7 +28,6 @@ from clearml_yolo.entrypoints.hydra.sweeps import (
     task_overrides,
 )
 from clearml_yolo.entrypoints.hydra.validation import (
-    reject_saved_legacy_controls,
     validate_command_configuration,
     validate_hydra_destinations,
     validate_pipeline_configuration,
