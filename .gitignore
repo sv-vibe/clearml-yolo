@@ -36,4 +36,3 @@ build/
 # Local uv configuration, the retired external/wheelhouse and agent worktrees
 /uv.toml
 /external
-/.claude/worktrees/
