@@ -7,7 +7,13 @@
 - Пишет: [`cy-ground-truth`](../commands/cy-ground-truth.md) из YOLO-датасета (см. [Датасеты](datasets.md)), или вы сами.
 - Читают: [`cy-train`](../commands/cy-train.md) и [`cy`](../commands/cy.md) (полная проверка, описанная ниже), [`cy-export`](../commands/cy-export.md) при проверке модели (та же проверка, но обязателен только проверяемый split), [`cy-predict`](../commands/cy-predict.md) (берёт `image_path` и `split`), [`cy-metrics`](../commands/cy-metrics.md) и [`cy-compare`](../commands/cy-compare.md) (сопоставляют предсказания по `image_name`), [`cy-val`](../commands/cy-val.md) (предсказания и метрики подряд).
 
-Ключ `ground_truth` принимает путь к CSV или ссылку на ClearML Dataset ([ClearML dataset reference](../../GLOSSARY.md#clearml-dataset-reference)). В финализированном датасете ClearML допустимы три точных набора корневых файлов: один `dataset.csv`; комплект cveta2 из `dataset.csv`, `dataset.yaml` и `tasks.yaml`; тот же комплект с `sources.tar.gz`. В обоих комплектах в `dataset.yaml` обязательно поле верхнего уровня `schema_version: 1` (целое число). CY запрашивает только CSV и метаданные версии. Изображения должны быть доступны на машине запуска. CSV из датасета ClearML скачивается в локальный кэш, и относительный `image_path` отсчитывается от каталога этой копии, поэтому в таком CSV указывайте абсолютные пути к изображениям. Для локального пути команда пишет предупреждение `Using local ground-truth CSV ...; prefer a ClearML dataset reference for versioned annotations.`
+Ключ `ground_truth` принимает путь к CSV или ссылку на ClearML Dataset ([ClearML dataset reference](../../GLOSSARY.md#clearml-dataset-reference)). Для финализированного датасета ClearML команда принимает один из следующих вариантов.
+
+- Один файл `dataset.csv` в корне.
+- Пакет cveta2 с `dataset.csv`, `dataset.yaml` и `tasks.yaml`. Допускается также `sources.tar.gz`. В `dataset.yaml` нужна целочисленная версия `schema_version: 1`.
+- Пакет cveta2 с `dataset.csv`, `dataset.yaml` версии 2, `snapshot.yaml` версии 4, `tasks.csv` и `classes.yaml`. Список архивов в `extended/` должен совпадать с объявленным в `snapshot.yaml`, а источники в обоих YAML должны совпадать.
+
+CY запрашивает у ClearML только CSV и файлы YAML с описанием версии и снимка. Изображения должны быть доступны на машине запуска. CSV из датасета ClearML скачивается в локальный кэш, и относительный `image_path` отсчитывается от каталога этой копии, поэтому в таком CSV указывайте абсолютные пути к изображениям. Для локального пути команда пишет предупреждение `Using local ground-truth CSV ...; prefer a ClearML dataset reference for versioned annotations.`
 
 В первом примере укажите ID датасета в переменной `DATASET_ID`, во втором датасет выбирается по имени и версии:
 
@@ -52,7 +58,7 @@ b.jpg,images/train/b.jpg,,,,,,train
 
 [`cy-ground-truth`](../commands/cy-ground-truth.md) отклоняет класс `background` ещё при чтении имён классов YOLO-датасета, до записи CSV.
 
-При чтении исходного CSV все команды проверяют каждую строку по формату v1, включая split, которые не выбраны для запуска. Значение `background` в `instance_label` останавливает чтение с ошибкой `invalid ground-truth CSV: CSV row 2: reserved label 'background'`. Для изображения без объектов оставьте имя класса и координаты пустыми.
+При чтении исходного CSV все команды проверяют каждую строку по формату v1, включая split, которые не выбраны для запуска. В рамках одного запуска этапы используют одни и те же проверенные строки. Если обучение подготовило очищенный CSV, следующие этапы работают уже с его разметкой. Значение `background` в `instance_label` останавливает чтение с ошибкой `invalid ground-truth CSV: CSV row 2: reserved label 'background'`. Для изображения без объектов оставьте имя класса и координаты пустыми.
 
 ## Правила split
 
@@ -121,8 +127,9 @@ c.jpg,images/test/c.jpg,car,240,120,400,360,test
 | Сообщение | Причина |
 | --- | --- |
 | `Ground-truth ClearML dataset must be finalized` | Датасет не финализирован |
-| `Missing or unsupported dataset schema_version` | В метаданных пакета отсутствует целочисленная версия 1 |
+| `Missing or unsupported dataset schema_version` | Версия в YAML не соответствует составу пакета или указана не целым числом |
 | `Unsupported dataset inventory` | Состав датасета отличается от допустимых наборов файлов |
+| `ClearML inventory differs from the archives declared in snapshot.yaml` | В каталоге `extended/` отсутствует объявленный архив или есть лишний. Опубликуйте полный снимок одной версии |
 
 При предсказании, метриках и сравнении:
 

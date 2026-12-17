@@ -60,6 +60,7 @@ from clearml_yolo.application.ports import (
     Publisher,
     WorkflowDependencies,
 )
+from clearml_yolo.core.datasets import GroundTruthSource
 from clearml_yolo.core.models import ModelConfig
 from clearml_yolo.core.publication import FiftyOneConfig
 from clearml_yolo.core.transforms import TransformConfig
@@ -76,7 +77,7 @@ class _DatasetStore:
 
     @staticmethod
     def cached_dataset(
-        ground_truth: str | Path,
+        ground_truth: GroundTruthSource,
         cache_dir: str | Path | None = None,
         dataset_format: DatasetFormat = "ndjson",
         required_splits: tuple[str, ...] = ("train", "val"),
@@ -89,7 +90,7 @@ class _DetectorDatasetStore(_DatasetStore):
     @staticmethod
     @override
     def cached_dataset(
-        ground_truth: str | Path,
+        ground_truth: GroundTruthSource,
         cache_dir: str | Path | None = None,
         dataset_format: DatasetFormat = "ndjson",
         required_splits: tuple[str, ...] = ("train", "val"),
@@ -218,7 +219,7 @@ def build_dependencies(
     selected = model if isinstance(model, ModelConfig) else ModelConfig.model_validate(model or {})
     return WorkflowDependencies(
         dataset=_DatasetStore() if selected.backend == "ultralytics" else _DetectorDatasetStore(),
-        ground_truth_repository=clearml_datasets.ClearMLGroundTruthRepository(),
+        ground_truth_repository=clearml_datasets.ClearMLGroundTruthRepository(dataset_records.validate_published_csv),
         validate_published_csv=dataset_records.validate_published_csv,
         model=DetectorRunner(
             selected,

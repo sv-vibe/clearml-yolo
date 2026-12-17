@@ -13,6 +13,7 @@ import pytest
 from clearml_yolo.adapters.clearml.results import prediction_model_identity
 from clearml_yolo.adapters.storage.identity import checkpoint_sha256
 from clearml_yolo.adapters.yolo.reinfer import reinfer_split
+from clearml_yolo.application.ground_truth import resolve_ground_truth
 from clearml_yolo.application.ports import WorkflowDependencies
 from clearml_yolo.application.use_cases.compare import _scored
 from clearml_yolo.core.evaluation.models import EvaluationConfig
@@ -147,7 +148,9 @@ def test_comparison_resolves_execution_and_fingerprint_without_rewriting_lineage
     working.mkdir()
     (working / "image.jpg").write_bytes(b"wrong image")
     monkeypatch.chdir(working)
-    loaded = _read_comparison_truth(truth_path, "name", deps=workflow_dependencies)
+    resolved = resolve_ground_truth(truth_path, task=None, deps=workflow_dependencies)
+    assert resolved.capture is not None
+    loaded = _read_comparison_truth(resolved, "name", deps=workflow_dependencies)
     assert loaded.source.image_path.tolist() == ["image.jpg"]
     assert loaded.execution.image_path.tolist() == [str(image)]
     fingerprint = _split_fingerprint(loaded.execution, "test", deps=workflow_dependencies)

@@ -31,6 +31,7 @@ from clearml_yolo.core.comparison.assemble import (
     ComparisonTables,
     build_comparison_rows,
 )
+from clearml_yolo.core.datasets import CapturedGroundTruth
 from clearml_yolo.core.evaluation.models import ClassCounts, EvaluatedSplit, SplitOutcome
 from workflow_dependencies import patch_workflow
 
@@ -738,14 +739,14 @@ def _stub_comparison_publication(
     evaluations: list[dict[str, Any]] = []
 
     def publish_evaluation(
-        _task: object, evaluated: EvaluatedSplit, truth: Path, predictions: Path, **kwargs: Any
+        _task: object, evaluated: EvaluatedSplit, truth: CapturedGroundTruth, predictions: Path, **kwargs: Any
     ) -> None:
         # The invocation-owned adapter is tested separately; this boundary records
         # the exact scored populations handed off by comparison.
         evaluations.append(
             {
                 "evaluated": evaluated,
-                "truth": truth,
+                "truth": truth.path,
                 "predictions": predictions,
                 **kwargs,
             }

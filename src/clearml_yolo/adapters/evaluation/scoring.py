@@ -14,6 +14,9 @@ from typing import Protocol, cast
 import digital_metrics as dm
 import numpy as np
 import pandas as pd
+from detection_dataset_contract.evaluation import BBOX_COLS as BBOX_COLUMNS
+from detection_dataset_contract.evaluation import box_geometry
+from detection_dataset_contract.stages import validate_scoring_metadata
 from digital_metrics.fixed import evaluate_fixed
 from digital_metrics.matching import match_boxes
 from digital_metrics.preprocess import PredictionPreprocessor
@@ -22,7 +25,6 @@ from digital_metrics.scoring import (
 )
 from digital_metrics.validation import REQUIRED_COLS_GT, REQUIRED_COLS_PREDS, validate_dataframes
 from loguru import logger
-from numpy.typing import NDArray
 from pydantic import JsonValue
 
 from clearml_yolo.adapters.evaluation.numeric import numeric_confidence
@@ -57,8 +59,6 @@ from clearml_yolo.core.evaluation.result_rows import assign_source_ids, build_re
 from clearml_yolo.core.evaluation.schema import ConfusionMatrixPayload, PRCurve
 from clearml_yolo.core.identity import ModelIdentity
 from clearml_yolo.core.validation import validate_dataframe
-
-BBOX_COLUMNS = ["bbox_x_tl", "bbox_y_tl", "bbox_x_br", "bbox_y_br"]
 
 
 class _BackendMetrics(Protocol):
@@ -204,7 +204,8 @@ def prepare_ground_truth(ground_truth: pd.DataFrame, *, deduplicate: bool) -> pd
     """Apply digital-metrics' optional duplicate-box preprocessing."""
     frame = assign_source_ids(deepcopy(ground_truth), row_type="ground_truth")
     frame = frame.reset_index(drop=True)
-    validate_split_membership(frame)
+    if not deduplicate or "split" not in frame or "image_name" not in frame:
+        validate_split_membership(frame)
     if not deduplicate:
         return frame.reset_index(drop=True)
     # Use the same image-level policy and source IDs as full frame preparation.
@@ -218,24 +219,6 @@ def prepare_ground_truth(ground_truth: pd.DataFrame, *, deduplicate: bool) -> pd
     return frame.loc[~frame["source_row_id"].isin(prepared.excluded_ground_truth)].reset_index(drop=True)
 
 
-def _prediction_coordinates(
-    boxes: pd.DataFrame,
-) -> tuple[NDArray[np.float64], NDArray[np.bool_]]:
-    """Use upstream float conversion, isolating malformed cells only on failure."""
-    nonnumeric = np.zeros(len(boxes), dtype=bool)
-    try:
-        return boxes.to_numpy(dtype=float, na_value=np.nan), nonnumeric
-    except (TypeError, ValueError):
-        coordinates = np.full(boxes.shape, np.nan)
-        for row_index, row in enumerate(boxes.itertuples(index=False, name=None)):
-            for column_index, value in enumerate(row):
-                try:
-                    coordinates[row_index, column_index] = float(value)
-                except (TypeError, ValueError):
-                    nonnumeric[row_index] = True
-        return coordinates, nonnumeric
-
-
 def filter_invalid_prediction_boxes(predictions: pd.DataFrame) -> pd.DataFrame:
     """Copy valid geometry for evaluation without changing raw prediction artifacts.
 
@@ -246,38 +229,17 @@ def filter_invalid_prediction_boxes(predictions: pd.DataFrame) -> pd.DataFrame:
     predictions = numeric_confidence(predictions)
     if predictions.empty or not {*BBOX_COLUMNS, "image_name"}.issubset(predictions.columns):
         return predictions.copy()
-    boxes = predictions[BBOX_COLUMNS]
-    coordinates, nonnumeric = _prediction_coordinates(boxes)
-    missing = boxes.isna().any(axis=1).to_numpy()
-    nonnumeric &= ~missing
-    nonfinite = ~np.isfinite(coordinates).all(axis=1) & ~missing & ~nonnumeric
-    finite = ~(missing | nonnumeric | nonfinite)
-    reversed_corners = (coordinates[:, 2:] < coordinates[:, :2]).any(axis=1) & finite
-    zero_area = (coordinates[:, 2:] == coordinates[:, :2]).any(axis=1) & finite & ~reversed_corners
-    invalid = missing | nonnumeric | nonfinite | reversed_corners | zero_area
-    # Preserve upstream confidence/label/schema diagnostics before Pandera's
-    # raw-evidence validation; only geometry is recoverable at this boundary.
-    validation_coordinates = coordinates.copy()
-    validation_coordinates[invalid] = (0.0, 0.0, 1.0, 1.0)
-    validation_predictions = predictions.assign(
-        **{column: validation_coordinates[:, i] for i, column in enumerate(BBOX_COLUMNS)}
-    )
-    validate_dataframes(validation_predictions, pd.DataFrame(columns=sorted(REQUIRED_COLS_GT)))
     validate_dataframe(predictions, "raw_predictions")
+    reasons = box_geometry(predictions[BBOX_COLUMNS]).reasons
+    invalid = reasons != ""
     if invalid.any():
-        reasons = {
-            "missing": int(missing.sum()),
-            "nonnumeric": int(nonnumeric.sum()),
-            "nonfinite": int(nonfinite.sum()),
-            "reversed_corners": int(reversed_corners.sum()),
-            "zero_area": int(zero_area.sum()),
-        }
+        counts = Counter(reasons[invalid].tolist())
         sample = predictions.loc[invalid, "image_name"].drop_duplicates().head(5).tolist()
         logger.warning(
             "Dropped {} of {} prediction boxes with invalid geometry: {}; image sample: {}",
             int(invalid.sum()),
             len(predictions),
-            ", ".join(f"{reason}={count}" for reason, count in reasons.items() if count),
+            ", ".join(f"{reason}={count}" for reason, count in counts.items() if count),
             sample,
         )
     return predictions.iloc[np.flatnonzero(~invalid)].copy()
@@ -298,7 +260,7 @@ def prepare_predictions(
         nms_iou_threshold=preprocess_nms_iou_threshold,
     )
     source = assign_source_ids(predictions, row_type="prediction")
-    prepared: pd.DataFrame = preprocessor.process(numeric_confidence(source))
+    prepared: pd.DataFrame = preprocessor.process_numeric(source)
     return prepared.reset_index(drop=True)
 
 
@@ -307,7 +269,8 @@ def prepare_frames(
     ground_truth: pd.DataFrame, predictions: pd.DataFrame, config: FixedEvaluationConfig
 ) -> EvaluationFrames:
     """Prepare once across images so split replays retain the original prepared indices."""
-    validate_split_membership(ground_truth)
+    if "split" not in ground_truth or "image_name" not in ground_truth:
+        validate_split_membership(ground_truth)
     if not REQUIRED_COLS_PREDS.issubset(predictions) or not REQUIRED_COLS_GT.issubset(ground_truth):
         validate_dataframes(predictions, ground_truth)
     for frame in (ground_truth, predictions):
@@ -322,7 +285,6 @@ def prepare_frames(
         nms_iou_threshold=config.preprocess_preds_nms_iou_threshold,
     )
     source = prepared.source_predictions
-    validate_dataframe(numeric_confidence(source), "raw_predictions")
     invalid = {
         key: reason.removeprefix("invalid_geometry:")
         for key, reason in prepared.excluded_predictions.items()
@@ -358,22 +320,26 @@ def calibrate_thresholds(
     confidence_optimization: str,
 ) -> dict[str, float]:
     """Calibrate once on one split, preserving empty images in the match scope."""
-    EvaluationConfig.model_validate({"iou_threshold": iou_threshold, "matching_strategy": matching_strategy})
+    settings = EvaluationConfig.model_validate(
+        {
+            "iou_threshold": iou_threshold,
+            "matching_strategy": matching_strategy,
+            "confidence_optimization": confidence_optimization,
+        }
+    )
     validate_prediction_identity(ground_truth, predictions)
     try:
         calibration_gt = _split_ground_truth(ground_truth, calibration_split)
     except ValueError as error:
         raise ValueError(f"No ground-truth rows for calibration split {calibration_split!r}") from error
-    validate_dataframes(predictions, calibration_gt)
-    image_names = [str(value) for value in calibration_gt["image_name"].unique()]
-    scoped = predictions[predictions["image_name"].isin(image_names)]
-    prepared = dm.PreparedEvaluation(image_names, calibration_gt, scoped, calibration_gt, scoped, scoped, {}, {})
-    calibrated = dm.calibrate_frames(
-        prepared,
+    calibrated = dm.calibrate_population(
+        calibration_gt,
+        predictions,
+        images=[str(value) for value in calibration_gt["image_name"].unique()],
         classes=classes,
         iou_threshold=iou_threshold,
-        matching_strategy=matching_strategy,
-        confidence_optimization=confidence_optimization,
+        matching_strategy=settings.matching_strategy,
+        confidence_optimization=settings.confidence_optimization,
     )
     return validate_thresholds(calibrated, classes)
 
@@ -456,9 +422,11 @@ def _lineage_frames(
         row_type="prediction",
     )
     if source_ground_truth is None:
-        ground_truth = assign_source_ids(ground_truth, row_type="ground_truth")
+        ground_truth = source_gt
     if source_predictions is None:
-        predictions = assign_source_ids(predictions, row_type="prediction")
+        predictions = (
+            source_preds if predictions is raw_predictions else assign_source_ids(predictions, row_type="prediction")
+        )
     return ground_truth, predictions, source_gt, source_preds
 
 
@@ -542,7 +510,7 @@ def compute_prepared_evaluation(
 ) -> ComputedEvaluation:
     """Compute a split at frozen thresholds without rendering or writing outputs."""
     validate_report_classes(classes)
-    EvaluationConfig.model_validate(
+    settings = EvaluationConfig.model_validate(
         {
             "iou_threshold": iou_threshold,
             "matching_strategy": matching_strategy,
@@ -551,10 +519,9 @@ def compute_prepared_evaluation(
     )
     if not skip_cohen_kappa:
         raise ValueError("Fixed evaluation currently requires skip_cohen_kappa=True")
-    validate_prediction_identity(ground_truth, raw_predictions)
-    validate_prediction_identity(ground_truth, predictions)
-    if source_predictions is not None:
-        validate_prediction_identity(ground_truth, source_predictions)
+    same_predictions = predictions is raw_predictions
+    populations = (predictions,) if source_predictions is None else (predictions, source_predictions)
+    validate_prediction_identity(ground_truth, raw_predictions, *populations)
     required = classes if required_classes is None else required_classes
     normalized = validate_thresholds(thresholds, required)
     ground_truth, predictions, source_gt, source_preds = _lineage_frames(
@@ -564,13 +531,13 @@ def compute_prepared_evaluation(
         source_ground_truth,
         source_predictions,
     )
+    if same_predictions:
+        raw_predictions = predictions
     gt_df = _split_ground_truth(ground_truth, split)
-    predictions = numeric_confidence(predictions)
-    raw_predictions = numeric_confidence(raw_predictions)
-    validate_dataframes(predictions, gt_df)
-    gt_df = validate_dataframe(gt_df, "prepared_ground_truth")
-    predictions = validate_dataframe(predictions, "evaluation_predictions")
-    raw_predictions = validate_dataframe(raw_predictions, "evaluation_predictions")
+    validate_scoring_metadata(gt_df, prediction=False)
+    validate_scoring_metadata(predictions, prediction=True)
+    if raw_predictions is not predictions:
+        validate_scoring_metadata(raw_predictions, prediction=True)
     image_names = [str(value) for value in gt_df["image_name"].unique()]
     with trace_operation(
         "evaluation.match",
@@ -584,10 +551,14 @@ def compute_prepared_evaluation(
             thresholds=normalized,
             split_image_names=image_names,
             iou_threshold=iou_threshold,
-            matching_strategy=matching_strategy,
-            ap_method=ap_method,
+            matching_strategy=settings.matching_strategy,
+            ap_method=settings.ap_method,
             skip_cohen_kappa=skip_cohen_kappa,
         )
+    # External callers may supply lexical scores. The producer checked and ranked
+    # those values at float32 precision. Project that precision onto the report.
+    if predictions["confidence"].dtype != np.dtype(np.float32):
+        predictions = predictions.assign(confidence=predictions["confidence"].to_numpy(dtype=np.float32))
     matches = cast(dict[str, list[MatchRecord]], fixed.unfiltered_matches)
     sliced = cast(dict[str, list[MatchRecord]], fixed.matches)
     payload_methodology: dict[str, JsonValue] = {
@@ -752,7 +723,7 @@ def score_split(
     false positive also carries a ``gt_index``, but that box's real status is
     recorded by its own TP or FN record.
     """
-    EvaluationConfig.model_validate({"iou_threshold": iou_threshold, "matching_strategy": matching_strategy})
+    settings = EvaluationConfig.model_validate({"iou_threshold": iou_threshold, "matching_strategy": matching_strategy})
     validate_prediction_identity(gt_df, preds_df)
     for frame_name, frame in (("Ground-truth", gt_df), ("Prediction", preds_df)):
         if not frame.index.is_unique:
@@ -770,7 +741,7 @@ def score_split(
         gt_df,
         preds_df,
         iou_threshold,
-        strategy=matching_strategy,
+        strategy=settings.matching_strategy,
         split_image_names=split_image_names,
     )
     sliced = cast(dict[str, list[MatchRecord]], slice_by_conf(matches, classes, thresholds))

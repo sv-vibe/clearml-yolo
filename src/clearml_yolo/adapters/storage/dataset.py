@@ -1,14 +1,13 @@
 """Prepare CSV-owned datasets and retain the exact truth used by every stage."""
 
 import csv
-import hashlib
-import io
 import json
 from collections import Counter
 from pathlib import Path
 from typing import Any
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from detection_dataset_contract import REQUIRED_COLUMNS
 from loguru import logger
 
 from clearml_yolo.adapters.observability.tracing import trace_operation
@@ -17,8 +16,7 @@ from clearml_yolo.adapters.storage.dataset_export import (
     export_dataset,
     exported_image_path,
 )
-from clearml_yolo.adapters.storage.dataset_records import validate_ground_truth
-from clearml_yolo.adapters.storage.file_io import resolved_image_path
+from clearml_yolo.adapters.storage.dataset_records import DatasetInput, read_training_input, validate_ground_truth
 from clearml_yolo.adapters.storage.filesystem import write_path
 from clearml_yolo.application.contracts import (
     PreparedDataset as PreparedDataset,  # noqa: PLC0414 - typed adapter interface
@@ -26,23 +24,12 @@ from clearml_yolo.application.contracts import (
 from clearml_yolo.application.contracts import validate_dataset_format
 from clearml_yolo.core.datasets import ValidatedDataset, csv_dataset_policy
 
-_COLUMNS = (
-    "image_name",
-    "image_path",
-    "instance_label",
-    "bbox_x_tl",
-    "bbox_y_tl",
-    "bbox_x_br",
-    "bbox_y_br",
-    "split",
-)
-
 
 @trace_operation("storage.dataset.truth.write")
 def _write_cleaned_truth(records: ValidatedDataset, path: Path) -> None:
     with write_path(path).open("x", newline="", encoding="utf-8") as stream:
         writer = csv.writer(stream)
-        writer.writerow(_COLUMNS)
+        writer.writerow(REQUIRED_COLUMNS)
         for image in records.images:
             if not image.boxes:
                 writer.writerow([image.name, str(image.path), "", "", "", "", "", image.split])
@@ -59,45 +46,6 @@ def _write_cleaned_truth(records: ValidatedDataset, path: Path) -> None:
                         image.split,
                     ]
                 )
-
-
-@trace_operation("storage.dataset.source.snapshot")
-def _snapshot_csv(source: Path, source_bytes: bytes) -> str:
-    """Resolve relative image paths while preserving the captured CSV rows."""
-    rows = list(csv.reader(io.StringIO(source_bytes.decode("utf-8-sig"), newline="")))
-    if not rows or rows[0].count("image_path") != 1:
-        return source_bytes.decode("utf-8-sig")
-    image_path_index = rows[0].index("image_path")
-    for row in rows[1:]:
-        if len(row) <= image_path_index or row[image_path_index] == "":
-            continue
-        row[image_path_index] = str(resolved_image_path(row[image_path_index], source.parent))
-    snapshot = io.StringIO(newline="")
-    csv.writer(snapshot).writerows(rows)
-    return snapshot.getvalue()
-
-
-@trace_operation("storage.dataset.source.validate")
-def _validate_source(
-    source: Path,
-    directory: Path,
-    required_splits: tuple[str, ...],
-    source_bytes: bytes | None,
-) -> ValidatedDataset:
-    if source_bytes is None:
-        return validate_ground_truth(source, required_splits=required_splits)
-    snapshot = directory / ".source.csv"
-    write_path(snapshot).write_text(_snapshot_csv(source, source_bytes), encoding="utf-8")
-    try:
-        records = validate_ground_truth(snapshot, required_splits=required_splits)
-    finally:
-        snapshot.unlink(missing_ok=True)
-    return records.model_copy(
-        update={
-            "source": source,
-            "input_sha256": hashlib.sha256(source_bytes).hexdigest(),
-        }
-    )
 
 
 def _preparation_record(
@@ -141,6 +89,7 @@ def prepare_dataset(
     required_splits: tuple[str, ...] = ("train", "val"),
     *,
     source_bytes: bytes | None = None,
+    captured: DatasetInput | None = None,
 ) -> PreparedDataset:
     """Reserve fresh output, clean once, and export the requested native representation."""
     validate_dataset_format(dataset_format)
@@ -148,7 +97,11 @@ def prepare_dataset(
     # Exclusive reservation rejects stale files and symlinks instead of reusing another run.
     directory.mkdir(parents=True, exist_ok=False)
     source_path = Path(source).expanduser().resolve()
-    records = _validate_source(source_path, directory, required_splits, source_bytes)
+    if source_bytes is not None:
+        if captured is not None:
+            raise ValueError("Provide either captured rows or source bytes")
+        captured = read_training_input(source_path, source_bytes)
+    records = validate_ground_truth(source_path, required_splits=required_splits, captured=captured)
     ground_truth = directory / "ground_truth.csv"
     _write_cleaned_truth(records, ground_truth)
     manifest = directory / "preparation.json"

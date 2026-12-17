@@ -36,6 +36,7 @@ from clearml_yolo.application.contracts import (
     VocabularyReport,
 )
 from clearml_yolo.core.comparison.tables import ComparisonTables
+from clearml_yolo.core.datasets import CapturedGroundTruth, GroundTruthSource
 from clearml_yolo.core.evaluation.models import (
     ComputedEvaluation,
     DetectionMetrics,
@@ -90,7 +91,7 @@ class DatasetStore(Protocol):
 
     def cached_dataset(
         self,
-        source: str | Path,
+        source: GroundTruthSource,
         cache_dir: str | Path | None = None,
         dataset_format: DatasetFormat = "ndjson",
         required_splits: tuple[str, ...] = ("train", "val"),
@@ -387,9 +388,9 @@ class RunStorage(Protocol):  # noqa: PLR0904 - cohesive filesystem capability bo
         float_precision: Literal["round_trip"] | None = None,
     ) -> pd.DataFrame: ...
 
-    def read_detection_csv(self, path: str | Path) -> pd.DataFrame: ...
+    def read_detection_csv(self, path: GroundTruthSource) -> pd.DataFrame: ...
 
-    def read_ground_truth(self, path: str | Path) -> GroundTruthRead: ...
+    def read_ground_truth(self, path: GroundTruthSource) -> GroundTruthRead: ...
 
     def write_csv(
         self,
@@ -486,7 +487,7 @@ class TrackingSession(Protocol):  # noqa: PLR0904
         self,
         task: TaskHandle | None,
         evaluated: EvaluatedSplit,
-        ground_truth: Path,
+        ground_truth: Path | CapturedGroundTruth,
         predictions: Path,
         *,
         output_dir: Path,
@@ -498,12 +499,14 @@ class TrackingSession(Protocol):  # noqa: PLR0904
 
     def record_run_configuration(self, task: TaskHandle | None, values: dict[str, Any]) -> dict[str, Any]: ...
 
-    def register_ground_truth(self, task: TaskHandle | None, ground_truth: Path, *, output_dir: Path) -> None: ...
+    def register_ground_truth(
+        self, task: TaskHandle | None, ground_truth: Path | CapturedGroundTruth, *, output_dir: Path
+    ) -> None: ...
 
     def register_predictions(
         self,
         task: TaskHandle | None,
-        ground_truth: Path,
+        ground_truth: Path | CapturedGroundTruth,
         predictions: Path,
         *,
         output_dir: Path,
@@ -580,7 +583,7 @@ class WorkflowDependencies:
     disabled_publisher: Publisher
     exporter: DetectorExporter | None = None
     ground_truth_repository: GroundTruthRepository | None = None
-    validate_published_csv: Callable[[Path], None] | None = None
+    validate_published_csv: Callable[[Path], CapturedGroundTruth | None] | None = None
     capture_dashboards: Callable[[PairedDashboards], None] | None = field(default=None, kw_only=True)
     default_comparison: PairedComparisonEngine = field(default_factory=default_comparison, kw_only=True)
 

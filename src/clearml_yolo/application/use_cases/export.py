@@ -37,6 +37,7 @@ def export_model(
         **settings.model_dump(),
         weights=Path(weights) if weights is not None else None,
         ground_truth=resolved_truth.path if resolved_truth is not None else None,
+        capture=resolved_truth.capture if resolved_truth is not None else None,
     )
     destination = deps.storage.write_path(output_dir)
     deps.storage.mkdir(destination, parents=True, exist_ok=True)

@@ -3,8 +3,9 @@
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, InstanceOf, model_validator
 
+from clearml_yolo.core.datasets import CapturedGroundTruth
 from clearml_yolo.core.models import Device
 
 
@@ -160,9 +161,12 @@ class ExportSettings(BaseModel):
 class ExportRequest(ExportSettings):
     weights: Path | None = None
     ground_truth: Path | None = None
+    capture: InstanceOf[CapturedGroundTruth] | None = Field(default=None, exclude=True, repr=False)
 
     @model_validator(mode="after")
     def operation_inputs(self) -> Self:
+        if self.capture is not None and self.capture.path != self.ground_truth:
+            raise ValueError("Verification input differs from the validated dataset")
         self.validate_input_presence(
             has_weights=self.weights is not None, has_ground_truth=self.ground_truth is not None
         )

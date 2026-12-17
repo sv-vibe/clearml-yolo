@@ -94,7 +94,7 @@ def predict(
 ) -> PredictResult:
     with deps.resources.trace_operation("workflow.predict"):
         task = deps.tracking.init_task(clearml, stage="predict")
-        ground_truth = resolve_ground_truth(ground_truth, task=task, deps=deps).path
+        resolved = resolve_ground_truth(ground_truth, task=task, deps=deps)
         publisher = prepare_publisher(task, fiftyone, factory=deps.publisher_factory, deps=deps)
         deps.model.stage_settings(ultralytics, "train")
         settings = deps.model.prediction_settings(ultralytics_predict or {}, weights)
@@ -127,10 +127,10 @@ def predict(
         settings["mode"] = "predict"
         settings.pop("source", None)
         deps.tracking.declare_result_producers(task, ["predict"], output_dir=output_path.parent)
-        truth = deps.storage.read_ground_truth(ground_truth).execution
+        truth = deps.storage.read_ground_truth(resolved.source).execution
         paths = images_to_score(truth, splits)
         groups = [images_to_score(truth, [split]) for split in dict.fromkeys(splits)] if splits else [paths]
-        deps.tracking.register_ground_truth(task, Path(ground_truth), output_dir=output_path.parent)
+        deps.tracking.register_ground_truth(task, resolved.source, output_dir=output_path.parent)
         frames = [
             _predict_group(checkpoint, group, image_name, settings, output_path, index, deps=deps)
             for index, group in enumerate(groups)
@@ -147,7 +147,7 @@ def predict(
             raise ValueError("Checkpoint changed while producing predictions")
         deps.tracking.register_predictions(
             task,
-            Path(ground_truth),
+            resolved.source,
             output_path,
             output_dir=output_path.parent,
             model_id=f"checkpoint:{recorded_hash}" if recorded_hash else str(checkpoint),
@@ -171,7 +171,7 @@ def predict(
             publisher,
             task,
             output_dir=output_path.parent,
-            ground_truth=ground_truth,
+            ground_truth=resolved.source,
             predictions=output_path,
             prediction_splits=(
                 splits if splits is not None else sorted(str(value) for value in truth["split"].unique())

@@ -18,6 +18,7 @@ import yaml
 from PIL import Image
 
 from clearml_yolo.adapters.storage.file_io import resolved_image_references
+from clearml_yolo.application.ports import WorkflowDependencies
 
 
 def _process_cache_consumer(
@@ -664,18 +665,21 @@ def test_cache_hit_for_a_csv_with_the_reserved_label_is_rejected_like_a_fresh_re
 ) -> None:
     import clearml_yolo.adapters.storage.dataset_cache as cache
     import clearml_yolo.adapters.storage.dataset_records as records
-    from clearml_yolo.core.validation import ValidationStage, validate_dataframe
 
     source = _source(tmp_path / "input")
     source.write_text(source.read_text(encoding="utf-8").replace(",cat,", ",background,", 1), encoding="utf-8")
     cache_dir = tmp_path / "cache"
 
-    def without_raw_ground_truth_checks(frame: Any, stage: Any) -> Any:
-        # Builds the entry an earlier release published before it reserved the label.
-        return frame if stage == ValidationStage.RAW_GROUND_TRUTH else validate_dataframe(frame, stage)
+    # Build the entry an earlier release published before reserving this class.
+    from dataclasses import replace
 
+    original = records.read_training_input(source, source.read_bytes().replace(b",background,", b",cat,", 1))
+    first, *rest = original.rows
+    legacy = records.TrainingInput(
+        hashlib.sha256(source.read_bytes()).hexdigest(), (replace(first, label="background"), *rest)
+    )
     with monkeypatch.context() as earlier_release:
-        earlier_release.setattr(records, "validate_dataframe", without_raw_ground_truth_checks)
+        earlier_release.setattr(cache, "read_training_input", lambda *args: legacy)
         with cache.cached_dataset(source, cache_dir) as published:
             entry = published.data.parent
     with pytest.raises(ValueError, match="reserved_background_label") as fresh:
@@ -790,3 +794,52 @@ def test_published_class_names_read_back_as_strings_in_the_native_reader(
     names = next(value for key, value in document.value if key.value == "names")
     assert isinstance(names, yaml.MappingNode)
     assert {value.style for _, value in names.value} == {'"'}
+
+
+def test_command_uses_one_snapshot_for_validation_cache_and_execution(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workflow_dependencies: WorkflowDependencies
+) -> None:
+    from detection_dataset_contract import read_published_csv
+
+    import clearml_yolo.adapters.storage.dataset_cache as cache
+    import clearml_yolo.adapters.storage.dataset_records as records
+    from clearml_yolo.application.ground_truth import resolve_ground_truth
+
+    source = _source(tmp_path / "input")
+    original = source.read_bytes()
+    parses: list[bytes] = []
+
+    def counted(content: bytes, **kwargs: Any) -> Any:
+        parses.append(content)
+        return read_published_csv(content, **kwargs)
+
+    monkeypatch.setattr(records, "read_published_csv", counted)
+    resolved = resolve_ground_truth(source, task=None, deps=workflow_dependencies)
+    assert resolved.capture is not None
+    source.write_bytes(original.replace(b",cat,", b",background,", 1))
+    first = workflow_dependencies.storage.read_ground_truth(resolved.source)
+    assert first.execution["image_path"].tolist() == [str(source.parent / f"{split}.PNG") for split in ("train", "val")]
+    first.source.loc[0, "instance_label"] = "changed"
+    second = workflow_dependencies.storage.read_detection_csv(resolved.source)
+    assert second["instance_label"].tolist() == ["cat", "cat"]
+    with cache.cached_dataset(resolved.source, tmp_path / "cache") as created:
+        manifest = json.loads(created.manifest.read_text())
+        assert manifest["input_sha256"] == hashlib.sha256(original).hexdigest()
+    monkeypatch.setattr(records, "_read_image_size", lambda *_: pytest.fail("cache hit inspected media"))
+    with cache.cached_dataset(resolved.source, tmp_path / "cache") as hit:
+        assert hit.data == created.data
+    assert parses == [original]
+    with pytest.raises(ValueError, match="reserved label"):
+        resolve_ground_truth(source, task=None, deps=workflow_dependencies)
+    assert len(parses) == 2
+
+
+def test_captured_rows_still_require_media_bounds_on_cache_miss(tmp_path: Path) -> None:
+    from clearml_yolo.adapters.storage.dataset_records import validate_ground_truth, validate_published_csv
+
+    source = _source(tmp_path / "input")
+    source.write_text(source.read_text() + "train.PNG,train.PNG,cat,0,0,17,10,train\n")
+    dataset = validate_ground_truth(validate_published_csv(source))
+    assert dataset.input_boxes == 3
+    assert [error.row for error in dataset.errors] == [4]
+    assert "outside image bounds" in dataset.errors[0].reason

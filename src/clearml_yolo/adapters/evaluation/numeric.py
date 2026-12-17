@@ -1,13 +1,8 @@
 """Normalize prediction confidence at evaluation entry points."""
 
-from collections.abc import Callable
-
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
-from digital_metrics import validation
-
-prediction_confidence: Callable[[pd.Series], npt.NDArray[np.float32]] = validation.prediction_confidence
+from detection_dataset_contract.evaluation import prediction_confidence
 
 
 def numeric_confidence(frame: pd.DataFrame) -> pd.DataFrame:
