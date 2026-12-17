@@ -1,5 +1,6 @@
 """Pipeline routing rejects conflicting native and stage-owned outputs."""
 
+import hashlib
 from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
@@ -271,7 +272,7 @@ def test_pipeline_preflights_once_and_publishes_effective_outputs(
 
     def train(*_args: Any, **_kwargs: Any) -> SimpleNamespace:
         events.append("train")
-        cleaned.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+        background_csv(cleaned, ("cleaned.jpg", "val"))
         checkpoint.parent.mkdir(parents=True)
         checkpoint.write_text("weights", encoding="utf-8")
         return SimpleNamespace(weights=checkpoint, cleaned_ground_truth=cleaned)
@@ -313,6 +314,8 @@ def test_pipeline_preflights_once_and_publishes_effective_outputs(
     assert request.task_id == "pipeline-task"
     assert request.ground_truth == cleaned
     assert request.source_ground_truth == source
+    assert request.expected_ground_truth_sha256 == hashlib.sha256(cleaned.read_bytes()).hexdigest()
+    assert request.expected_source_sha256 == hashlib.sha256(source.read_bytes()).hexdigest()
     assert request.predictions == predictions
     assert request.prediction_splits == ["val", "test"]
     assert request.evaluations == {"test": evaluation_path}

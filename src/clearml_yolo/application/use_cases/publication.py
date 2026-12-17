@@ -8,6 +8,7 @@ from pydantic import JsonValue
 
 from clearml_yolo.application.ports import Publisher, TaskHandle, WorkflowDependencies
 from clearml_yolo.core import artifact_names
+from clearml_yolo.core.datasets import CapturedGroundTruth, GroundTruthSource
 from clearml_yolo.core.publication import FiftyOneConfig, PublicationReceipt, PublicationRequest
 
 PublisherFactory = Callable[[FiftyOneConfig | None], Publisher]
@@ -44,8 +45,8 @@ def publish_results(
     task: TaskHandle | None,
     *,
     output_dir: str | Path,
-    ground_truth: str | Path,
-    source_ground_truth: str | Path | None = None,
+    ground_truth: GroundTruthSource,
+    source_ground_truth: GroundTruthSource | None = None,
     predictions: str | Path | None = None,
     prediction_splits: list[str] | None = None,
     prediction_image_name: Literal["name", "stem", "path"] = "name",
@@ -57,7 +58,7 @@ def publish_results(
     if not publisher.enabled:
         return None
     operation = "prepare_request"
-    context: dict[str, object] = {"ground_truth": ground_truth, "output_dir": output_dir}
+    context: dict[str, object] = {"ground_truth": Path(ground_truth), "output_dir": output_dir}
     try:
         if task is None:
             raise ValueError("Enabled publication requires an owning task")  # noqa: TRY301
@@ -65,6 +66,12 @@ def publish_results(
         request = PublicationRequest(
             task_id=str(task.id),
             ground_truth=Path(ground_truth),
+            expected_ground_truth_sha256=ground_truth.table.sha256
+            if isinstance(ground_truth, CapturedGroundTruth)
+            else None,
+            expected_source_sha256=source_ground_truth.table.sha256
+            if isinstance(source_ground_truth, CapturedGroundTruth)
+            else None,
             source_ground_truth=Path(source_ground_truth) if source_ground_truth is not None else None,
             predictions=Path(predictions) if predictions is not None else None,
             prediction_splits=prediction_splits,

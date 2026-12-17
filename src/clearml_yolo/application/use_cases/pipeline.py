@@ -285,15 +285,20 @@ def _train_from_ground_truth(
         required_splits=required_splits,
         deps=deps,
     )
-    return trained.weights, replace(ground_truth, path=trained.cleaned_ground_truth)
+    cleaned = trained.cleaned_ground_truth
+    # Training changes ordering, labels, paths and geometry. Its durable output
+    # is a separate input, shared by every subsequent stage in this invocation.
+    reader = deps.validate_published_csv
+    capture = reader(cleaned) if reader is not None and deps.storage.is_file(cleaned) else None
+    return trained.weights, replace(ground_truth, path=cleaned, capture=capture)
 
 
 def _publish_pipeline(
     publisher: Publisher,
     task: TaskHandle | None,
     directory: Path,
-    effective_ground_truth: str | Path,
-    source_ground_truth: str | Path,
+    effective_ground_truth: ResolvedGroundTruth,
+    source_ground_truth: ResolvedGroundTruth,
     predictions: Path,
     prediction_splits: list[str],
     evaluations: dict[str, Path],
@@ -313,8 +318,8 @@ def _publish_pipeline(
         publisher,
         task,
         output_dir=directory,
-        ground_truth=effective_ground_truth,
-        source_ground_truth=source_ground_truth,
+        ground_truth=effective_ground_truth.source,
+        source_ground_truth=source_ground_truth.source,
         predictions=available_predictions,
         prediction_splits=prediction_splits if not skip_predict else None,
         evaluations=evaluations,
@@ -568,8 +573,8 @@ def _run_downstream(
                 publisher,
                 task,
                 directory,
-                effective_ground_truth.path,
-                resolved_truth.path,
+                effective_ground_truth,
+                resolved_truth,
                 predictions,
                 prediction_splits,
                 evaluations,

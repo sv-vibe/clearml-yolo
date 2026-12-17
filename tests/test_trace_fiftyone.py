@@ -125,3 +125,26 @@ def test_interrupted_lock_completion_releases_publication_lock(
     finally:
         logger.remove(sink)
         owned_lock.release()
+
+
+@pytest.mark.parametrize("changed", ["effective", "source"])
+def test_worker_rejects_ground_truth_replaced_since_scoring(
+    tmp_path: Path, changed: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import hashlib
+
+    from workflow_dependencies import background_csv
+
+    effective = background_csv(tmp_path / "cleaned.csv", ("cleaned.jpg", "test"))
+    source = background_csv(tmp_path / "source.csv", ("original.jpg", "test"))
+    request = PublicationRequest(
+        task_id="test",
+        ground_truth=effective,
+        source_ground_truth=source,
+        expected_ground_truth_sha256=hashlib.sha256(effective.read_bytes()).hexdigest(),
+        expected_source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+    )
+    background_csv(effective if changed == "effective" else source, ("changed.jpg", "test"))
+    monkeypatch.setattr(module, "_backend", lambda: pytest.fail("unexpected write to FiftyOne"))
+    with pytest.raises(ValueError, match="changed after validation"):
+        module.FiftyOnePublisher(FiftyOneConfig()).publish(request)

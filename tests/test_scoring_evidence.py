@@ -256,3 +256,29 @@ def test_standalone_deduplication_rejects_ambiguous_image_keys() -> None:
     truth = pd.DataFrame([(7, "car", 0, 0, 10, 10), ("7", "car", 0, 0, 10, 10)], columns=COLUMNS).assign(split="test")
     with pytest.raises(ValueError, match="image_name normalization collision"):
         prepare_ground_truth(truth, deduplicate=True)
+
+
+def test_shared_scoring_checks_each_distinct_population_once() -> None:
+    from unittest.mock import patch
+
+    from detection_dataset_contract import evaluation as contract
+
+    truth = pd.DataFrame([("a", "cat", 0, 0, 10, 10)], columns=COLUMNS).assign(split="test")
+    predictions = truth.drop(columns="split").assign(confidence="0.90")
+    with patch.object(contract, "box_geometry", wraps=contract.box_geometry) as geometry:
+        computed = compute_evaluation(
+            truth,
+            predictions,
+            predictions,
+            split="test",
+            classes=["cat"],
+            thresholds={"cat": 0.5},
+            required_classes=None,
+            iou_threshold=0.5,
+            matching_strategy="greedy",
+            ap_method="interp",
+            skip_cohen_kappa=True,
+        )
+    assert geometry.call_count == 2
+    assert computed.metrics["cat"].tp == 1
+    assert predictions["confidence"].tolist() == ["0.90"]

@@ -9,6 +9,7 @@ from tempfile import NamedTemporaryFile
 from typing import Any, cast
 
 import pandas as pd
+from detection_dataset_contract import tables
 
 from clearml_yolo.adapters.clearml.report import report_confusion_matrices, report_pr_curves
 from clearml_yolo.adapters.clearml.session import (
@@ -24,6 +25,7 @@ from clearml_yolo.adapters.storage.filesystem import file_sha256, write_path
 from clearml_yolo.application.contracts import ImageNameMode, PredictionProvenance
 from clearml_yolo.application.ports import ResultProducer
 from clearml_yolo.core import artifact_names
+from clearml_yolo.core.datasets import CapturedGroundTruth
 from clearml_yolo.core.evaluation.models import EvaluatedSplit
 from clearml_yolo.core.evaluation.result_rows import (
     assign_source_ids,
@@ -161,7 +163,8 @@ def _atomic_csv(frame: pd.DataFrame, path: Path) -> None:
 class _ResultBundle:
     task: Any
     directory: Path
-    truth: Path | None = None
+    truth_digest: str | None = None
+    truth_frame: pd.DataFrame | None = None
     contexts: dict[tuple[str, str], tuple[ResultContext, Path]] = field(default_factory=dict)
     prediction_expected: bool = False
     producers: frozenset[ResultProducer] | None = None
@@ -233,16 +236,26 @@ class _ResultBundle:
             upload_artifact(self.task, artifact_names.PREDICTIONS, destination)
             self.predictions_uploaded = True
 
-    def set_truth(self, path: Path) -> pd.DataFrame:
-        frame = assign_source_ids(_read_rows(path), row_type="ground_truth")
+    def set_truth(self, path: Path | CapturedGroundTruth) -> pd.DataFrame:
+        if isinstance(path, CapturedGroundTruth):
+            content = None
+            digest = path.table.sha256
+        else:
+            content = path.read_bytes()
+            digest = hashlib.sha256(content).hexdigest()
+        if self.truth_frame is not None and digest == self.truth_digest:
+            return self.truth_frame
+        source = read_detection_csv(path) if content is None else tables.read_detection_csv(content)
+        frame = assign_source_ids(source, row_type="ground_truth")
         destination = self.directory / "gt_csv.csv"
-        if self.truth is not None:
-            if not frame.equals(_read_rows(self.truth)):
+        if self.truth_frame is not None:
+            if not frame.equals(self.truth_frame):
                 raise ValueError("One invocation cannot publish conflicting effective ground truth")
             return frame
         expect_artifacts(self.task, [artifact_names.GROUND_TRUTH])
         _atomic_csv(frame, destination)
-        self.truth = destination
+        self.truth_digest = digest
+        self.truth_frame = frame
         upload_artifact(self.task, artifact_names.GROUND_TRUTH, destination)
         return frame
 
@@ -307,7 +320,7 @@ def complete_result_producer(task: Any, producer: ResultProducer) -> None:
         _bundle(task).complete(producer)
 
 
-def register_ground_truth(task: Any, ground_truth: Path, *, output_dir: Path) -> None:
+def register_ground_truth(task: Any, ground_truth: Path | CapturedGroundTruth, *, output_dir: Path) -> None:
     """Retain only the effective dataset, never rejected preparation input rows."""
     if task is not None:
         _bundle(task, output_dir).set_truth(ground_truth)
@@ -345,7 +358,7 @@ def _context(
 
 def register_predictions(
     task: Any,
-    ground_truth: Path,
+    ground_truth: Path | CapturedGroundTruth,
     predictions: Path,
     *,
     output_dir: Path,
@@ -414,7 +427,7 @@ def register_predictions(
 def publish_evaluation(
     task: Any,
     evaluated: EvaluatedSplit,
-    ground_truth: Path,
+    ground_truth: Path | CapturedGroundTruth,
     predictions: Path,
     *,
     output_dir: Path,

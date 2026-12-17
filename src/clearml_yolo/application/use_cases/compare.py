@@ -32,6 +32,7 @@ from clearml_yolo.application.contracts import (
     ModelRef,
     PairedDashboards,
     ReportDashboard,
+    ResolvedGroundTruth,
     ResolvedModel,
     SettledInference,
     VocabularyReport,
@@ -47,6 +48,7 @@ from clearml_yolo.application.ports import (
 from clearml_yolo.core import artifact_names
 from clearml_yolo.core.comparison.results import validate_q
 from clearml_yolo.core.comparison.tables import ComparisonTables
+from clearml_yolo.core.datasets import CapturedGroundTruth
 from clearml_yolo.core.evaluation.models import EvaluatedSplit, FixedEvaluationConfig
 from clearml_yolo.core.evaluation.policy import (
     classes_from_ground_truth,
@@ -400,7 +402,7 @@ def _source_configuration(model: ResolvedModel) -> dict[str, Any]:
 
 def _publish_comparison_tables(
     task: TaskHandle | None,
-    truth: Path,
+    truth: Path | CapturedGroundTruth,
     contexts: dict[str, tuple[Path, EvaluatedSplit, ResolvedModel]],
     *,
     deps: WorkflowDependencies,
@@ -424,7 +426,7 @@ def _skip_without_baseline(
     candidate: ResolvedModel,
     truth: pd.DataFrame,
     execution_truth: pd.DataFrame,
-    ground_truth_path: Path,
+    ground_truth_path: Path | CapturedGroundTruth,
     destination: Path,
     inference: InferenceConfig,
     split: str,
@@ -530,11 +532,14 @@ def _publish_comparison_workbook(
     return csv_tables
 
 
-def _read_comparison_truth(path: Path, image_name: str, *, deps: WorkflowDependencies) -> GroundTruthRead:
+def _read_comparison_truth(
+    truth: ResolvedGroundTruth, image_name: str, *, deps: WorkflowDependencies
+) -> GroundTruthRead:
     validate_evaluation_image_name(image_name)
-    loaded = deps.storage.read_ground_truth(path)
+    loaded = deps.storage.read_ground_truth(truth.source)
     source = assign_source_ids(loaded.source, row_type="ground_truth")
-    validate_split_membership(source)
+    if isinstance(truth.source, Path):
+        validate_split_membership(source)
     return GroundTruthRead(
         source=source,
         execution=assign_source_ids(loaded.execution, row_type="ground_truth"),
@@ -570,11 +575,11 @@ def compare(
         deps.storage.mkdir(destination, parents=True, exist_ok=True)
         current_task_id = str(task.id) if task is not None else None
         evaluation_config = fixed_evaluation_config(evaluation)
-        ground_truth_path = resolve_ground_truth(ground_truth, task=task, deps=deps).path
-        loaded_truth = _read_comparison_truth(ground_truth_path, inference.image_name, deps=deps)
+        resolved = resolve_ground_truth(ground_truth, task=task, deps=deps)
+        loaded_truth = _read_comparison_truth(resolved, inference.image_name, deps=deps)
         truth = loaded_truth.source
         deps.tracking.declare_result_producers(task, ["compare"], output_dir=destination)
-        deps.tracking.register_ground_truth(task, ground_truth_path, output_dir=destination)
+        deps.tracking.register_ground_truth(task, resolved.source, output_dir=destination)
         try:
             baseline = _resolve_model(
                 baseline_model,
@@ -598,7 +603,7 @@ def compare(
                 candidate=candidate,
                 truth=truth,
                 execution_truth=loaded_truth.execution,
-                ground_truth_path=ground_truth_path,
+                ground_truth_path=resolved.source,
                 destination=destination,
                 inference=inference,
                 split=split,
@@ -659,7 +664,7 @@ def compare(
         )
         _publish_comparison_tables(
             task,
-            ground_truth_path,
+            resolved.source,
             {"baseline": (baseline_predictions, baseline_evaluated, baseline)},
             deps=deps,
         )
@@ -681,7 +686,7 @@ def compare(
         )
         _publish_comparison_tables(
             task,
-            ground_truth_path,
+            resolved.source,
             {"candidate": (candidate_predictions, candidate_evaluated, candidate)},
             deps=deps,
         )

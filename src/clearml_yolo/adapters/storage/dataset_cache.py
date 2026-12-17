@@ -22,6 +22,7 @@ from typing import Any
 from uuid import uuid4
 
 import yaml
+from detection_dataset_contract.columns import SPLITS
 from filelock import FileLock, SoftFileLock
 from pydantic import BaseModel, ValidationError
 
@@ -29,13 +30,13 @@ from clearml_yolo.adapters.observability.diagnostics import log_exception
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.dataset import PreparedDataset, prepare_dataset
 from clearml_yolo.adapters.storage.dataset_export import DatasetFormat, dataset_yaml_text
-from clearml_yolo.adapters.storage.dataset_records import validate_ground_truth_rows
-from clearml_yolo.adapters.storage.file_io import resolved_image_references
+from clearml_yolo.adapters.storage.dataset_records import DatasetInput, read_training_input
 from clearml_yolo.adapters.storage.filesystem import cy_home, write_path
+from clearml_yolo.core.datasets import CapturedGroundTruth, GroundTruthSource
 
 PREPARATION_VERSION = 3
 _COMPLETION_FILE = "completion.json"
-_SUPPORTED_SPLITS = frozenset({"train", "val", "test"})
+_SUPPORTED_SPLITS = frozenset(SPLITS)
 _RESERVED_LABEL = "background"
 
 
@@ -154,17 +155,13 @@ def _image_split(item: object, required_paths: set[Path]) -> str | None:
 
 def _validated_splits(
     entry: Path,
+    preparation: dict[str, Any],
     *,
     input_sha256: str,
     dataset_format: DatasetFormat,
     required_paths: set[Path],
 ) -> dict[str, int] | None:
-    preparation = _read_json_object(entry / "preparation.json")
-    if (
-        preparation is None
-        or preparation.get("input_sha256") != input_sha256
-        or preparation.get("dataset_format") != dataset_format
-    ):
+    if preparation.get("input_sha256") != input_sha256 or preparation.get("dataset_format") != dataset_format:
         return None
     raw_splits = preparation.get("splits")
     images = preparation.get("images")
@@ -190,7 +187,9 @@ def _validated_splits(
     return split_counts if dict(observed) == split_counts else None
 
 
-def _valid_data_yaml(entry: Path, splits: dict[str, int] | None, dataset_format: DatasetFormat) -> bool:
+def _valid_data_yaml(
+    entry: Path, manifest: dict[str, Any], splits: dict[str, int] | None, dataset_format: DatasetFormat
+) -> bool:
     try:
         data = yaml.safe_load((entry / "data.yaml").read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -204,8 +203,7 @@ def _valid_data_yaml(entry: Path, splits: dict[str, int] | None, dataset_format:
             include_message=isinstance(error, OSError),
         )
         return False
-    manifest = _read_json_object(entry / "preparation.json")
-    if not isinstance(data, dict) or manifest is None or not splits:
+    if not isinstance(data, dict) or not splits:
         return False
     names = data.get("names")
     return (
@@ -239,6 +237,7 @@ def _load_completed(
     input_sha256: str,
     dataset_format: DatasetFormat,
     required_splits: tuple[str, ...],
+    fresh: bool = False,
 ) -> PreparedDataset | None:
     completion = _read_completion(
         entry,
@@ -249,8 +248,6 @@ def _load_completed(
     if completion is None:
         return None
     required_paths = _required_paths(entry, completion.required_files)
-    if required_paths is None:
-        return None
     minimum = {
         "data.yaml",
         "ground_truth.csv",
@@ -262,15 +259,19 @@ def _load_completed(
         minimum.add("dataset.ndjson")
     elif dataset_format == "coco":
         minimum.update(f"{split}/_annotations.coco.json" for split in ("train", "valid", "test"))
-    if not minimum.issubset(completion.required_files):
+    if required_paths is None or not minimum.issubset(completion.required_files):
+        return None
+    manifest = _read_json_object(entry / "preparation.json")
+    if manifest is None:
         return None
     splits = _validated_splits(
         entry,
+        manifest,
         input_sha256=input_sha256,
         dataset_format=dataset_format,
         required_paths=required_paths,
     )
-    if splits != completion.split_counts or not _valid_data_yaml(entry, splits, dataset_format):
+    if splits != completion.split_counts or not _valid_data_yaml(entry, manifest, splits, dataset_format):
         return None
 
     missing_splits = sorted(split for split in required_splits if completion.split_counts.get(split, 0) < 1)
@@ -280,6 +281,9 @@ def _load_completed(
     artifact_paths = _artifact_paths(entry, completion.artifacts, required_paths)
     if artifact_paths is None:
         return None
+    if not fresh:
+        with trace_operation("storage.cache.hit", context={"format": dataset_format}):
+            _reject_reserved_label(entry, manifest)
     return PreparedDataset(
         data=entry / "data.yaml",
         ground_truth=entry / "ground_truth.csv",
@@ -290,13 +294,11 @@ def _load_completed(
     )
 
 
-def _reject_reserved_label(entry: Path, source: Path) -> None:
+def _reject_reserved_label(entry: Path, manifest: dict[str, Any]) -> None:
     """Reject an entry published before the label was reserved, as a fresh read would."""
-    manifest = _read_json_object(entry / "preparation.json")
-    names = None if manifest is None else manifest.get("class_names")
+    names = manifest.get("class_names")
     if not isinstance(names, dict) or _RESERVED_LABEL not in names.values():
         return
-    validate_ground_truth_rows(source)
     raise ValueError(f"Dataset cache entry records the reserved class label {_RESERVED_LABEL!r}: {entry}")
 
 
@@ -308,7 +310,7 @@ def _remove_owned_staging(path: Path) -> None:
 
 
 @trace_operation("storage.cache.paths.finalize")
-def _rewrite_final_paths(staging: Path, entry: Path) -> None:
+def _rewrite_final_paths(staging: Path, entry: Path) -> dict[str, Any]:
     data_path = staging / "data.yaml"
     data = yaml.safe_load(data_path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
@@ -335,12 +337,13 @@ def _rewrite_final_paths(staging: Path, entry: Path) -> None:
             raise ValueError(f"Prepared generated path is outside the staging directory: {generated}") from error
         item["generated_path"] = str(entry / relative)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return manifest
 
 
 @trace_operation("storage.cache.publish")
 def _publish_entry(
     source: Path,
-    source_bytes: bytes,
+    captured: DatasetInput,
     staging: Path,
     entry: Path,
     *,
@@ -354,12 +357,11 @@ def _publish_entry(
         staging,
         dataset_format,
         required_splits=required_splits,
-        source_bytes=source_bytes,
+        captured=captured,
     )
-    _rewrite_final_paths(staging, entry)
-    manifest = _read_json_object(staging / "preparation.json")
-    if manifest is None or not isinstance(manifest.get("splits"), dict):
-        raise ValueError("Prepared dataset manifest has no split counts")
+    manifest = _rewrite_final_paths(staging, entry)
+    if not isinstance(manifest.get("splits"), dict):
+        raise TypeError("Prepared dataset manifest has no split counts")
     split_counts = {str(name): int(count) for name, count in manifest["splits"].items()}
     artifact_names = [path.relative_to(staging).as_posix() for path in prepared.artifacts]
     required_files = sorted(path.relative_to(staging).as_posix() for path in staging.rglob("*") if path.is_file())
@@ -379,7 +381,7 @@ def _publish_entry(
 
 @contextmanager
 def cached_dataset(
-    source: str | Path,
+    source: GroundTruthSource,
     cache_dir: str | Path | None = None,
     dataset_format: DatasetFormat = "ndjson",
     required_splits: tuple[str, ...] = ("train", "val"),
@@ -394,10 +396,9 @@ def cached_dataset(
         )
     source_path = Path(source).expanduser().resolve()
     with trace_operation("storage.cache.source.read", context={"path": str(source_path)}):
-        source_bytes = source_path.read_bytes()
-    with trace_operation("storage.cache.source.hash", context={"bytes": len(source_bytes)}):
-        input_sha256 = hashlib.sha256(source_bytes).hexdigest()
-    identity = _identity(input_sha256, dataset_format, resolved_image_references(source_path, source_bytes))
+        captured = source.table if isinstance(source, CapturedGroundTruth) else read_training_input(source_path)
+    input_sha256 = captured.sha256
+    identity = _identity(input_sha256, dataset_format, [str(row.image_path) for row in captured.rows])
     root = dataset_cache_root(cache_dir)
     root.mkdir(parents=True, exist_ok=True)
     lock_root = write_path(root / ".locks")
@@ -439,7 +440,7 @@ def cached_dataset(
                     try:
                         _publish_entry(
                             source_path,
-                            source_bytes,
+                            captured,
                             staging / "dataset",
                             entry,
                             identity=identity,
@@ -455,12 +456,10 @@ def cached_dataset(
                         input_sha256=input_sha256,
                         dataset_format=dataset_format,
                         required_splits=required_splits,
+                        fresh=True,
                     )
                     if prepared is None:
                         raise RuntimeError(
                             f"Prepared dataset cache entry failed validation and has been preserved: {entry}"
                         )
-            else:
-                with trace_operation("storage.cache.hit", context={"format": dataset_format}):
-                    _reject_reserved_label(entry, source_path)
             yield prepared

@@ -13,6 +13,7 @@ from clearml_yolo.adapters.export import verification
 from clearml_yolo.adapters.export.metadata import sha256, write_metadata
 from clearml_yolo.adapters.export.verification import _corpus, _verify_corpus, verification_cases
 from clearml_yolo.adapters.integrations.export_operations import DetectorExporter
+from clearml_yolo.adapters.storage.dataset_records import validate_published_csv
 from clearml_yolo.application.contracts import ClearMLConfig
 from clearml_yolo.application.ports import ArtifactReady
 from clearml_yolo.application.use_cases.export import export_model
@@ -189,6 +190,25 @@ def test_quality_corpus_bytes_are_frozen_across_verification(
         _verify_corpus(request, manifest, stamps)
     with pytest.raises(ValueError, match="changed during verification"):
         _verify_corpus(request, manifest)
+
+
+def test_export_rejects_replaced_csv_before_corpus_capture(tmp_path: Path) -> None:
+    truth = tmp_path / "truth.csv"
+    background_csv(truth, ("a.jpg", "test"))
+    request = ExportRequest(
+        operation="verify",
+        device=0,
+        weights=tmp_path / "best.pth",
+        engine=tmp_path / "model.engine",
+        ground_truth=truth,
+        capture=validate_published_csv(truth),
+    )
+    replacement = tmp_path / "replacement.csv"
+    background_csv(replacement, ("b.jpg", "test"))
+    replacement.replace(truth)
+    with pytest.raises(ValueError, match="changed after admission"):
+        _corpus(request, tmp_path, source_stamps={})
+    assert not (tmp_path / "corpus.json").exists()
 
 
 def test_verification_covers_contract_endpoints_and_profile_switches() -> None:

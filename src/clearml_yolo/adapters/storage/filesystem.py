@@ -13,6 +13,12 @@ from clearml_yolo.adapters.runtime.bootstrap import (
 )
 
 
+def source_stamp(path: Path) -> tuple[int, int, int]:
+    """Track replacement and in-place edits during one verification command."""
+    state = path.stat()
+    return state.st_dev, state.st_ino, state.st_ctime_ns
+
+
 def file_sha256(path: Path) -> str:
     """Hash file contents with bounded memory."""
     with path.open("rb") as stream:

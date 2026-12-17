@@ -4,6 +4,16 @@ import math
 from collections.abc import Iterable, Mapping
 
 import pandas as pd
+from detection_dataset_contract.evaluation import validate_prediction_membership, validate_split_membership
+
+__all__ = [
+    "classes_from_ground_truth",
+    "validate_evaluation_image_name",
+    "validate_prediction_identity",
+    "validate_report_classes",
+    "validate_split_membership",
+    "validate_thresholds",
+]
 
 
 def validate_report_classes(classes: Iterable[str]) -> None:
@@ -38,19 +48,6 @@ def classes_from_ground_truth(ground_truth: pd.DataFrame) -> list[str]:
     return sorted({str(value) for value in ground_truth["instance_label"].dropna().unique()})
 
 
-def validate_split_membership(ground_truth: pd.DataFrame) -> None:
-    """Reject leakage when one logical image appears in both validation and test."""
-    required = {"image_name", "split"}
-    missing = sorted(required - set(ground_truth.columns))
-    if missing:
-        raise ValueError(f"Ground truth is missing membership column(s): {missing}")
-    val_images = set(ground_truth.loc[ground_truth["split"] == "val", "image_name"])
-    test_images = set(ground_truth.loc[ground_truth["split"] == "test", "image_name"])
-    overlap = sorted(str(value) for value in val_images & test_images)
-    if overlap:
-        raise ValueError(f"A logical image cannot belong to both val and test; overlapping image_name(s): {overlap}")
-
-
 def validate_evaluation_image_name(image_name: str | None) -> None:
     """Evaluation joins canonical basenames; alternative modes are raw exports only."""
     if image_name not in (None, "name"):
@@ -61,18 +58,11 @@ def validate_evaluation_image_name(image_name: str | None) -> None:
 
 
 def validate_prediction_identity(
-    ground_truth: pd.DataFrame, predictions: pd.DataFrame, *, image_name: str | None = None
+    ground_truth: pd.DataFrame,
+    predictions: pd.DataFrame,
+    *other_predictions: pd.DataFrame,
+    image_name: str | None = None,
 ) -> None:
     """Reject unmatched identities before filtering can silently discard predictions."""
     validate_evaluation_image_name(image_name)
-    for label, frame in (("Ground truth", ground_truth), ("Predictions", predictions)):
-        if "image_name" not in frame:
-            raise ValueError(f"{label} is missing the 'image_name' column")
-        if frame["image_name"].isna().any() or frame["image_name"].eq("").any():
-            raise ValueError(f"{label} contains empty canonical image names")
-    unknown = set(predictions["image_name"]) - set(ground_truth["image_name"])
-    if unknown:
-        raise ValueError(
-            "Prediction image_name values are outside canonical ground-truth membership: "
-            f"{sorted(str(value) for value in unknown)}; evaluation requires image_name='name'"
-        )
+    validate_prediction_membership(ground_truth, predictions, *other_predictions)

@@ -57,6 +57,9 @@ def test_local_warning_only_at_original_boundary(
     original = resolve_ground_truth(source, task=None, deps=workflow_dependencies)
     assert original.path == source
     derived = replace(original, path=tmp_path / "cleaned.csv")
+    assert original.capture is not None
+    assert derived.capture is None
+    assert derived.source == tmp_path / "cleaned.csv"
     assert resolve_ground_truth(derived, task=None, deps=workflow_dependencies) is derived
     assert len(warnings) == 1
     assert warnings[0][0] == "WARNING"
@@ -296,3 +299,71 @@ def test_bundle_metadata_and_csv_download(
         with pytest.raises(ValueError, match=r"schema_version|metadata"):
             resolve_ground_truth({"dataset_id": "id"}, task=None, deps=workflow_dependencies)
     assert downloads == [{"files": ["dataset.csv", "dataset.yaml"], "raise_on_error": True, "use_soft_links": False}]
+
+
+@pytest.mark.parametrize("case", ["valid", "extra_archive", "source_mismatch"])
+def test_managed_inventory_is_bound_to_snapshot_before_admission(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workflow_dependencies: WorkflowDependencies, case: str
+) -> None:
+    import yaml
+    from PIL import Image
+
+    archives = [
+        "extended/obsolete.csv.tar.gz",
+        "extended/in_progress.csv.tar.gz",
+        "extended/deleted.csv.tar.gz",
+        "extended/sources/source_0.csv.tar.gz",
+    ]
+    files = ["dataset.csv", "dataset.yaml", "snapshot.yaml", "classes.yaml", "tasks.csv", *archives]
+    if case == "extra_archive":
+        files.append("extended/raw.csv.tar.gz")
+    definition = {
+        "format": "cveta2-managed",
+        "schema_version": 2,
+        "sources": [{"type": "cvat-project", "project_id": 42}],
+    }
+    snapshot = {
+        "format": "cveta2-managed-snapshot",
+        "schema_version": 4,
+        "sources": [{"type": "cvat-project", "project_id": 43 if case == "source_mismatch" else 42}],
+        "extended": {"raw": False, "save_tasks": False, "archives": archives},
+    }
+    (tmp_path / "dataset.yaml").write_text(yaml.safe_dump(definition))
+    (tmp_path / "snapshot.yaml").write_text(yaml.safe_dump(snapshot))
+    content = (
+        ",".join(REQUIRED_COLUMNS) + "\n001.png,001.png,001,0,0,12,12,train\n002.png,002.png,,,,,,val\n"
+    ).encode()
+    (tmp_path / "dataset.csv").write_bytes(content)
+    downloads: list[list[str]] = []
+
+    def download(**kwargs: Any) -> str:
+        downloads.append(kwargs["files"])
+        return str(tmp_path)
+
+    dataset = SimpleNamespace(
+        id="id",
+        project="p",
+        name="n",
+        version="2",
+        is_final=lambda: True,
+        list_files=lambda: files,
+        get_local_copy=download,
+    )
+    monkeypatch.setitem(sys.modules, "clearml", SimpleNamespace(Dataset=SimpleNamespace(get=lambda **_: dataset)))
+    if case == "valid":
+        resolved = resolve_ground_truth({"dataset_id": "id"}, task=None, deps=workflow_dependencies)
+        assert resolved.capture is not None
+        assert resolved.capture.table.sha256 == resolved.csv_sha256 == hashlib.sha256(content).hexdigest()
+        assert resolved.capture.table.rows[0].label == "001"
+        for name in ("001.png", "002.png"):
+            Image.new("RGB", (16, 16)).save(tmp_path / name)
+        with workflow_dependencies.dataset.cached_dataset(resolved.source, tmp_path / "cache") as created:
+            assert (created.data.parent / "dataset.ndjson").is_file()
+            assert ",001," in created.ground_truth.read_text()
+        with workflow_dependencies.dataset.cached_dataset(resolved.source, tmp_path / "cache") as reused:
+            assert reused.cache_identity == created.cache_identity
+            assert reused.data == created.data
+    else:
+        with pytest.raises(ValueError, match=r"snapshot.yaml"):
+            resolve_ground_truth({"dataset_id": "id"}, task=None, deps=workflow_dependencies)
+    assert downloads == [["dataset.csv", "dataset.yaml", "snapshot.yaml"]]

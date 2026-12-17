@@ -80,6 +80,8 @@ class PublicationRequest(BaseModel):
 
     task_id: str = Field(min_length=1)
     ground_truth: Path
+    expected_ground_truth_sha256: str | None = None
+    expected_source_sha256: str | None = None
     source_ground_truth: Path | None = None
     predictions: Path | None = None
     prediction_splits: list[str] | None = None

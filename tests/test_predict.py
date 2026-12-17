@@ -1,5 +1,6 @@
 """The predict stage records the scale it inferred at, not only the boxes it found."""
 
+import hashlib
 import sys
 import types
 from datetime import UTC, datetime
@@ -345,6 +346,7 @@ def test_prediction_preflights_before_compute_and_publishes_exact_outputs(
     request = requests[0]
     assert request.task_id == "predict-task"
     assert request.ground_truth == truth
+    assert request.expected_ground_truth_sha256 == hashlib.sha256(truth.read_bytes()).hexdigest()
     assert request.source_ground_truth is None
     assert request.predictions == tmp_path / "predictions.csv"
     assert request.prediction_splits == ["test"]
@@ -367,7 +369,7 @@ def test_prediction_registers_its_context_for_deferred_canonical_publication(
         workflow_dependencies,
         predict_module,
         "register_predictions",
-        lambda _task, truth, predictions, **kwargs: registered.append((truth, predictions, kwargs)),
+        lambda _task, truth, predictions, **kwargs: registered.append((truth.path, predictions, kwargs)),
     )
     patch_workflow(
         monkeypatch,
@@ -406,7 +408,7 @@ def test_empty_prediction_output_has_canonical_header_and_is_published(
         workflow_dependencies,
         predict_module,
         "register_predictions",
-        lambda _task, truth, predictions, **_kwargs: registered.append((truth, predictions)),
+        lambda _task, truth, predictions, **_kwargs: registered.append((truth.path, predictions)),
     )
     result = _predict(tmp_path, 64, workflow_dependencies=workflow_dependencies)
     assert registered == [(tmp_path / "ground_truth.csv", result.predictions)]

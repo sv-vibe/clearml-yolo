@@ -6,13 +6,15 @@ by image name. Dataset roots, split entries and label locations are resolved wit
 ultralytics' own helpers so a plain ``data=`` yaml behaves exactly as it does in training.
 """
 
-import math
 import re
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import yaml
+from detection_dataset_contract import REQUIRED_COLUMNS, SPLITS
+from detection_dataset_contract.formats import YoloBox as NormalizedBox
+from detection_dataset_contract.formats import clip_to_image, normalized_box, yolo_to_pixel
 from loguru import logger
 from PIL import Image
 from ultralytics.data.utils import IMG_FORMATS, check_det_dataset, exif_size, img2label_paths
@@ -23,20 +25,9 @@ from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.filesystem import write_path
 from clearml_yolo.application.contracts import validate_test_fraction
 
-GROUND_TRUTH_COLUMNS = [
-    "image_name",
-    "image_path",
-    "instance_label",
-    "bbox_x_tl",
-    "bbox_y_tl",
-    "bbox_x_br",
-    "bbox_y_br",
-    "split",
-]
-SPLITS = ("train", "val", "test")
+GROUND_TRUTH_COLUMNS = list(REQUIRED_COLUMNS)
 DETECTION_LABEL_FIELDS = 5
-NORMALIZED_MIN = -0.01
-NORMALIZED_MAX = 1.01
+NORMALIZED_TOLERANCE = 0.01
 
 # Characters Ultralytics 8.4.184 strips from data.yaml before its second PyYAML attempt.
 _UNREADABLE_YAML_CHARACTERS = re.compile(r"[^\x09\x0A\x0D\x20-\x7E\x85\xA0-\uD7FF\uE000-\uFFFD\U00010000-\U0010ffff]+")
@@ -100,8 +91,8 @@ def _parse_label_file(label_path: Path, names: dict[int, str]) -> list[YoloBox]:
                 f"{label_path}:{number} has a non-positive box size ({box_width} x "
                 f"{box_height}); such a box has no top-left/bottom-right corner"
             )
-        coordinates = (center_x, center_y, box_width, box_height)
-        if any(not math.isfinite(value) or not NORMALIZED_MIN <= value <= NORMALIZED_MAX for value in coordinates):
+        coordinates = NormalizedBox(center_x, center_y, box_width, box_height)
+        if not normalized_box(coordinates, tolerance=NORMALIZED_TOLERANCE):
             raise ValueError(f"{label_path}:{number} has nonfinite or out-of-bounds normalized coordinates")
         if class_index not in names:
             raise ValueError(
@@ -146,15 +137,17 @@ def _split_rows(images: list[Path], split: str, names: dict[int, str]) -> tuple[
             continue
         width, height = _image_size(image)
         for class_name, center_x, center_y, box_width, box_height in boxes:
+            normalized = NormalizedBox(center_x, center_y, box_width, box_height)
+            pixel = clip_to_image(yolo_to_pixel(normalized, width, height), width, height)
             rows.append(
                 {
                     "image_name": image.name,
                     "image_path": str(image),
                     "instance_label": class_name,
-                    "bbox_x_tl": min(max((center_x - box_width / 2) * width, 0.0), width),
-                    "bbox_y_tl": min(max((center_y - box_height / 2) * height, 0.0), height),
-                    "bbox_x_br": min(max((center_x + box_width / 2) * width, 0.0), width),
-                    "bbox_y_br": min(max((center_y + box_height / 2) * height, 0.0), height),
+                    "bbox_x_tl": pixel.x_tl,
+                    "bbox_y_tl": pixel.y_tl,
+                    "bbox_x_br": pixel.x_br,
+                    "bbox_y_br": pixel.y_br,
                     "split": split,
                 }
             )
@@ -336,11 +329,11 @@ def build_ground_truth(
     _validate_class_names(Path(dataset["yaml_file"]), names)
 
     images: dict[str, list[Path]] = {}
-    for split in SPLITS:
-        entry = dataset.get(split)
-        found = _collect_images(entry, split) if entry else []
+    for key in SPLITS:
+        entry = dataset.get(key)
+        found = _collect_images(entry, key) if entry else []
         if found:
-            images[split] = found
+            images[key] = found
 
     if not images:
         raise ValueError(f"{data_yaml} resolved to no images at all; nothing to convert")

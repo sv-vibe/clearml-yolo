@@ -79,7 +79,7 @@ def test_legacy_split_install_identity_requires_explicit_resubmission(tmp_path: 
     previous = snapshot.model_copy(update={"package_identity": "cy-merged-v1:" + "a" * 64})
     with pytest.raises(ValueError, match=r"legacy source hash.*cy-queue submit"):
         validate_snapshot(previous)
-    for old_version in (snapshot.package_version, "0.1.0"):
+    for old_version in (snapshot.package_version, "0.0.0+legacy"):
         legacy = snapshot.model_copy(update={"package_version": old_version, "package_identity": "a" * 64})
         with pytest.raises(ValueError, match=r"separate CY and cy-queue installation.*resubmit"):
             validate_snapshot(legacy)

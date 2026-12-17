@@ -276,6 +276,11 @@ def _publish_evaluations(
     return keys
 
 
+def _require_digest(actual: str, expected: str | None, description: str) -> None:
+    if expected is not None and actual != expected:
+        raise ValueError(f"{description} changed after validation, skipping publication")
+
+
 class FiftyOnePublisher:
     enabled = True
 
@@ -304,6 +309,7 @@ class FiftyOnePublisher:
         self._phase("snapshot")
         with trace_operation("fiftyone.snapshot", context={"path": str(request.ground_truth)}):
             snapshot = read_snapshot(request.ground_truth)
+            _require_digest(snapshot.sha256, request.expected_ground_truth_sha256, "Ground truth")
         self._phase("predictions")
         with trace_operation("fiftyone.predictions"):
             raw = read_predictions(request.predictions, prediction_aliases(snapshot, request.prediction_image_name))
@@ -318,6 +324,7 @@ class FiftyOnePublisher:
                 if source is not None and source.resolve() != request.ground_truth.resolve()
                 else snapshot.sha256
             )
+        _require_digest(source_hash, request.expected_source_sha256, "Source ground truth")
         name = f"{self.config.dataset_prefix}-v{SCHEMA_VERSION}-{snapshot.sha256}"
         run_key = "run_" + _digest(request.task_id)
         fields = _fields(run_key)

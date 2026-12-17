@@ -15,6 +15,7 @@ from clearml_yolo.application.contracts import (
 )
 from clearml_yolo.application.ground_truth import resolve_ground_truth
 from clearml_yolo.application.ports import TaskHandle, WorkflowDependencies
+from clearml_yolo.core.datasets import GroundTruthSource
 
 TRAIN_DIR = "detect"
 
@@ -51,7 +52,7 @@ def validate_training_paths(project: Path, output: Path, cache: Path) -> None:
 def _prepare_csv_dataset(
     task: TaskHandle | None,
     settings: dict[str, Any],
-    ground_truth: str | Path,
+    ground_truth: GroundTruthSource,
     dataset_format: DatasetFormat,
     required_splits: list[str] | None,
     dataset_cache_dir: str | Path | None,
@@ -110,7 +111,7 @@ def train(
     """Train from CSV ground truth; native callbacks own training publications."""
     with deps.resources.trace_operation("workflow.train"):
         task = deps.tracking.init_task(clearml, stage="train")
-        ground_truth = resolve_ground_truth(ground_truth, task=task, deps=deps).path
+        resolved = resolve_ground_truth(ground_truth, task=task, deps=deps)
         deps.model.stage_settings(ultralytics_predict or {}, "predict")
         settings = deps.model.execution_settings(ultralytics, "train")
         require_training_model(settings)
@@ -125,7 +126,7 @@ def train(
         with _prepare_csv_dataset(
             task,
             settings,
-            ground_truth,
+            resolved.source,
             dataset_format,
             required_splits,
             dataset_cache_dir,

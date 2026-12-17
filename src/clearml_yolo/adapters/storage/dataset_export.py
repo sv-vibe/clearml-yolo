@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+from detection_dataset_contract import SPLITS
+from detection_dataset_contract.formats import PixelBox, pixel_to_coco, pixel_to_yolo
 
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.filesystem import write_path
@@ -23,8 +25,6 @@ from clearml_yolo.application.contracts import (
     DatasetFormat as DatasetFormat,  # noqa: PLC0414 - typed adapter interface
 )
 from clearml_yolo.core.datasets import ImageRecord, ValidatedDataset
-
-_SPLITS = ("train", "val", "test")
 
 
 class _QuotedName(UserString):
@@ -109,7 +109,7 @@ def _export_coco(records: ValidatedDataset, directory: Path) -> Path:
     class_ids = {name: index for index, name in records.names.items()}
     data: dict[str, object] = {"path": str(directory.resolve()), "names": records.names}
     annotation_id = 0
-    for split in _SPLITS:
+    for split in SPLITS:
         folder = "valid" if split == "val" else split
         destination = directory / folder
         write_path(destination).mkdir()
@@ -123,14 +123,14 @@ def _export_coco(records: ValidatedDataset, directory: Path) -> Path:
             images.append({"id": index, "file_name": filename, "width": image.width, "height": image.height})
             for box in image.boxes:
                 annotation_id += 1
-                width, height = box.x2 - box.x1, box.y2 - box.y1
+                coco = pixel_to_coco(PixelBox(box.x1, box.y1, box.x2, box.y2))
                 annotations.append(
                     {
                         "id": annotation_id,
                         "image_id": index,
                         "category_id": class_ids[box.label],
-                        "bbox": [box.x1, box.y1, width, height],
-                        "area": width * height,
+                        "bbox": list(coco),
+                        "area": coco.w * coco.h,
                         "iscrowd": 0,
                     }
                 )
@@ -154,11 +154,8 @@ def _export_image(
     filename = exported_image_filename(image, index, dataset_format)
     boxes = tuple(
         _ExportBox(
-            class_id=class_ids[box.label],
-            cx=((box.x1 + box.x2) / 2) / image.width,
-            cy=((box.y1 + box.y2) / 2) / image.height,
-            width=(box.x2 - box.x1) / image.width,
-            height=(box.y2 - box.y1) / image.height,
+            class_ids[box.label],
+            *pixel_to_yolo(PixelBox(box.x1, box.y1, box.x2, box.y2), image.width, image.height),
         )
         for box in image.boxes
     )
@@ -231,7 +228,7 @@ def _write_ndjson(path: Path, names: dict[int, str], images: tuple[_ExportImage,
 
 
 def _prepare_directories(directory: Path) -> None:
-    for split in _SPLITS:
+    for split in SPLITS:
         write_path(directory / "images" / split).mkdir(parents=True, exist_ok=True)
         write_path(directory / "labels" / split).mkdir(parents=True, exist_ok=True)
 
@@ -240,7 +237,7 @@ def _destination(directory: Path, image: _ExportImage) -> tuple[Path, Path]:
     relative = Path(image.file)
     if relative.is_absolute() or ".." in relative.parts:
         raise ValueError(f"NDJSON image file must be a safe relative path: {image.file!r}")
-    if relative.parts[:2] != ("images", image.split) or image.split not in _SPLITS:
+    if relative.parts[:2] != ("images", image.split) or image.split not in SPLITS:
         raise ValueError(f"NDJSON image path does not match split {image.split!r}: {image.file!r}")
     image_path = directory / relative
     label_path = directory / "labels" / image.split / relative.with_suffix(".txt").name
@@ -280,7 +277,7 @@ def _write_yaml(directory: Path, names: dict[int, str], images: tuple[_ExportIma
         "names": names,
     }
     present_splits = {image.split for image in images}
-    for split in _SPLITS:
+    for split in SPLITS:
         if split in present_splits:
             data[split] = f"images/{split}"
     write_path(data_path).write_text(dataset_yaml_text(data), encoding="utf-8")
