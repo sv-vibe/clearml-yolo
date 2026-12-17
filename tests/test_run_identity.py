@@ -94,7 +94,7 @@ def test_a_run_outside_the_workspace_leaves_latest_where_it_was(tmp_path: Path) 
     point_latest_at(root, elsewhere)
 
     assert (root / LATEST_LINK_NAME).resolve() == here.resolve()
-    assert [entry.name for entry in root.iterdir()] == sorted([LATEST_LINK_NAME, "run-here"])
+    assert sorted(entry.name for entry in root.iterdir()) == [LATEST_LINK_NAME, "run-here"]
 
 
 @pytest.mark.usefixtures("fixed_identity")

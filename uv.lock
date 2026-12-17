@@ -864,7 +864,6 @@ dependencies = [
     { name = "onnxruntime" },
     { name = "openpyxl" },
     { name = "pandas" },
-    { name = "pandera", extra = ["pandas"] },
     { name = "pillow" },
     { name = "pycocotools" },
     { name = "pydantic" },
@@ -898,6 +897,7 @@ dev = [
     { name = "mypy" },
     { name = "packaging" },
     { name = "pandas-stubs" },
+    { name = "pandera", extra = ["pandas"] },
     { name = "prek" },
     { name = "psutil" },
     { name = "pytest" },
@@ -921,8 +921,8 @@ requires-dist = [
     { name = "calflops", specifier = ">=0.3.2" },
     { name = "clearml", specifier = ">=2.1.6" },
     { name = "cloudpickle", specifier = ">=3.1.1" },
-    { name = "detection-dataset-contract", specifier = "==1.0.2" },
-    { name = "digital-metrics", specifier = "==0.12.3" },
+    { name = "detection-dataset-contract", specifier = "==1.1.0" },
+    { name = "digital-metrics", specifier = "==0.14.0" },
     { name = "digital-report-generator", specifier = "==0.7.3" },
     { name = "faster-coco-eval", specifier = "==1.8.0" },
     { name = "fiftyone", specifier = ">=1.22.0,<2" },
@@ -940,7 +940,6 @@ requires-dist = [
     { name = "onnxruntime", specifier = "==1.31.0" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pandas", specifier = ">=3.0.0" },
-    { name = "pandera", extras = ["pandas"], specifier = ">=0.34.1,<0.35" },
     { name = "pillow", specifier = ">=12.2.0" },
     { name = "pycocotools", specifier = "==2.0.11" },
     { name = "pydantic", specifier = ">=2.10.0" },
@@ -971,6 +970,7 @@ dev = [
     { name = "mypy", specifier = ">=1.11" },
     { name = "packaging", specifier = ">=26" },
     { name = "pandas-stubs" },
+    { name = "pandera", extras = ["pandas"], specifier = ">=0.34.1,<0.35" },
     { name = "prek", specifier = ">=0.6.1" },
     { name = "psutil", specifier = ">=7.2" },
     { name = "pytest", specifier = ">=8.0" },
@@ -1051,18 +1051,24 @@ wheels = [
 
 [[package]]
 name = "detection-dataset-contract"
-version = "1.0.2"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/93/2c/1c3a8b53bd7e9fcb658681455213bcdd0cb064f4577a05a23a88627b53d3/detection_dataset_contract-1.0.2.tar.gz", hash = "sha256:24716b4a209034a323f9999b704d72cddab2c55526d6056794325fa07ca6518a", size = 6327, upload-time = "2026-12-05T15:48:42.142Z" }
+dependencies = [
+    { name = "numpy" },
+    { name = "pandas" },
+    { name = "pandera", extra = ["pandas"] },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e4/61/333ea01ef8b51a07c491b215229434082642675b040ff0a47e40b4cbf178/detection_dataset_contract-1.1.0.tar.gz", hash = "sha256:3ffb42fe345b6f506ebbf0c6fdf7d677f10a34ae8a7cacd523811576829460b4", size = 32893, upload-time = "2026-12-17T15:10:52.399Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/be/0d/11e1f7b4936fd6d23abe852cc246871088bbf2237999e3a735dd998e1fdc/detection_dataset_contract-1.0.2-py3-none-any.whl", hash = "sha256:ef9e3fa58856800dd9382fa36165f4be2f6335d23481e2e8be914feddfe4662c", size = 7070, upload-time = "2026-12-05T15:48:41.101Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/55/15b0d559165aef31ba74d6876cfdfe40724dd9fdce0290149e77b7759647/detection_dataset_contract-1.1.0-py3-none-any.whl", hash = "sha256:ec01fbfe569cd853f9382e560662f8a3fffb6e2a1fd52d7ed9785290e56d0040", size = 41085, upload-time = "2026-12-17T15:10:51.312Z" },
 ]
 
 [[package]]
 name = "digital-metrics"
-version = "0.12.3"
+version = "0.14.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "detection-dataset-contract" },
     { name = "loguru" },
     { name = "matplotlib" },
     { name = "numpy" },
@@ -1074,9 +1080,9 @@ dependencies = [
     { name = "scipy" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9b/e5/4db601890a438a70a31201d40d8a80b0286ee026ed0756900cb474a4d2bd/digital_metrics-0.12.3.tar.gz", hash = "sha256:4857052100c90b8d9310663f2694965c81f07cf161d060a9208eeb39a1d02a71", size = 101683, upload-time = "2026-12-11T17:28:23.808Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3a/49/6c3432364dea57b27130caad84174aa962d5b9757535e8901a1c61437172/digital_metrics-0.14.0.tar.gz", hash = "sha256:db6c7c81098e0ad3a42850cc02e4b80e857eb9dcb4f357efdfeabe0e7e8223ca", size = 99456, upload-time = "2026-12-17T15:13:13.002Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8b/6b/947df26b75d7f4051b0c88ec3e383b98a697a431821d58066b1e302e5bd8/digital_metrics-0.12.3-py3-none-any.whl", hash = "sha256:3a0870b5a57475a129c04a7e5e924892f5ded4fca2c5bf25d2b382872559fc17", size = 103559, upload-time = "2026-12-11T17:28:22.378Z" },
+    { url = "https://files.pythonhosted.org/packages/09/46/e5f21202a796ae85a7e1603f81f7c8ffae02f8c8ed73d3af344d59af56b4/digital_metrics-0.14.0-py3-none-any.whl", hash = "sha256:6a98f4d1129223793a5640421e68b29daee19a162694db17275b72071a8f2078", size = 101799, upload-time = "2026-12-17T15:13:11.61Z" },
 ]
 
 [[package]]

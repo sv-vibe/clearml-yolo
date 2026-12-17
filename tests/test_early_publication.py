@@ -270,3 +270,23 @@ def test_pipeline_declares_enabled_producers_and_finishes_before_reports(
             deps=deps,
         )
     assert task.completed
+
+
+def test_tracking_reuses_admitted_rows_if_the_input_path_is_replaced(
+    owner: tuple[type[Any], FakeTask], tmp_path: Path
+) -> None:
+    from clearml_yolo.adapters.storage.dataset_records import validate_published_csv
+
+    _, task = owner
+    truth, predictions = _inputs(tmp_path)
+    captured = validate_published_csv(truth)
+    truth.write_text("changed after admission")
+    with session.invocation(session.ClearMLConfig(), "predict"):
+        results.declare_result_producers(task, ["predict"], output_dir=tmp_path)
+        results.register_ground_truth(task, captured, output_dir=tmp_path)
+        results.register_predictions(task, captured, predictions, output_dir=tmp_path)
+        results.complete_result_producer(task, "predict")
+    assert _names(task) == ["gt_csv", "predicts_csv"]
+    published = pd.read_csv(task.uploads[0]["artifact_object"], dtype=str)
+    assert published["instance_label"].tolist() == ["01", "猫"]
+    assert published["image_path"].tolist() == ["val.jpg", "test.jpg"]

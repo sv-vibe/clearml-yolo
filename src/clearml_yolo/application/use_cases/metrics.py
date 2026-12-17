@@ -13,11 +13,12 @@ from clearml_yolo.application.ground_truth import resolve_ground_truth
 from clearml_yolo.application.ports import TaskHandle, WorkflowDependencies
 from clearml_yolo.application.use_cases.publication import prepare_publisher, publish_results
 from clearml_yolo.core import artifact_names
+from clearml_yolo.core.datasets import CapturedGroundTruth
 from clearml_yolo.core.evaluation.models import EvaluatedSplit, EvaluationConfig, EvaluationFrames
 from clearml_yolo.core.evaluation.policy import (
     classes_from_ground_truth,
+    validate_evaluation_image_name,
     validate_prediction_identity,
-    validate_split_membership,
 )
 from clearml_yolo.core.evaluation.result_rows import assign_source_ids
 from clearml_yolo.core.identity import require_model_identity
@@ -28,7 +29,7 @@ def _publish_split(
     task: TaskHandle | None,
     split: str,
     evaluated: EvaluatedSplit,
-    ground_truth: Path,
+    ground_truth: Path | CapturedGroundTruth,
     predictions: Path,
     output_dir: Path,
     *,
@@ -107,7 +108,7 @@ def compute_metrics(
     """Calibrate once on validation and score requested splits at that exact mapping."""
     with deps.resources.trace_operation("workflow.metrics"):
         task = deps.tracking.init_task(clearml, stage="metrics")
-        ground_truth = resolve_ground_truth(ground_truth, task=task, deps=deps).path
+        resolved = resolve_ground_truth(ground_truth, task=task, deps=deps)
         publisher = prepare_publisher(task, fiftyone, factory=deps.publisher_factory, deps=deps)
         provenance = deps.tracking.prediction_provenance(Path(predictions))
         identity = require_model_identity(
@@ -122,7 +123,7 @@ def compute_metrics(
             row_type="prediction",
         )
         ground_truth_frame = assign_source_ids(
-            deps.storage.read_detection_csv(ground_truth),
+            deps.storage.read_detection_csv(resolved.source),
             row_type="ground_truth",
         )
         available = set(ground_truth_frame["split"].dropna())
@@ -130,12 +131,8 @@ def compute_metrics(
             raise ValueError(f"No ground-truth rows for splits {sorted(missing)}")
         if calibration_split not in available:
             raise ValueError(f"No ground-truth rows for calibration split {calibration_split!r}")
-        validate_split_membership(ground_truth_frame)
-        validate_prediction_identity(
-            ground_truth_frame,
-            predictions_frame,
-            image_name=provenance.image_name,
-        )
+        validate_evaluation_image_name(provenance.image_name)
+        frames, classes = _prepare(predictions_frame, ground_truth_frame, evaluation, deps=deps)
         destination = deps.storage.write_path(output_dir)
         deps.tracking.declare_result_producers(task, ["metrics"], output_dir=destination)
         represented_splits = ground_truth_frame.loc[
@@ -144,13 +141,12 @@ def compute_metrics(
         export_splits = list(dict.fromkeys(["val", *requested, *map(str, represented_splits)]))
         deps.tracking.register_predictions(
             task,
-            Path(ground_truth),
+            resolved.source,
             Path(predictions),
             output_dir=destination,
             splits=export_splits,
             model_identity=identity,
         )
-        frames, classes = _prepare(predictions_frame, ground_truth_frame, evaluation, deps=deps)
         thresholds = deps.evaluation.calibrate_thresholds(
             frames.ground_truth,
             frames.predictions,
@@ -237,7 +233,7 @@ def compute_metrics(
                 task,
                 split,
                 evaluated,
-                Path(ground_truth),
+                resolved.source,
                 Path(predictions),
                 destination,
                 deps=deps,
@@ -259,7 +255,7 @@ def compute_metrics(
             publisher,
             task,
             output_dir=destination,
-            ground_truth=ground_truth,
+            ground_truth=resolved.source,
             predictions=predictions,
             prediction_splits=None,
             evaluations=result.evaluations,

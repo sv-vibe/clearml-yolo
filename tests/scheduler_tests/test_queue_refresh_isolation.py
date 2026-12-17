@@ -33,7 +33,7 @@ def _snapshot(project: Path, label: str) -> JobSnapshot:
         project_root=str(project),
         cwd=str(project),
         interpreter=sys.executable,
-        package_version="0.1.0",
+        package_version="0.0.0+legacy",
         package_identity="old-package-identity",
     )
 

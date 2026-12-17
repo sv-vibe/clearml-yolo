@@ -38,6 +38,8 @@ on missing sources before Python can fall back to an installed release.
 )
 ```
 
+For a paired run that also exercises Python subprocesses, use the contract checkout's `../detection-dataset-contract/scripts/paired python -m pytest -q --ignore=tests/integration` from the CY root. It selects the development contract and digital-metrics in a temporary environment over the synced checkout.
+
 Record the three source revisions with the result. A passing source comparison
 does not verify a published wheel. Keep the release pins until the wheel passes
 the same tests. For an API retirement, identify callers and the supported

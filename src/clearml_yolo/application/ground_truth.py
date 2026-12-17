@@ -11,6 +11,7 @@ paths resolve.
 """
 
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from clearml_yolo.application.contracts import (
@@ -54,8 +55,8 @@ def resolve_ground_truth(
         raise ValueError("This dependency bundle does not provide ClearML ground-truth resolution")
     else:
         resolved = deps.ground_truth_repository.resolve(normalized)
-    if deps.validate_published_csv is not None:
-        deps.validate_published_csv(resolved.path)
+    if resolved.capture is None and deps.validate_published_csv is not None:
+        resolved = replace(resolved, capture=deps.validate_published_csv(resolved.path))
     if task is not None and isinstance(normalized, ClearMLDatasetRef):
         deps.tracking.record_run_configuration(
             task,

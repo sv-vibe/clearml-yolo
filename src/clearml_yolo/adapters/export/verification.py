@@ -14,7 +14,7 @@ from clearml_yolo.adapters.export.preprocessing import postprocess, preprocess
 from clearml_yolo.adapters.export.quality import evaluate_detections, evaluator_identity
 from clearml_yolo.adapters.export.runtime import TensorRTRunner
 from clearml_yolo.adapters.storage.dataset_records import validate_ground_truth
-from clearml_yolo.adapters.storage.filesystem import write_path
+from clearml_yolo.adapters.storage.filesystem import source_stamp, write_path
 from clearml_yolo.application.ports import ArtifactReady
 from clearml_yolo.core.datasets import ImageRecord
 from clearml_yolo.core.export import ExportMetadata
@@ -37,27 +37,27 @@ def verification_cases() -> tuple[tuple[int, int, int], ...]:
     return endpoints + interiors
 
 
-def _source_stamp(path: Path) -> tuple[int, int, int]:
-    state = path.stat()
-    return state.st_dev, state.st_ino, state.st_ctime_ns
-
-
 def _corpus(
     request: ExportRequest, destination: Path, *, source_stamps: dict[Path, tuple[int, int, int]] | None = None
 ) -> tuple[list[ImageRecord], Path]:
     destination = write_path(destination)
     if request.ground_truth is None:
         raise ValueError("Verification requires labeled ground truth")
+    stamp = source_stamp(request.ground_truth)
+    if request.capture is not None and request.capture.source_stamp != stamp:
+        raise ValueError("Quality ground truth changed after admission")
     if source_stamps is not None:
-        source_stamps[request.ground_truth] = _source_stamp(request.ground_truth)
-    records = validate_ground_truth(request.ground_truth, required_splits=(request.split,), require_training=False)
+        source_stamps[request.ground_truth] = stamp
+    records = validate_ground_truth(
+        request.capture or request.ground_truth, required_splits=(request.split,), require_training=False
+    )
     if records.errors:
         raise ValueError("Export quality corpus contains invalid boxes; correct them before verification")
     images = [image for image in records.images if image.split == request.split]
     if not images or not any(image.boxes for image in images):
         raise ValueError("Export quality corpus requires images with labeled foreground objects")
     if source_stamps is not None:
-        source_stamps.update((image.path, _source_stamp(image.path)) for image in images)
+        source_stamps.update((image.path, source_stamp(image.path)) for image in images)
     manifest = write_path(destination / "corpus.json")
     manifest.write_text(
         json.dumps(
@@ -90,7 +90,7 @@ def _verify_corpus(
 ) -> None:
     if source_stamps is not None:
         for path, stamp in source_stamps.items():
-            if _source_stamp(path) != stamp:
+            if source_stamp(path) != stamp:
                 raise ValueError(f"Quality corpus input changed during verification: {path}")
         return
     # An independently opened manifest has no trusted in-process file stamps.

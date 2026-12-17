@@ -1,40 +1,34 @@
 """Complete source-row exports with explicit prepared-index match lineage."""
 
 import json
-import math
 from collections.abc import Hashable, Mapping, Sequence
 from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
+from detection_dataset_contract.evaluation import (
+    BBOX_COLS,
+    assign_source_ids,
+    box_geometry,
+    valid_row_index,
+    valid_source_ids,
+)
 
 from clearml_yolo.core.evaluation.confidence import prediction_confidence
 from clearml_yolo.core.evaluation.models import MatchResult
 from clearml_yolo.core.validation import validate_dataframe
 
-_BOX_COLUMNS = ["bbox_x_tl", "bbox_y_tl", "bbox_x_br", "bbox_y_br"]
+__all__ = [
+    "assign_source_ids",
+    "build_ground_truth_rows",
+    "build_prediction_rows",
+    "build_result_rows",
+    "prepared_source_mapping",
+    "serialize_evidence",
+]
+
 RowType = Literal["ground_truth", "prediction"]
 Relationships = dict[tuple[RowType, str], list[dict[str, Any]]]
-
-
-def assign_source_ids(frame: pd.DataFrame, *, row_type: RowType) -> pd.DataFrame:
-    """Assign positional IDs once, before filtering or index reset.
-
-    IDs identify source occurrences rather than coordinates or DataFrame labels.
-    Existing IDs are authoritative and must remain unique and nonmissing.
-    """
-    result = frame.copy()
-    if "source_row_id" in result:
-        ids = result["source_row_id"]
-        if ids.isna().any() or ids.astype(str).duplicated().any():
-            raise ValueError("source_row_id must be unique and nonmissing")
-        result["source_row_id"] = ids.astype(str)
-    else:
-        prefix = "gt" if row_type == "ground_truth" else "pred"
-        result["source_row_id"] = [f"{prefix}:{position}" for position in range(len(result))]
-    if "object_id" not in result:
-        result["object_id"] = result["source_row_id"]
-    return result
 
 
 def _source_rows(frame: pd.DataFrame, row_type: RowType) -> pd.DataFrame:
@@ -70,31 +64,14 @@ def build_prediction_rows(
     return rows
 
 
-def _geometry_reason(row: Mapping[Hashable, Any]) -> str | None:
-    boxes = [row[column] for column in _BOX_COLUMNS]
-    if any(pd.isna(value) for value in boxes):
-        return "missing"
-    try:
-        coordinates = [float(value) for value in boxes]
-    except (TypeError, ValueError):
-        return "nonnumeric"
-    if not all(math.isfinite(value) for value in coordinates):
-        return "nonfinite"
-    if coordinates[2] < coordinates[0] or coordinates[3] < coordinates[1]:
-        return "reversed_corners"
-    if coordinates[2] == coordinates[0] or coordinates[3] == coordinates[1]:
-        return "zero_area"
-    return None
-
-
 def prepared_source_mapping(prepared: pd.DataFrame, source: pd.DataFrame) -> dict[int, str]:
     """Join dependency indices through preserved IDs, never through box coordinates."""
     if "source_row_id" not in prepared:
         raise ValueError("Prepared rows require explicit source_row_id lineage")
-    if not prepared.index.is_unique or (prepared.index == -1).any():
+    if not valid_row_index(prepared.index):
         raise ValueError("Prepared row indices must be unique and distinct from -1")
     ids = prepared["source_row_id"]
-    if ids.isna().any() or ids.astype(str).duplicated().any():
+    if not valid_source_ids(ids):
         raise ValueError("Prepared source_row_id must be unique and nonmissing")
     mapping: dict[int, str] = {}
     for index, source_id in ids.items():
@@ -143,12 +120,12 @@ def _row_status(
     row_type: RowType,
     prepared_indices: dict[str, int],
     post_relationships: Relationships,
+    geometry_reason: str,
 ) -> tuple[str, str | None]:
     if row_type == "ground_truth" and pd.isna(row["instance_label"]):
         return "background", None
-    reason = _geometry_reason(row)
-    if reason is not None:
-        return "excluded", f"invalid_geometry:{reason}"
+    if geometry_reason:
+        return "excluded", f"invalid_geometry:{geometry_reason}"
     source_id = str(row["source_row_id"])
     if source_id not in prepared_indices:
         reason = "duplicate_ground_truth" if row_type == "ground_truth" else "prediction_preprocessing"
@@ -223,9 +200,10 @@ def _enrich_rows(
     prepared_indices = {source_id: index for index, source_id in prepared_mapping.items()}
     records = _source_records(rows)
     scores = prediction_confidence(rows["confidence"]) if row_type == "prediction" and records else None
+    reasons = box_geometry(rows[BBOX_COLS]).reasons
     for position, record in enumerate(records):
         source_id = str(record["source_row_id"])
-        status, reason = _row_status(record, row_type, prepared_indices, after)
+        status, reason = _row_status(record, row_type, prepared_indices, after, str(reasons[position]))
         record.update(
             evaluation_status=status,
             exclusion_reason=reason,

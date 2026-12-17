@@ -3,13 +3,15 @@
 # ruff: noqa: RUF001 -- Public configuration documentation is intentionally Russian.
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Self
 
 import pandas as pd
+from detection_dataset_contract.columns import PREDICTION_COLUMNS as PREDICTION_HEADER
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from clearml_yolo.core.datasets import CapturedGroundTruth
 from clearml_yolo.core.evaluation.policy import validate_thresholds
 from clearml_yolo.core.identity import ModelIdentity
 from clearml_yolo.core.models import BackendName, ModelConfig, Preprocessing
@@ -19,15 +21,7 @@ DEFAULT_PROJECT_NAME = "clearml-yolo"
 DatasetFormat = Literal["ndjson", "flat", "coco"]
 ImageNameMode = Literal["name", "stem", "path"]
 ModelSource = Literal["clearml", "local"]
-PREDICTION_COLUMNS = [
-    "image_name",
-    "instance_label",
-    "confidence",
-    "bbox_x_tl",
-    "bbox_y_tl",
-    "bbox_x_br",
-    "bbox_y_br",
-]
+PREDICTION_COLUMNS = list(PREDICTION_HEADER)
 
 
 @dataclass(frozen=True)
@@ -121,6 +115,16 @@ class ResolvedGroundTruth:
     name: str | None = None
     version: str | None = None
     csv_sha256: str | None = None
+    capture: CapturedGroundTruth | None = field(default=None, compare=False, repr=False, kw_only=True)
+
+    def __post_init__(self) -> None:
+        # dataclasses.replace may point to a derived file while retaining original provenance.
+        if self.capture is not None and self.capture.path != self.path:
+            object.__setattr__(self, "capture", None)
+
+    @property
+    def source(self) -> Path | CapturedGroundTruth:
+        return self.capture or self.path
 
 
 type GroundTruthInput = str | Path | ClearMLDatasetRef | Mapping[str, object] | ResolvedGroundTruth

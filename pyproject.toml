@@ -42,7 +42,6 @@ dependencies = [
     "pandas>=3.0.0",
     "numpy>=2.1.0",
     "safetensors>=0.8.0,<0.9",
-    "pandera[pandas]>=0.34.1,<0.35",
     "pillow>=12.2.0",
     "scipy>=1.14.1",
     "openpyxl>=3.1.5",
@@ -60,10 +59,10 @@ dependencies = [
     "torchvision>=0.28.0",
     "onnx==1.23.2",
     "onnxruntime==1.31.0",
-    "detection-dataset-contract==1.0.2",
+    "detection-dataset-contract==1.1.0",
     "textual>=0.89.0",
     "nvidia-ml-py>=12.535.77",
-    "digital-metrics==0.12.3",
+    "digital-metrics==0.14.0",
     "digital-report-generator==0.7.3",
     "names-generator>=0.4.0,<0.5",
 ]
@@ -168,12 +167,8 @@ dev = [
     "deptry>=0.25.1",
     "psutil>=7.2",
     "prek>=0.6.1",
+    "pandera[pandas]>=0.34.1,<0.35",
 ]
-
-[[tool.mypy.overrides]]
-module = "detection_dataset_contract"
-# The tagged release has annotated public functions but no py.typed marker.
-follow_untyped_imports = true
 
 [tool.mypy]
 python_version = "3.12"
