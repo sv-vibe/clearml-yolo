@@ -27,6 +27,7 @@ from clearml_yolo.adapters.observability.progress import image_progress
 from clearml_yolo.adapters.runtime.distributed import global_batch_per_rank
 from clearml_yolo.adapters.storage.filesystem import validate_output_tree
 from clearml_yolo.application.contracts import PREDICTION_COLUMNS, PreparedDataset
+from clearml_yolo.application.training_workers import BatchProbeRequest, ProbeRankResult
 from clearml_yolo.core.models import (
     BackendTrainResult,
     CheckpointMetadata,
@@ -520,3 +521,9 @@ def predict(
         },
     )
     return frame
+
+
+def probe(request: BatchProbeRequest) -> ProbeRankResult:
+    from clearml_yolo.adapters.deim.probe import probe as run_probe
+
+    return run_probe(request)

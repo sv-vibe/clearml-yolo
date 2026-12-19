@@ -18,6 +18,7 @@ from clearml_yolo.adapters.observability.progress import image_progress
 from clearml_yolo.adapters.runtime.distributed import global_batch_per_rank
 from clearml_yolo.adapters.storage.filesystem import validate_output_tree
 from clearml_yolo.application.contracts import PREDICTION_COLUMNS, PreparedDataset
+from clearml_yolo.application.training_workers import BatchProbeRequest, ProbeRankResult
 from clearml_yolo.core.models import (
     BackendTrainResult,
     CheckpointMetadata,
@@ -28,7 +29,7 @@ from clearml_yolo.core.models import (
 )
 from clearml_yolo.core.transforms import TransformConfig
 
-VERSION = "1.11.2"
+VERSION = "1.13.2"
 _DEFAULT_IOU = 0.7
 _STRIDE = 32
 _VARIANTS = {
@@ -43,7 +44,7 @@ def _sdk() -> Any:
     try:
         actual = importlib.metadata.version("rfdetr")
     except importlib.metadata.PackageNotFoundError as exc:
-        raise ImportError('RF-DETR requires the default "rfdetr[train]==1.11.2" dependency') from exc
+        raise ImportError('RF-DETR requires the default "rfdetr[train]==1.13.2" dependency') from exc
     if actual != VERSION:
         raise RuntimeError(f"RF-DETR requires version {VERSION}; installed version is {actual}")
     import rfdetr
@@ -417,3 +418,9 @@ def predict(
         },
     )
     return frame
+
+
+def probe(request: BatchProbeRequest) -> ProbeRankResult:
+    from clearml_yolo.adapters.rfdetr.probe import probe as run_probe
+
+    return run_probe(request)

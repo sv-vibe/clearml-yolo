@@ -111,7 +111,7 @@ def test_every_fasterrcnn_asset_is_the_selected_native_backbone(preset: str) -> 
 @pytest.mark.parametrize("preset", PRESETS["rfdetr"])
 def test_rf_registry_supplies_full_native_weights_with_checksum(preset: str) -> None:
     spec = rfdetr_assets.pretrained_asset(preset)
-    assert spec.canonical_url.startswith("https://storage.googleapis.com/rfdetr/")
+    assert spec.canonical_url.startswith("https://repo.roboflow.com/rfdetr/")
     assert spec.checksum_algorithm == "md5"
     assert spec.checksum is not None
     assert len(spec.checksum) == 32

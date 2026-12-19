@@ -160,3 +160,25 @@ def test_final_validation_callback_distinguishes_epoch_publication(
             assert state.pipeline_outcome is None
     finally:
         session._ACTIVE_INVOCATION.reset(token)
+
+
+def test_streamed_chart_failure_requires_verified_training_success(tmp_path: Path) -> None:
+    def fail(_path: Path) -> None:
+        raise ConnectionError("chart upload")
+
+    publish = native_runtime._without_live_training_pr(fail)
+    state = session._InvocationState(task=FakeTask(), stages=["pipeline"], current_stage="train")
+    token = session._ACTIVE_INVOCATION.set(state)
+    try:
+        chart = tmp_path / "results.svg"
+        with pytest.raises(ConnectionError, match="chart upload"):
+            publish(chart)
+        best = tmp_path / "best.pt"
+        best.write_bytes(b"weights")
+        session.preserve_training_success(state.task, best, tmp_path / "pipeline_outcome.json")
+        publish(chart)
+        outcome = state.pipeline_outcome
+        assert outcome is not None
+        assert outcome.status == "completed_with_warnings"
+    finally:
+        session._ACTIVE_INVOCATION.reset(token)

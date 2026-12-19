@@ -59,6 +59,9 @@ class RecordingTask:
     def report_matplotlib_figure(self, **kwargs: Any) -> None:
         raise AssertionError(f"Unexpected plot publication with plots=False: {kwargs}")
 
+    def is_offline(self) -> bool:
+        return False
+
     def update_output_model(self, model_path: str, model_name: str, auto_delete_file: bool) -> None:
         assert not auto_delete_file
         path = Path(model_path)

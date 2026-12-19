@@ -9,12 +9,9 @@ import pytest
 from digital_metrics.scoring import compute_map
 from digital_metrics.types import Metrics
 
-from clearml_yolo.adapters.evaluation.scoring import (
-    prepare_ground_truth,
-    prepare_predictions,
-)
 from clearml_yolo.application.evaluation import evaluate_split
 from clearml_yolo.application.ports import WorkflowDependencies
+from clearml_yolo.core.evaluation.models import FixedEvaluationConfig
 from clearml_yolo.core.evaluation.payload import EvaluationPayload
 
 COLUMNS = ["image_name", "instance_label", "bbox_x_tl", "bbox_y_tl", "bbox_x_br", "bbox_y_br"]
@@ -29,17 +26,14 @@ def test_persisted_report_matches_real_producer_and_roundtrips(
     workflow_dependencies: WorkflowDependencies,
 ) -> None:
     classes = ["кошка", "42"]
-    truth = prepare_ground_truth(
-        pd.DataFrame(
-            [
-                ("a", "кошка", 0, 0, 10, 10),
-                ("b", "кошка", 0, 0, 10, 10),
-                ("empty", None, None, None, None, None),
-            ],
-            columns=COLUMNS,
-        ).assign(split="test"),
-        deduplicate=False,
-    )
+    truth = pd.DataFrame(
+        [
+            ("a", "кошка", 0, 0, 10, 10),
+            ("b", "кошка", 0, 0, 10, 10),
+            ("empty", None, None, None, None, None),
+        ],
+        columns=COLUMNS,
+    ).assign(split="test")
     raw = pd.DataFrame(
         [
             ("a", "кошка", 0, 0, 10, 10, 0.9),
@@ -51,16 +45,18 @@ def test_persisted_report_matches_real_producer_and_roundtrips(
     )
     if empty_predictions:
         raw = raw.iloc[:0]
-    prepared = prepare_predictions(
-        raw,
-        preprocess_conf_threshold=0.2,
-        preprocess_nms_containment_threshold=0.5,
-        preprocess_nms_iou_threshold=None,
-    )
-    evaluated = evaluate_split(
+    frames = workflow_dependencies.evaluation.prepare_frames(
         truth,
         raw,
-        prepared,
+        FixedEvaluationConfig(
+            preprocess_preds_conf_threshold=0.2,
+            preprocess_preds_nms_containment_threshold=0.5,
+        ),
+    )
+    evaluated = evaluate_split(
+        frames,
+        source_ground_truth=truth,
+        source_predictions=raw,
         split="test",
         classes=classes,
         thresholds={"кошка": 0.7, "42": 0.7},

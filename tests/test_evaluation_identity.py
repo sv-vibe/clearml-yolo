@@ -16,6 +16,7 @@ from clearml_yolo.adapters.clearml.report import (
 )
 from clearml_yolo.application.evaluation import evaluate_split
 from clearml_yolo.application.ports import WorkflowDependencies
+from clearml_yolo.core.evaluation.models import FixedEvaluationConfig
 from clearml_yolo.core.evaluation.payload import EvaluationPayload
 from clearml_yolo.core.evaluation.schema import ConfusionMatrixPayload, PRCurve, ResultContext
 from clearml_yolo.core.identity import ModelIdentity
@@ -61,9 +62,7 @@ def test_real_exports_and_payload_retain_identity(
 
     patch_workflow(monkeypatch, workflow_dependencies, Figure, "savefig", observe_export)
     evaluated = evaluate_split(
-        truth,
-        predictions,
-        predictions,
+        workflow_dependencies.evaluation.prepare_frames(truth, predictions, FixedEvaluationConfig()),
         split="test",
         classes=["cat"],
         thresholds={"cat": 0.5},

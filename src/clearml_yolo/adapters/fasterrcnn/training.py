@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from clearml_yolo.adapters.fasterrcnn.model import build_model
+from clearml_yolo.adapters.fasterrcnn.model import detector_recipe
 from clearml_yolo.adapters.torchvision.training import train_native as train_torchvision
 from clearml_yolo.application.contracts import PreparedDataset
 from clearml_yolo.core.models import BackendTrainResult, ModelConfig
@@ -23,7 +23,6 @@ def train_native(
         prepared,
         output,
         report,
-        build_model=build_model,
-        label_offset=1,
+        **detector_recipe(),
         transforms=transforms,
     )

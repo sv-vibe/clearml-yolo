@@ -36,7 +36,7 @@ def _request(tmp_path: Path) -> BatchProbeRequest:
             nominal_size=(64, 64),
             effective_size=(224, 224),
             gpus=(GPUHardware(name="fixture", total_memory_bytes=1024),),
-            dependencies={"rfdetr": "1.11.2"},
+            dependencies={"rfdetr": "1.13.2"},
             precision="native-auto",
             compilation=False,
             optimizers=("AdamW",),

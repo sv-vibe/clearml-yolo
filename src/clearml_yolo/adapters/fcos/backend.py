@@ -27,7 +27,7 @@ def train(
 ) -> BackendTrainResult:
     if config.backend != "fcos":
         raise ValueError("FCOS training requires its own model configuration")
-    from clearml_yolo.adapters.fcos.model import build_model
+    from clearml_yolo.adapters.fcos.model import detector_recipe
     from clearml_yolo.adapters.torchvision.training import train_native
 
     return train_native(
@@ -35,8 +35,7 @@ def train(
         prepared,
         output,
         report,
-        build_model=build_model,
-        label_offset=0,
+        **detector_recipe(),
         transforms=transforms,
     )
 
@@ -53,14 +52,14 @@ def predict(
     if (config.backend, config.preset) != (descriptor.backend, descriptor.preset):
         raise ValueError("FCOS model selection disagrees with checkpoint metadata")
     validate_preprocessing(descriptor.preprocessing)
-    from clearml_yolo.adapters.fcos.model import build_model
+    from clearml_yolo.adapters.fcos.model import detector_recipe
     from clearml_yolo.adapters.torchvision.inference import predict_native
 
-    return predict_native(descriptor, weights, image_paths, settings, build_model=build_model, label_offset=0)
+    return predict_native(descriptor, weights, image_paths, settings, **detector_recipe())
 
 
 def probe(request: BatchProbeRequest) -> ProbeRankResult:
-    from clearml_yolo.adapters.fcos.model import build_model
+    from clearml_yolo.adapters.fcos.model import detector_recipe
     from clearml_yolo.adapters.torchvision.probe import probe as probe_torchvision
 
-    return probe_torchvision(request, build_model=build_model, label_offset=0)
+    return probe_torchvision(request, **detector_recipe())

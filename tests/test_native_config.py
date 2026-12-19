@@ -64,12 +64,13 @@ def test_project_defaults_are_explicit() -> None:
     from clearml_yolo.adapters.yolo.config import native_defaults
 
     defaults = native_defaults()
-    assert {key: defaults[key] for key in ("imgsz", "compile", "nms", "model", "iou")} == {
+    assert {key: defaults[key] for key in ("imgsz", "compile", "nms", "model", "iou", "max_det")} == {
         "imgsz": 960,
         "compile": True,
         "nms": True,
         "model": "yolo11n.pt",
         "iou": 0.7,
+        "max_det": 300,
     }
 
 

@@ -550,7 +550,7 @@ def test_accepts_native_jp2_images_with_pillow_jpeg2000_format(tmp_path: Path) -
     val = _image(tmp_path / "val.png")
     with Image.open(train) as decoded:
         assert decoded.format == "JPEG2000"
-    assert check_image(str(train)) == ("", (80, 100))
+    assert check_image(str(train)) == (80, 100)
     source = _write_csv(
         tmp_path / "ground-truth.csv",
         [

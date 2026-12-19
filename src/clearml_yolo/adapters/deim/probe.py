@@ -131,6 +131,15 @@ class _OptimizerUpdates:
         self.completed += 1
 
 
+def _total_loss(losses: dict[str, "torch.Tensor"]) -> "torch.Tensor":
+    import torch
+
+    loss = sum(losses.values())
+    if not isinstance(loss, torch.Tensor):
+        raise TypeError("DEIMv2 probe requires a tensor loss")
+    return loss
+
+
 def training_steps(
     solver: Any,
     request: BatchProbeRequest,
@@ -185,14 +194,14 @@ def training_steps(
                     global_step=attempts,
                     epoch_step=total,
                 )
-                loss = sum(losses.values())
+                loss = _total_loss(losses)
             if not torch.isfinite(loss).all():
                 raise FloatingPointError("Nonfinite DEIM synthetic training loss")
             if solver.scaler is not None:
                 solver.scaler.scale(loss).backward()
                 solver.scaler.unscale_(solver.optimizer)
             else:
-                loss.backward()
+                torch.autograd.backward(loss)
             if solver.cfg.clip_max_norm > 0:
                 torch.nn.utils.clip_grad_norm_(solver.model.parameters(), solver.cfg.clip_max_norm)
             if solver.scaler is not None:

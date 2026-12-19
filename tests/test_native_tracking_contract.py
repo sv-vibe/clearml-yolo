@@ -22,6 +22,8 @@ class RecordingLogger:
         self.scalars.append((title, series, value, iteration))
 
     def report_image(self, **kwargs: Any) -> None:
+        if "local_path" in kwargs:
+            Path(kwargs["local_path"]).read_bytes()
         self.images.append(kwargs)
 
     def report_matplotlib_figure(self, **kwargs: Any) -> None:
@@ -30,6 +32,19 @@ class RecordingLogger:
 
     def report_single_value(self, title: str, value: float) -> None:
         self.single_values[title] = value
+
+
+def _exercise_plots(callbacks: dict[str, Any], directory: Path, logger: RecordingLogger, plots: bool) -> list[str]:
+    if not plots:
+        return []
+    expected = ["Mosaic", "Validation"]
+    if "on_plot_figure" in callbacks:
+        publish = callbacks["on_plot_figure"]
+        publish(directory / "BoxPR_curve.svg", None, lambda: pytest.fail("rendered training PR"))
+        publish(directory / "BoxP_curve.svg", None, lambda: b"precision")
+        assert logger.images[-1]["image"] == b"precision"
+        expected.append("BoxP_curve")
+    return [*expected, "results", "confusion_matrix", "BoxF1_curve"]
 
 
 @pytest.mark.parametrize("plots", [False, True])
@@ -48,6 +63,10 @@ def test_installed_callbacks_report_native_epochs_and_one_best_model(
         @staticmethod
         def current_task() -> type["Task"]:
             return Task
+
+        @staticmethod
+        def is_offline() -> bool:
+            return False
 
         @staticmethod
         def get_logger() -> RecordingLogger:
@@ -117,6 +136,7 @@ def test_installed_callbacks_report_native_epochs_and_one_best_model(
             integration.callbacks["on_train_epoch_end"](trainer)
             integration.callbacks["on_fit_epoch_end"](trainer)
         integration.callbacks["on_val_end"](trainer.validator)
+        expected_titles = _exercise_plots(integration.callbacks, tmp_path, logger, plots)
         integration.callbacks["on_train_end"](trainer)
         assert trainer.plots is trainer_plots
         assert trainer.validator.plots is validator_plots
@@ -135,10 +155,7 @@ def test_installed_callbacks_report_native_epochs_and_one_best_model(
     assert models == [{"model_path": str(best), "model_name": "native-detector", "auto_delete_file": False}]
     assert best.read_bytes() == b"native best checkpoint"
     assert artifacts == []
-    assert [entry["title"] for entry in logger.figures] == (
-        ["results", "confusion_matrix", "BoxF1_curve"] if plots else []
-    )
-    assert [entry["title"] for entry in logger.images] == (["Mosaic", "Validation"] if plots else [])
+    assert [entry["title"] for entry in logger.images + logger.figures] == expected_titles
     assert integration.callbacks is original_callbacks
     assert SETTINGS["clearml"] is original_setting
 
@@ -159,6 +176,10 @@ def test_native_plot_filter_restores_state_after_publication_failure(
         @staticmethod
         def current_task() -> type["Task"]:
             return Task
+
+        @staticmethod
+        def is_offline() -> bool:
+            return False
 
         @staticmethod
         def get_logger() -> RecordingLogger:

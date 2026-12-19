@@ -9,12 +9,9 @@ import pytest
 
 from clearml_yolo.adapters.clearml import results
 from clearml_yolo.adapters.clearml.session import ClearMLConfig, invocation
-from clearml_yolo.adapters.evaluation.scoring import (
-    prepare_ground_truth,
-)
 from clearml_yolo.application.evaluation import evaluate_split
 from clearml_yolo.application.ports import WorkflowDependencies
-from clearml_yolo.core.evaluation.models import EvaluatedSplit
+from clearml_yolo.core.evaluation.models import EvaluatedSplit, FixedEvaluationConfig
 from clearml_yolo.core.evaluation.schema import ResultContext
 from clearml_yolo.core.identity import ModelIdentity
 from test_clearml_session import FakeTask
@@ -56,12 +53,11 @@ def plot_calls(
 def _evaluation(
     truth: Path, predictions: Path, output: Path, workflow_dependencies: WorkflowDependencies
 ) -> EvaluatedSplit:
-    ground_truth = prepare_ground_truth(pd.read_csv(truth), deduplicate=False)
-    raw = pd.read_csv(predictions)
+    frames = workflow_dependencies.evaluation.prepare_frames(
+        pd.read_csv(truth), pd.read_csv(predictions), FixedEvaluationConfig()
+    )
     return evaluate_split(
-        ground_truth,
-        raw,
-        raw,
+        frames,
         split="test",
         classes=["01", "猫"],
         thresholds={"01": 0.1, "猫": 0.1},

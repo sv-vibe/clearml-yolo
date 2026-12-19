@@ -95,8 +95,8 @@ class TensorRTRunner:
 
         self.trt: Any = tensorrt
         expected_version = metadata.runtime_versions.get("tensorrt")
-        if self.trt.__version__ not in {"10.13.3.9", "10.13.3.9.post1"} or expected_version != self.trt.__version__:
-            raise RuntimeError("TensorRT version does not match the metadata's 10.13.3.9 runtime")
+        if self.trt.__version__ != "11.5.0.63" or expected_version != self.trt.__version__:
+            raise RuntimeError("TensorRT version does not match the metadata's 11.5.0.63 runtime")
         self.logger = self.trt.Logger(self.trt.Logger.WARNING)
         if not self.trt.init_libnvinfer_plugins(self.logger, ""):
             raise RuntimeError("TensorRT could not initialize inference plugins")

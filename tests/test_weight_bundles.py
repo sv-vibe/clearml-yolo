@@ -380,6 +380,19 @@ def test_resnet_bundle_matches_same_content_across_torchvision_versions() -> Non
     assert not bundles._matches(changed_source, deim)
 
 
+@pytest.mark.parametrize("preset", ["nano", "small", "medium", "large"])
+def test_rfdetr_release_requires_the_same_registry_checkpoint(preset: str) -> None:
+    from clearml_yolo.adapters.rfdetr.assets import pretrained_asset
+
+    manifest = bundles.load_manifest()
+    assert manifest is not None
+    spec = pretrained_asset(preset)
+    asset = next(item for item in manifest.assets if item.backend == "rfdetr" and item.preset == preset)
+    assert bundles._matches(spec, asset)
+    for change in ({"checksum": "0" * 32}, {"canonical_url": spec.canonical_url + ".other"}, {"revision": "unknown"}):
+        assert not bundles._matches(spec.model_copy(update=change), asset)
+
+
 @pytest.mark.parametrize("preset", sorted(torchvision_assets.TIMM_MODELS))
 def test_pinned_release_matches_timm_backbone_of_installed_timm(preset: str) -> None:
     # The pin and the exact timm requirement move together: a timm upgrade

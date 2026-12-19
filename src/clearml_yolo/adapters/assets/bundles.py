@@ -193,6 +193,18 @@ def _copy_member(
 
 
 def _matches(spec: AssetSpec, asset: BundleAsset) -> bool:
+    # RF-DETR moved the same checkpoints to a new host. Reconstruct the
+    # published identity with the current registry checksum and exact URL path.
+    if (
+        spec.backend == "rfdetr"
+        and spec.revision == "1.13.2"
+        and asset.source_revision == "1.11.2"
+        and spec.checksum_algorithm == "md5"
+        and spec.checksum
+        and spec.canonical_url.startswith("https://repo.roboflow.com/rfdetr/")
+    ):
+        original = spec.canonical_url.replace("https://repo.roboflow.com/", "https://storage.googleapis.com/", 1)
+        spec = spec.model_copy(update={"canonical_url": original, "revision": asset.source_revision})
     # Torchvision versions describe the loader, not a revision of the URL checkpoint.
     # Reuse only the same checksum-bearing ResNet request; source/Hub revisions stay exact.
     resnet = (

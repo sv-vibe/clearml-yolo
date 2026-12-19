@@ -9,6 +9,7 @@ import yaml
 
 from clearml_yolo.adapters.assets.execution import prepare_model_assets
 from clearml_yolo.adapters.clearml.session import active_task, publish_model_assets
+from clearml_yolo.adapters.integrations.native_backend import native_backend
 from clearml_yolo.adapters.storage.checkpoint import bind_checkpoint, read_checkpoint_descriptor
 from clearml_yolo.adapters.storage.filesystem import write_path
 from clearml_yolo.adapters.storage.identity import CheckpointDigest, checkpoint_sha256
@@ -287,17 +288,7 @@ class DetectorRunner:
         )
         config, assets = prepare_model_assets(config, training=False)
         publish_model_assets(active_task(), assets)
-        if descriptor.backend == "deimv2":
-            from clearml_yolo.adapters.deim.backend import predict
-        elif descriptor.backend == "rfdetr":
-            from clearml_yolo.adapters.rfdetr.backend import predict
-        elif descriptor.backend == "fasterrcnn":
-            from clearml_yolo.adapters.fasterrcnn.backend import predict
-        elif descriptor.backend == "fcos":
-            from clearml_yolo.adapters.fcos.backend import predict
-        else:
-            raise ValueError(f"Unsupported described detector: {descriptor.backend}")
-        return predict(config, descriptor, weights, image_paths, settings)
+        return native_backend(descriptor.backend).predict(config, descriptor, weights, image_paths, settings)
 
     def predict_on_images(
         self,
@@ -440,15 +431,6 @@ class DetectorRunner:
             record_run_configuration(task, {"training_batch_estimate": batch_estimate})
         devices = selected_gpu_indices(config.train.device)
         global_batch_per_rank(config.train.batch, max(len(devices), 1))
-        if config.backend == "deimv2":
-            from clearml_yolo.adapters.deim.backend import train
-        elif config.backend == "rfdetr":
-            from clearml_yolo.adapters.rfdetr.backend import train
-        elif config.backend == "fcos":
-            from clearml_yolo.adapters.fcos.backend import train
-        else:
-            from clearml_yolo.adapters.fasterrcnn.backend import train
-
         arguments = {"transforms": self.transforms} if self.transforms is not None else {}
         if len(devices) > 1:
             from clearml_yolo.adapters.integrations.distributed_training import train_distributed
@@ -462,7 +444,7 @@ class DetectorRunner:
                 transforms=self.transforms,
             )
         else:
-            result = train(
+            result = native_backend(config.backend).train(
                 config,
                 prepared,
                 output,

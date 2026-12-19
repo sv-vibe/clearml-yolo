@@ -1,7 +1,7 @@
 """Fixed preprocessing semantics shared by Torchvision detector families."""
 
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol, TypedDict
 
 from clearml_yolo.core.models import ImageSize, Preprocessing
 
@@ -25,6 +25,13 @@ class DetectorBuilder(Protocol):
         nms_thresh: float = 0.7,
         detections_per_img: int = 300,
     ) -> Any: ...
+
+
+class DetectorRecipe(TypedDict):
+    """Keep the foreground label convention with its detector constructor."""
+
+    build_model: DetectorBuilder
+    label_offset: Literal[0, 1]
 
 
 def validate_preprocessing(preprocessing: Preprocessing) -> None:

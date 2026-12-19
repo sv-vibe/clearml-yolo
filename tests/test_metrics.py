@@ -175,10 +175,7 @@ def _evaluated_diagnostics(tmp_path: Path, workflow_dependencies: WorkflowDepend
         deps=workflow_dependencies,
     )
     return evaluate_split(
-        frames.ground_truth,
-        frames.ap_predictions,
-        frames.predictions,
-        exclusions=frames.exclusions,
+        frames,
         split="test",
         classes=classes,
         thresholds={"cat": 0.8},

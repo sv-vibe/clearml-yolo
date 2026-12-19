@@ -38,7 +38,7 @@ from clearml_yolo.application.contracts import (
     VocabularyReport,
     require_specified_candidate,
 )
-from clearml_yolo.application.evaluation import evaluate_split, identity_links, prepare_frames
+from clearml_yolo.application.evaluation import evaluate_split, identity_links
 from clearml_yolo.application.ground_truth import resolve_ground_truth
 from clearml_yolo.application.ports import (
     PairedComparisonEngine,
@@ -298,16 +298,13 @@ def _scored(
             Path(evidence.save_dir), destination, role=role, split=split, deps=deps
         )
         predictions = assign_source_ids(predictions, row_type="prediction")
-        frames = prepare_frames(ground_truth, predictions, evaluation, deps=deps)
+        frames = deps.evaluation.prepare_frames(ground_truth, predictions, evaluation)
         model_classes = set(vocabulary.model_classes)
         prediction_classes = {str(value) for value in frames.predictions["instance_label"].dropna().unique()}
         required = sorted(set(classes) & model_classes | prediction_classes)
         scored_classes = sorted(set(classes) | model_classes)
         evaluated = evaluate_split(
-            frames.ground_truth,
-            frames.ap_predictions,
-            frames.predictions,
-            exclusions=frames.exclusions,
+            frames,
             split=split,
             classes=scored_classes,
             thresholds=thresholds,

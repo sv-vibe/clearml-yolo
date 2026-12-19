@@ -23,7 +23,8 @@ def native_cpu_boundary(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     previous_threads = torch.get_num_threads()
     monkeypatch.setattr(torch_utils, "NUM_THREADS", 2)
     # Font fetching and optional remote publishers are external to the native loop.
-    monkeypatch.setattr(dataset_utils, "check_font", lambda *_args: None)
+    if hasattr(dataset_utils, "check_font"):
+        monkeypatch.setattr(dataset_utils, "check_font", lambda *_args: None)
     monkeypatch.setattr(callbacks, "add_integration_callbacks", lambda _trainer: None)
     try:
         yield

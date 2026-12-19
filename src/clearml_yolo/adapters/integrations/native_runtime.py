@@ -105,6 +105,29 @@ def _checked_pretrain(integration: Any, callback: Any) -> Any:
     return checked
 
 
+def _training_pr(path: str | Path) -> bool:
+    return Path(path).stem.casefold().endswith("pr_curve")
+
+
+def _without_live_training_pr(callback: Callable[..., None]) -> Callable[..., None]:
+    """Ultralytics streams SVG charts before on_train_end can filter saved plots."""
+
+    @wraps(callback)
+    def publish(path: Path, *args: Any, **kwargs: Any) -> None:
+        if _training_pr(path):
+            return
+        try:
+            callback(path, *args, **kwargs)
+        except Exception as error:
+            # Final charts stream after verified validation but before on_train_end.
+            from clearml_yolo.adapters.clearml.session import active_task, record_training_publication_failure
+
+            if not record_training_publication_failure(active_task(), error):
+                raise
+
+    return publish
+
+
 def _without_training_pr(callback: Callable[[Any], None]) -> Callable[[Any], None]:
     def publish(trainer: Any) -> None:
         # Native training PR comes from validation. Test PR is published by the
@@ -112,12 +135,8 @@ def _without_training_pr(callback: Callable[[Any], None]) -> Callable[[Any], Non
         trainer_plots = trainer.plots
         validator_plots = trainer.validator.plots
         try:
-            trainer.plots = {
-                path: value for path, value in trainer_plots.items() if not Path(path).stem.endswith("PR_curve")
-            }
-            trainer.validator.plots = {
-                path: value for path, value in validator_plots.items() if not Path(path).stem.endswith("PR_curve")
-            }
+            trainer.plots = {path: value for path, value in trainer_plots.items() if not _training_pr(path)}
+            trainer.validator.plots = {path: value for path, value in validator_plots.items() if not _training_pr(path)}
             callback(trainer)
         finally:
             trainer.plots = trainer_plots
@@ -189,6 +208,8 @@ def _enable_owner(integration: Any, settings: Any) -> None:
     integration.Task = _CallbackTasks(Task)
     callbacks = _installed_callbacks(integration)
     callbacks["on_pretrain_routine_start"] = _checked_pretrain(integration, callbacks["on_pretrain_routine_start"])
+    if "on_plot_figure" in callbacks:
+        callbacks["on_plot_figure"] = _without_live_training_pr(callbacks["on_plot_figure"])
     callbacks["on_train_end"] = _completed_training_publication(
         _without_training_pr(callbacks["on_train_end"]),
     )
