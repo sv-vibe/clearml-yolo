@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from loguru import logger
-from report_generator.v2 import MetricsTable, build_report_pair
+from report_generator.v2 import MetricsTable, build_report_pair, training_count
 
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.reporting.count_issues import (
@@ -16,6 +16,7 @@ from clearml_yolo.adapters.reporting.count_issues import (
 from clearml_yolo.adapters.reporting.count_issues import (
     ReportTable as ReportTable,  # noqa: PLC0414 - public type re-export
 )
+from clearml_yolo.adapters.reporting.metrics_reader import validate_dashboard_ids
 from clearml_yolo.adapters.reporting.report_transaction import staged_reports
 from clearml_yolo.adapters.reporting.workbook_identity import (
     METADATA_LAYERS,
@@ -25,7 +26,7 @@ from clearml_yolo.adapters.reporting.workbook_identity import (
 from clearml_yolo.adapters.storage.filesystem import write_path
 from clearml_yolo.application.contracts import PairedDashboards, ReportDashboard
 from clearml_yolo.core.identity import IdentityLinks, ModelIdentity
-from clearml_yolo.core.report_counts import TrainingCountIssue, training_count
+from clearml_yolo.core.report_counts import TrainingCountIssue
 
 _RESERVED_CLASS = "Class 'Среднее' is reserved for the report average. Rename the class before generating workbooks."
 
@@ -48,6 +49,7 @@ def _validate_historical_class_rows(path: Path) -> None:
     frame = read_dashboard(path, dtype=object, keep_default_na=False)
     if frame.empty:
         return
+    validate_dashboard_ids(frame, path)
     labels = frame.iloc[:, 0]
     for position, label in enumerate(labels):
         if label != "Среднее":

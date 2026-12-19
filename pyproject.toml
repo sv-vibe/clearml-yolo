@@ -63,7 +63,7 @@ dependencies = [
     "textual>=0.89.0",
     "nvidia-ml-py>=12.535.77",
     "digital-metrics==0.14.0",
-    "digital-report-generator==0.7.3",
+    "digital-report-generator>=0.8.0",
     "names-generator>=0.4.0,<0.5",
 ]
 

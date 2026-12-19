@@ -12,9 +12,9 @@ from clearml_yolo.adapters.reporting.count_issues import (
     TRAIN_COLUMN,
     apply_training_counts,
     partition_counts,
+    training_count,
 )
 from clearml_yolo.adapters.reporting.reports import build_reports
-from clearml_yolo.core.report_counts import training_count
 
 
 @pytest.mark.parametrize("value", [None, "NA", "-", -1, 1.5, float("inf"), True])
