@@ -20,6 +20,7 @@ from clearml_yolo.adapters.observability.diagnostics import (
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.filesystem import model_weights_path
 from clearml_yolo.adapters.storage.identity import checkpoint_sha256, read_checkpoint_identity
+from clearml_yolo.application.contracts import MissingThresholdsError
 from clearml_yolo.core.artifact_names import BEST_CONFIDENCES_VAL
 from clearml_yolo.core.identity import ModelIdentity
 from clearml_yolo.core.models import CheckpointMetadata
@@ -415,7 +416,7 @@ def _artifact_thresholds(artifact: Any, *, dashboard: bool) -> dict[str, float]:
         return _threshold_payload(artifact.get(), dashboard=dashboard)
 
 
-def fetch_best_confidences(task_id: str) -> dict[str, float]:
+def fetch_best_confidences(task_id: str, *, identity: ModelIdentity | None = None) -> dict[str, float]:
     """Recover frozen thresholds, preferring validation sidecars over legacy dashboards."""
     task = _task(task_id)
     for name in (*_THRESHOLD_ARTIFACTS, *_DASHBOARD_ARTIFACTS):
@@ -452,7 +453,19 @@ def fetch_best_confidences(task_id: str) -> dict[str, float]:
             len(thresholds),
         )
         return thresholds
-    raise ValueError(
+    if identity is not None and identity.model_id is not None:
+        model = best_output_model(task)
+        if model is None or str(model.id) != identity.model_id:
+            raise ValueError("Selected output model changed during threshold recovery")
+        payload = model.get_metadata("clearml_yolo_confidence_thresholds")
+        if payload is not None:
+            if model.get_metadata("clearml_yolo_calibration_split") != "val":
+                raise ValueError("Output Model thresholds require validation calibration")
+            digest = model.get_metadata("clearml_yolo_calibration_checkpoint_sha256")
+            if not digest or digest != identity.checkpoint_sha256:
+                raise ValueError("Calibration checkpoint does not match downloaded weights")
+            return _threshold_payload(payload, dashboard=False)
+    raise MissingThresholdsError(
         f"ClearML task {_task_label(task)} has no {BEST_CONFIDENCES_VAL!r} "
         "or supported historical threshold/dashboard artifact. Supply thresholds explicitly."
     )

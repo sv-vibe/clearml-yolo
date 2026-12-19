@@ -162,7 +162,7 @@ class ModelRunner(Protocol):
 
 
 class ModelRepository(Protocol):
-    def fetch_best_confidences(self, task_id: str) -> dict[str, float]: ...
+    def fetch_best_confidences(self, task_id: str, *, identity: ModelIdentity | None = None) -> dict[str, float]: ...
 
     def latest_completed_task_id(
         self,

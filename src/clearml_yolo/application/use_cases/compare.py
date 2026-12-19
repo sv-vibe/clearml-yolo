@@ -29,6 +29,7 @@ from clearml_yolo.application.contracts import (
     GroundTruthRead,
     InferenceConfig,
     InferenceEvidence,
+    MissingThresholdsError,
     ModelRef,
     PairedDashboards,
     ReportDashboard,
@@ -98,6 +99,7 @@ def _resolve_model(
     exclude_task_id: str | None,
     automatic_absence_is_skip: bool,
     deps: WorkflowDependencies,
+    reference_threshold: float | None = None,
 ) -> ResolvedModel:
     assertions = model.model_dump(
         mode="json",
@@ -128,26 +130,41 @@ def _resolve_model(
         automatic_absence_is_skip=automatic_absence_is_skip,
         deps=deps,
     )
-    thresholds = (
-        dict(model.thresholds) if model.thresholds is not None else deps.repository.fetch_best_confidences(task_id)
-    )
     metadata = raw_metadata(model)
     weights, links = (
         deps.repository.resolve_task_model(task_id)
         if metadata is None
         else deps.repository.resolve_task_model(task_id, raw_metadata=metadata)
     )
+    identity = require_model_identity(
+        ModelIdentity.from_provenance(links) if "model_name" in links else None, model.label
+    )
+    fallback = None
+    if model.thresholds is not None:
+        thresholds = dict(model.thresholds)
+    else:
+        try:
+            thresholds = deps.repository.fetch_best_confidences(task_id, identity=identity)
+        except MissingThresholdsError:
+            if reference_threshold is None:
+                raise
+            thresholds = {}
+            fallback = reference_threshold
+            deps.resources.log(
+                "WARNING",
+                "Baseline has no frozen thresholds. Using uncalibrated reference confidence {} for every class.",
+                reference_threshold,
+            )
     deps.model.bind_reference(weights, model)
     return ResolvedModel(
         source="clearml",
         task_id=task_id,
         weights=weights,
         links=links,
+        reference_threshold=fallback,
         thresholds=thresholds,
         backend_assertions=assertions,
-        identity=require_model_identity(
-            ModelIdentity.from_provenance(links) if "model_name" in links else None, model.label
-        ),
+        identity=identity,
     )
 
 
@@ -232,6 +249,7 @@ def _scored(
     classes: list[str],
     *,
     evaluation: FixedEvaluationConfig,
+    reference_threshold: float | None = None,
     execution_truth: pd.DataFrame | None = None,
     task: TaskHandle | None = None,
     model_identity: ModelIdentity | None = None,
@@ -303,6 +321,8 @@ def _scored(
         prediction_classes = {str(value) for value in frames.predictions["instance_label"].dropna().unique()}
         required = sorted(set(classes) & model_classes | prediction_classes)
         scored_classes = sorted(set(classes) | model_classes)
+        if reference_threshold is not None:
+            thresholds = dict.fromkeys(sorted(model_classes | prediction_classes), reference_threshold)
         evaluated = evaluate_split(
             frames,
             split=split,
@@ -389,6 +409,11 @@ def _source_configuration(model: ResolvedModel) -> dict[str, Any]:
         dict[str, Any],
         sanitize_configuration(
             (model.links or {"source": model.source, "weights": str(model.weights)})
+            | (
+                {"threshold_source": "uncalibrated_reference", "reference_threshold": model.reference_threshold}
+                if model.reference_threshold is not None
+                else {}
+            )
             | {
                 "model_identity": model.identity.model_dump(mode="json") if model.identity else None,
                 "backend_assertions": model.backend_assertions,
@@ -583,6 +608,7 @@ def compare(
                 clearml.project_name,
                 exclude_task_id=current_task_id,
                 automatic_absence_is_skip=is_automatic_baseline(baseline_model),
+                reference_threshold=max(0.25, inference.conf or 0.0),
                 deps=deps,
             )
         except NoBaselineModelError as error:
@@ -653,6 +679,7 @@ def compare(
             settled,
             baseline.thresholds,
             classes,
+            reference_threshold=baseline.reference_threshold,
             evaluation=evaluation_config,
             execution_truth=loaded_truth.execution,
             task=task,

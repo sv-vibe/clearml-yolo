@@ -695,7 +695,7 @@ def test_resolved_clearml_model_keeps_exact_task_id(
         monkeypatch,
         workflow_dependencies,
         "clearml_yolo.application.use_cases.compare.fetch_best_confidences",
-        lambda _task_id: {"cat": 0.5},
+        lambda _task_id, **kwargs: {"cat": 0.5},
     )
 
     resolved = _resolve_model(
@@ -707,6 +707,27 @@ def test_resolved_clearml_model_keeps_exact_task_id(
     )
 
     assert resolved.task_id == task_id
+
+
+def _assert_threshold_sources(
+    baseline: pd.DataFrame,
+    candidate: pd.DataFrame,
+    configurations: dict[str, Any],
+    legacy_role: str | None,
+    override: bool,
+    split: str,
+) -> None:
+    threshold = 0.7 if override and legacy_role is not None else 0.5
+    if legacy_role == "checkpoint" and not override:
+        expected = 0.4 if split == "val" else 0.25
+        assert baseline.loc["cat", "confidence"] == expected
+        source = configurations["comparison"]["baseline"]
+        assert source["threshold_source"] == "uncalibrated_reference"
+        assert source["reference_threshold"] == expected
+    else:
+        assert baseline.loc["cat", "confidence"] == threshold
+    assert candidate.loc["cat", "confidence"] == threshold
+    _assert_recovered_sources(configurations, legacy_role)
 
 
 def _assert_recovered_sources(configurations: dict[str, Any], legacy_role: str | None) -> None:
@@ -834,6 +855,8 @@ def _recovered_comparison_models(
                 else {"metrics_best_confidences_val": SimpleNamespace(get_local_copy=lambda: str(threshold_file))}
             )
             outputs = [] if legacy_role in (role, "both") else [output]
+            if legacy_role == "checkpoint" and role == "baseline":
+                artifacts = {}
             sources[role] = SimpleNamespace(
                 id=role,
                 name=role,
@@ -969,7 +992,7 @@ def _pipeline_comparison(
     return outcome["comparison"]
 
 
-@pytest.mark.parametrize("legacy_role", [None, "baseline", "candidate", "both"])
+@pytest.mark.parametrize("legacy_role", [None, "baseline", "candidate", "both", "checkpoint"])
 @pytest.mark.parametrize("split", ["test", "val"])
 @pytest.mark.parametrize("override", [False, True])
 def test_compare_dashboards_and_statistics_share_the_same_test_counts(
@@ -1090,7 +1113,7 @@ def test_compare_dashboards_and_statistics_share_the_same_test_counts(
             truth_path,
             tmp_path / "comparison",
             ClearMLConfig(),
-            InferenceConfig(conf=0.001, iou=0.7, imgsz=640, batch=1, device="cpu"),
+            InferenceConfig(conf=0.4 if split == "val" else 0.001, iou=0.7, imgsz=640, batch=1, device="cpu"),
             bootstrap_iterations=20,
             split=split,
             deps=workflow_dependencies,
@@ -1099,10 +1122,7 @@ def test_compare_dashboards_and_statistics_share_the_same_test_counts(
     assert result is not None
     baseline, candidate = _assert_comparison_counts(result)
     assert membership == [(split, ["image.jpg", "empty.jpg"])] * 2
-    threshold = 0.7 if override and legacy_role is not None else 0.5
-    assert baseline.loc["cat", "confidence"] == threshold
-    assert candidate.loc["cat", "confidence"] == threshold
-    _assert_recovered_sources(configurations, legacy_role)
+    _assert_threshold_sources(baseline, candidate, configurations, legacy_role, override, split)
     assert set(uploads) == report_artifacts | {
         f"compare_workbook_{split}",
         f"compare_workbook_{split}_excluded",
