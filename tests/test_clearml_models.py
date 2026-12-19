@@ -741,3 +741,28 @@ def test_annotated_dashboard_threshold_recovery_preserves_numeric_class_ids(
     annotate_workbook(path, {"model": ModelIdentity(model_name="=custom Ω")})
     patch_clearml(FakeTask(artifacts={"metrics_dashboard_full_val": FakeArtifact(str(path))}))
     assert fetch_best_confidences(TASK_ID) == {"001": 0.37, "Ω": 0.81}
+
+
+@pytest.mark.parametrize(
+    ("digest", "split"), [("correct", "val"), ("wrong", "val"), (None, "val"), ("correct", "test")]
+)
+def test_model_calibration_requires_matching_checkpoint(patch_clearml: Any, digest: str | None, split: str) -> None:
+    class CalibratedModel(FakeModel):
+        @override
+        def get_metadata(self, key: str) -> str | None:
+            return {
+                "clearml_yolo_confidence_thresholds": '{"cat":0.41}',
+                "clearml_yolo_calibration_split": split,
+                "clearml_yolo_calibration_checkpoint_sha256": digest,
+            }.get(key)
+
+    patch_clearml(FakeTask(models={"output": [CalibratedModel("best.pt")]}))
+    identity = ModelIdentity(model_name="old", model_id="best", checkpoint_sha256="correct")
+    if split != "val":
+        with pytest.raises(ValueError, match="validation calibration"):
+            fetch_best_confidences(TASK_ID, identity=identity)
+    elif digest == "correct":
+        assert fetch_best_confidences(TASK_ID, identity=identity) == {"cat": 0.41}
+    else:
+        with pytest.raises(ValueError, match="Calibration checkpoint"):
+            fetch_best_confidences(TASK_ID, identity=identity)

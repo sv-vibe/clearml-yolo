@@ -512,12 +512,17 @@ def require_specified_candidate(candidate: ModelRef) -> None:
         raise ValueError(_CANDIDATE_NOT_SPECIFIED)
 
 
+class MissingThresholdsError(ValueError):
+    """No supported threshold source exists for a tracked checkpoint."""
+
+
 class ResolvedModel(BaseModel):
     """A model reference after lookup, with its exact provenance retained."""
 
     source: ModelSource
     weights: Path
     thresholds: dict[str, float]
+    reference_threshold: float | None = None
     task_id: str | None = None
     links: dict[str, str] = Field(default_factory=dict)
     identity: ModelIdentity | None = None
