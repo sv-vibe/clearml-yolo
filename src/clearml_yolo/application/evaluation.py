@@ -2,45 +2,22 @@
 
 from collections.abc import Mapping
 from dataclasses import replace
-from functools import partial
 from pathlib import Path
 
 import pandas as pd
 from pydantic import JsonValue
 
-from clearml_yolo.application.ports import FrameEvaluationEngine, TaskHandle, WorkflowDependencies
+from clearml_yolo.application.ports import TaskHandle, WorkflowDependencies
 from clearml_yolo.core.evaluation.models import (
     EvaluatedSplit,
     EvaluationFrames,
-    FixedEvaluationConfig,
-    PreparationExclusions,
 )
 from clearml_yolo.core.identity import IdentityLinks, ModelIdentity
 
 
-def prepare_frames(
-    ground_truth: pd.DataFrame, predictions: pd.DataFrame, config: FixedEvaluationConfig, *, deps: WorkflowDependencies
-) -> EvaluationFrames:
-    engine = deps.evaluation
-    if isinstance(engine, FrameEvaluationEngine):
-        return engine.prepare_frames(ground_truth, predictions, config)
-    truth = engine.prepare_ground_truth(ground_truth, deduplicate=config.preprocess)
-    raw = engine.filter_invalid_prediction_boxes(predictions.reset_index(drop=True))
-    fixed = engine.prepare_predictions(
-        raw,
-        preprocess_conf_threshold=config.preprocess_preds_conf_threshold,
-        preprocess_nms_containment_threshold=config.preprocess_preds_nms_containment_threshold,
-        preprocess_nms_iou_threshold=config.preprocess_preds_nms_iou_threshold,
-    )
-    return EvaluationFrames(truth, raw, fixed)
-
-
 def evaluate_split(
-    ground_truth: pd.DataFrame,
-    raw_predictions: pd.DataFrame,
-    predictions: pd.DataFrame,
+    frames: EvaluationFrames,
     *,
-    exclusions: PreparationExclusions | None = None,
     split: str,
     classes: list[str],
     thresholds: Mapping[str, float | int],
@@ -60,13 +37,11 @@ def evaluate_split(
     deps: WorkflowDependencies,
 ) -> EvaluatedSplit:
     with deps.resources.trace_operation("evaluation.split", context={"split": split}):
-        compute = deps.evaluation.compute_evaluation
-        if exclusions is not None and isinstance(deps.evaluation, FrameEvaluationEngine):
-            compute = partial(deps.evaluation.compute_prepared_evaluation, exclusions=exclusions)
-        computed = compute(
-            ground_truth,
-            raw_predictions,
-            predictions,
+        computed = deps.evaluation.compute_prepared_evaluation(
+            frames.ground_truth,
+            frames.ap_predictions,
+            frames.predictions,
+            exclusions=frames.exclusions,
             split=split,
             classes=classes,
             thresholds=thresholds,

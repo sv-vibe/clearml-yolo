@@ -8,7 +8,7 @@ from typing import Any
 import pandas as pd
 
 from clearml_yolo.application.contracts import ClearMLConfig, GroundTruthInput, MetricsResult
-from clearml_yolo.application.evaluation import evaluate_split, prepare_frames
+from clearml_yolo.application.evaluation import evaluate_split
 from clearml_yolo.application.ground_truth import resolve_ground_truth
 from clearml_yolo.application.ports import TaskHandle, WorkflowDependencies
 from clearml_yolo.application.use_cases.publication import prepare_publisher, publish_results
@@ -73,7 +73,7 @@ def _prepare(
     deps: WorkflowDependencies,
 ) -> tuple[EvaluationFrames, list[str]]:
     validate_prediction_identity(ground_truth, predictions)
-    frames = prepare_frames(ground_truth, predictions, config, deps=deps)
+    frames = deps.evaluation.prepare_frames(ground_truth, predictions, config)
     classes = sorted(
         set(classes_from_ground_truth(frames.ground_truth))
         | {str(value) for value in frames.predictions["instance_label"].dropna().unique()}
@@ -187,10 +187,7 @@ def compute_metrics(
         result = MetricsResult(output_dir=destination)
         for split in deps.resources.track(requested, "Scoring splits", unit="split"):
             evaluated = evaluate_split(
-                frames.ground_truth,
-                frames.ap_predictions,
-                frames.predictions,
-                exclusions=frames.exclusions,
+                frames,
                 split=split,
                 classes=classes,
                 thresholds=thresholds,

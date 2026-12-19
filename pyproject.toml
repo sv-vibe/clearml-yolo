@@ -46,23 +46,23 @@ dependencies = [
     "scipy>=1.14.1",
     "openpyxl>=3.1.5",
     "tqdm>=4.66.0",
-    "ruamel-yaml>=0.18.0,<0.19",
+    "ruamel-yaml>=0.18.0,<0.20",
     # Every supported runtime capability is part of the standard installation.
     "calflops>=0.3.2",
-    "faster-coco-eval==1.8.0",
+    "faster-coco-eval==1.8.1",
     "pycocotools==2.0.11",
     "pytorch-lightning==2.6.6",
-    "rfdetr[train]==1.11.2",
+    "rfdetr[train]==1.13.2",
     "tensorboard>=2.20.0",
     "timm==1.0.31",
     "torch>=2.13.0",
     "torchvision>=0.28.0",
-    "onnx==1.23.2",
-    "onnxruntime==1.31.0",
-    "detection-dataset-contract==1.1.0",
+    "onnx==1.24.0",
+    "onnxruntime==1.32.0",
+    "detection-dataset-contract>=1.1.0",
     "textual>=0.89.0",
     "nvidia-ml-py>=12.535.77",
-    "digital-metrics==0.14.0",
+    "digital-metrics>=0.14.0",
     "digital-report-generator>=0.8.0",
     "names-generator>=0.4.0,<0.5",
 ]
@@ -92,7 +92,7 @@ Issues = "https://github.com/sv-vibe/clearml-yolo/issues"
 
 [project.optional-dependencies]
 tensorrt = [
-    "tensorrt-cu13==10.13.3.9.post1 ; sys_platform == 'linux' or sys_platform == 'win32'",
+    "tensorrt-cu13==11.5.0.63 ; sys_platform == 'linux' or sys_platform == 'win32'",
 ]
 
 [build-system]
@@ -154,8 +154,8 @@ dev = [
     "types-requests>=2.32.0",
     "pytest>=8.0",
     "ruff>=0.17.6,<0.18",
-    "scipy-stubs==1.18.0.1",
-    "types-tqdm==4.70.0.20260906",
+    "scipy-stubs==1.18.1.1",
+    "types-tqdm==4.70.0.20261217",
     "vulture>=2.16,<3",
     "python-semantic-release>=10.5,<11",
     "hypothesis>=6.169.1",

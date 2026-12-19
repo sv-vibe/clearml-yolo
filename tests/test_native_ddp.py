@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import matplotlib.pyplot as plt
 import pytest
+from PIL import Image
 
 from clearml_yolo.adapters.integrations.native_ddp import native_ddp_relay
 from clearml_yolo.adapters.integrations.native_runtime import (
@@ -31,6 +32,10 @@ class _Logger:
         self.values[name] = value
 
     def report_image(self, **kwargs: Any) -> None:
+        if not kwargs["series"]:
+            self.figures.append(kwargs["title"])
+            assert Path(kwargs["local_path"]).is_file()
+            return
         path = Path(kwargs["local_path"])
         self.images.append((path.name, path.read_bytes()))
 
@@ -68,6 +73,9 @@ class _Task:
 
     def get_parameters(self) -> dict[str, Any]:
         return self.parameters.copy()
+
+    def is_offline(self) -> bool:
+        return False
 
     def update_output_model(self, model_path: str, model_name: str, auto_delete_file: bool) -> None:
         self.output_models.append((model_path, model_name, auto_delete_file))
@@ -122,6 +130,10 @@ def _capture_events(
     trainer.plots = {}
     trainer.validator = SimpleNamespace(plots={}, metrics=SimpleNamespace(results_dict={"metrics/mAP50(B)": 0.8}))
     if plots:
+        if "on_plot_figure" in model.callbacks:
+            plot = cast(Callable[[Path, None, Callable[[], Image.Image]], None], model.callbacks["on_plot_figure"][-1])
+            for name in ("scores.svg", "BoxPR_curve.svg"):
+                plot(output / name, None, lambda: Image.new("RGB", (4, 4)))
         figure = plt.figure()
         for owner, name in (
             (trainer, "results.png"),
@@ -191,7 +203,8 @@ def test_ddp_rank_zero_events_replay_installed_callbacks_in_owner(
     }
     assert task.output_models == [(str(best), "ddp-run", False)]
     assert task.logger.images == [("val_batch0_labels.jpg", b"original-preview")]
-    assert task.logger.figures == ["results", "confusion_matrix"]
+    charts = ["scores"] if "on_plot_figure" in original else []
+    assert task.logger.figures == [*charts, "results", "confusion_matrix"]
     assert model.callbacks == original
 
 

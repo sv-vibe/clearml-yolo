@@ -147,10 +147,13 @@ settings_values = dict(SETTINGS)
 original_callbacks = integration.callbacks
 with Path(sys.argv[1]).open("rb") as stream:
     restored = cloudpickle.load(stream)
-assert set(restored) == {
+expected = {
     "on_pretrain_routine_start", "on_train_epoch_end", "on_fit_epoch_end",
     "on_val_end", "on_train_end",
 }
+if hasattr(integration, "on_plot_figure"):
+    expected.add("on_plot_figure")
+assert set(restored) == expected
 assert all(callable(callback) for callback in restored.values())
 assert settings_path.read_bytes() == before
 assert dict(SETTINGS) == settings_values

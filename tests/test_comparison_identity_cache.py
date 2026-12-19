@@ -16,7 +16,7 @@ from clearml_yolo.adapters.yolo.reinfer import reinfer_split
 from clearml_yolo.application.ground_truth import resolve_ground_truth
 from clearml_yolo.application.ports import WorkflowDependencies
 from clearml_yolo.application.use_cases.compare import _scored
-from clearml_yolo.core.evaluation.models import EvaluationConfig
+from clearml_yolo.core.evaluation.models import EvaluationConfig, EvaluationFrames
 from clearml_yolo.core.identity import ModelIdentity
 from test_comparison_assemble import _settled
 from test_comparison_reinfer import RecordingPredictor
@@ -60,8 +60,8 @@ def test_comparison_cache_preserves_verified_source(
     )
     observations: list[list[float]] = []
 
-    def observe(_truth: Any, raw: pd.DataFrame, _prepared: Any, **kwargs: Any) -> Any:
-        observations.append(raw["confidence"].tolist())
+    def observe(frames: EvaluationFrames, **kwargs: Any) -> Any:
+        observations.append(frames.ap_predictions["confidence"].tolist())
         return SimpleNamespace()
 
     patch_workflow(
@@ -167,7 +167,7 @@ def test_comparison_resolves_execution_and_fingerprint_without_rewriting_lineage
     weights.write_bytes(b"model")
     observed: list[pd.DataFrame] = []
 
-    def observe(_truth: Any, _raw: Any, _prepared: Any, **kwargs: Any) -> Any:
+    def observe(_frames: EvaluationFrames, **kwargs: Any) -> Any:
         observed.append(kwargs["source_ground_truth"])
         return SimpleNamespace()
 

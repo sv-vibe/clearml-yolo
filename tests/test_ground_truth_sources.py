@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from detection_dataset_contract import REQUIRED_COLUMNS
+from detection_dataset_contract import CVETA_COLUMNS, REQUIRED_COLUMNS
 from hydra import compose, initialize_config_module
 from hydra_zen import store
 from pydantic import ValidationError
@@ -301,7 +301,7 @@ def test_bundle_metadata_and_csv_download(
     assert downloads == [{"files": ["dataset.csv", "dataset.yaml"], "raise_on_error": True, "use_soft_links": False}]
 
 
-@pytest.mark.parametrize("case", ["valid", "extra_archive", "source_mismatch"])
+@pytest.mark.parametrize("case", ["valid", "extra_archive", "source_mismatch", "reordered_sources"])
 def test_managed_inventory_is_bound_to_snapshot_before_admission(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workflow_dependencies: WorkflowDependencies, case: str
 ) -> None:
@@ -313,26 +313,32 @@ def test_managed_inventory_is_bound_to_snapshot_before_admission(
         "extended/in_progress.csv.tar.gz",
         "extended/deleted.csv.tar.gz",
         "extended/sources/source_0.csv.tar.gz",
+        "extended/sources/source_1.csv.tar.gz",
     ]
     files = ["dataset.csv", "dataset.yaml", "snapshot.yaml", "classes.yaml", "tasks.csv", *archives]
     if case == "extra_archive":
         files.append("extended/raw.csv.tar.gz")
+    csv_source = {"type": "s3-csv", "uri": "s3://bucket/annotations.csv"}
     definition = {
         "format": "cveta2-managed",
         "schema_version": 2,
-        "sources": [{"type": "cvat-project", "project_id": 42}],
+        "sources": [{"type": "cvat-project", "project_id": 42}, csv_source],
     }
+    observed = [
+        {"type": "cvat-project", "project_id": 43 if case == "source_mismatch" else 42},
+        {**csv_source, "etag": "v1"},
+    ]
+    if case == "reordered_sources":
+        observed.reverse()
     snapshot = {
         "format": "cveta2-managed-snapshot",
         "schema_version": 4,
-        "sources": [{"type": "cvat-project", "project_id": 43 if case == "source_mismatch" else 42}],
+        "sources": observed,
         "extended": {"raw": False, "save_tasks": False, "archives": archives},
     }
     (tmp_path / "dataset.yaml").write_text(yaml.safe_dump(definition))
     (tmp_path / "snapshot.yaml").write_text(yaml.safe_dump(snapshot))
-    content = (
-        ",".join(REQUIRED_COLUMNS) + "\n001.png,001.png,001,0,0,12,12,train\n002.png,002.png,,,,,,val\n"
-    ).encode()
+    content = (Path(__file__).parent / "fixtures" / "cveta2" / "dataset.csv").read_bytes()
     (tmp_path / "dataset.csv").write_bytes(content)
     downloads: list[list[str]] = []
 
@@ -354,11 +360,16 @@ def test_managed_inventory_is_bound_to_snapshot_before_admission(
         resolved = resolve_ground_truth({"dataset_id": "id"}, task=None, deps=workflow_dependencies)
         assert resolved.capture is not None
         assert resolved.capture.table.sha256 == resolved.csv_sha256 == hashlib.sha256(content).hexdigest()
+        assert resolved.capture.table.header == CVETA_COLUMNS
         assert resolved.capture.table.rows[0].label == "001"
         for name in ("001.png", "002.png"):
             Image.new("RGB", (16, 16)).save(tmp_path / name)
         with workflow_dependencies.dataset.cached_dataset(resolved.source, tmp_path / "cache") as created:
             assert (created.data.parent / "dataset.ndjson").is_file()
+            # CY trains from the published CSV. The cveta2 YOLO exporter drops boxes under one pixel.
+            labels = created.data.parent / "labels"
+            assert (labels / "train" / "001.txt").read_text().split()[3] == "0.03125"
+            assert (labels / "val" / "002.txt").read_bytes() == b""
             assert ",001," in created.ground_truth.read_text()
         with workflow_dependencies.dataset.cached_dataset(resolved.source, tmp_path / "cache") as reused:
             assert reused.cache_identity == created.cache_identity

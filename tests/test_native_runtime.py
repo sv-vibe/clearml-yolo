@@ -23,6 +23,8 @@ def test_owner_enables_every_installed_callback_and_restores_globals(
         "on_val_end": lambda _validator: None,
         "on_train_end": lambda _trainer: None,
     }
+    if hasattr(integration, "on_plot_figure"):
+        installed["on_plot_figure"] = integration.on_plot_figure
     original_callbacks = {"sentinel": lambda _trainer: None}
     original_setting = SETTINGS["clearml"]
     monkeypatch.setattr(integration, "callbacks", original_callbacks)

@@ -194,44 +194,6 @@ class EvaluationEngine(Protocol):
         confidence_optimization: str,
     ) -> dict[str, float]: ...
 
-    def filter_invalid_prediction_boxes(self, predictions: pd.DataFrame) -> pd.DataFrame: ...
-
-    def prepare_ground_truth(self, ground_truth: pd.DataFrame, *, deduplicate: bool) -> pd.DataFrame: ...
-
-    def prepare_predictions(
-        self,
-        predictions: pd.DataFrame,
-        *,
-        preprocess_conf_threshold: float | None,
-        preprocess_nms_containment_threshold: float | None,
-        preprocess_nms_iou_threshold: float | None,
-    ) -> pd.DataFrame: ...
-
-    def compute_evaluation(
-        self,
-        ground_truth: pd.DataFrame,
-        raw_predictions: pd.DataFrame,
-        predictions: pd.DataFrame,
-        *,
-        split: str,
-        classes: list[str],
-        thresholds: Mapping[str, float | int],
-        required_classes: list[str] | None,
-        iou_threshold: float,
-        matching_strategy: str,
-        ap_method: str,
-        skip_cohen_kappa: bool,
-        methodology: Mapping[str, JsonValue] | None = None,
-        source_ground_truth: pd.DataFrame | None = None,
-        source_predictions: pd.DataFrame | None = None,
-        model_identity: ModelIdentity | None = None,
-    ) -> ComputedEvaluation: ...
-
-
-@runtime_checkable
-class FrameEvaluationEngine(Protocol):
-    """Optional one-pass preparation and evidence projection for a recording engine."""
-
     def prepare_frames(
         self, ground_truth: pd.DataFrame, predictions: pd.DataFrame, config: FixedEvaluationConfig
     ) -> EvaluationFrames: ...

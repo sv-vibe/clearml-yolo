@@ -5,6 +5,7 @@ import traceback
 from collections.abc import Callable
 from pathlib import Path
 
+from clearml_yolo.adapters.integrations.native_backend import native_backend
 from clearml_yolo.adapters.runtime.distributed import global_batch_per_rank, native_rank
 from clearml_yolo.application.training_workers import (
     TrainingWorkerRequest,
@@ -19,16 +20,9 @@ def _execute(
 ) -> BackendTrainResult:
     config = request.config.model_copy(deep=True)
     global_batch_per_rank(config.train.batch, request.world_size)
-    if config.backend == "deimv2":
-        from clearml_yolo.adapters.deim.backend import train
-    elif config.backend == "rfdetr":
-        from clearml_yolo.adapters.rfdetr.backend import train
-    elif config.backend == "fasterrcnn":
-        from clearml_yolo.adapters.fasterrcnn.backend import train
-    elif config.backend == "fcos":
-        from clearml_yolo.adapters.fcos.backend import train
-    else:
+    if config.backend == "ultralytics":
         raise ValueError("YOLO uses its own native distributed trainer")
+    train = native_backend(config.backend).train
     config.train.device = rank
     with native_rank(initialize=config.backend != "rfdetr"):
         return train(config, request.prepared, request.output, report, transforms=request.transforms)

@@ -444,17 +444,17 @@ def test_failed_build_cleans_only_its_staging_directory(tmp_path: Path, monkeypa
 
 @pytest.mark.skipif(os.name != "posix", reason="fault injection exercises Unix native flock")
 def test_native_lock_unavailable_fails_without_soft_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import filelock._unix as unix_lock
+    import fcntl
 
     from clearml_yolo.adapters.storage.dataset_cache import cached_dataset
 
     source = _source(tmp_path / "input")
     cache_dir = tmp_path / "cache"
 
-    def unavailable(fd: int) -> bool:
+    def unavailable(fd: int, operation: int) -> None:
         raise OSError(errno.ENOSYS, "native locks unavailable")
 
-    monkeypatch.setattr(unix_lock, "_lock_fd_nonblocking", unavailable)
+    monkeypatch.setattr(fcntl, "flock", unavailable)
     with pytest.raises(RuntimeError, match=r"native.*lock"), cached_dataset(source, cache_dir):
         pass
     assert not list(cache_dir.glob(".*.staging-*"))

@@ -73,10 +73,8 @@ _CAPABILITIES = {
     },
     "evaluation": {
         "calibrate_thresholds",
-        "filter_invalid_prediction_boxes",
-        "prepare_ground_truth",
-        "prepare_predictions",
-        "compute_evaluation",
+        "prepare_frames",
+        "compute_prepared_evaluation",
     },
     "renderer": {
         "annotate_workbook",

@@ -27,7 +27,7 @@ uv sync --locked --dev
 uv run --locked cy --help
 ```
 
-Preserve ignored `uv.toml`. Distribution metadata pins metrics exactly and sets a minimum reporting version. Change those requirements only on explicit user intent. Adapt CY or report upstream issues. Use `uv add` or `uv remove` and commit manifest and lock together. Never commit local uv sources or run a blanket lock upgrade. For ad hoc commands use `uv run --frozen --no-sync`. Build temporary CY wheels only for installed-product verification or migration rehearsals.
+Preserve ignored `uv.toml`. Distribution metadata sets minimum PyPI versions for metrics, reporting and the dataset contract. Change those requirements only on explicit user intent. Adapt CY or report upstream issues. Use `uv add` or `uv remove` and commit manifest and lock together. Never commit local uv sources or run a blanket lock upgrade. For ad hoc commands use `uv run --frozen --no-sync`. Build temporary CY wheels only for installed-product verification or migration rehearsals.
 
 ## Verification
 

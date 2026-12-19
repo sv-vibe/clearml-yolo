@@ -1,0 +1,3 @@
+image_name,image_width,image_height,instance_shape,instance_label,bbox_x_tl,bbox_y_tl,bbox_x_br,bbox_y_br,task_id,task_name,job_stage,job_state,task_completed,task_updated_date,created_by_username,frame_id,split,subset,occluded,z_order,rotation,source,annotation_id,confidence,issue_text,issue_state,s3_image_path,image_path,attributes
+001.png,16,16,box,001,0.25,0,0.75,12,17,"steel, sample",,,,,,,train,,,,,,007,,,,s3://bucket/images/001.png,001.png,
+002.png,16,16,none,,,,,,,,,,,,,,val,,,,,,,,,,s3://bucket/images/002.png,002.png,

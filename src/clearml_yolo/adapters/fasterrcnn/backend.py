@@ -55,7 +55,7 @@ def predict(
 
 
 def probe(request: BatchProbeRequest) -> ProbeRankResult:
-    from clearml_yolo.adapters.fasterrcnn.model import build_model
+    from clearml_yolo.adapters.fasterrcnn.model import detector_recipe
     from clearml_yolo.adapters.torchvision.probe import probe as probe_torchvision
 
-    return probe_torchvision(request, build_model=build_model, label_offset=1)
+    return probe_torchvision(request, **detector_recipe())

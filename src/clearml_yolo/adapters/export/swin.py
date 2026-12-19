@@ -87,7 +87,7 @@ class ExportSwinBlock(nn.Module):
         values = values + source.drop_path1(self._attention(source.norm1(values)))
         values = values.reshape(batch, -1, channels)
         values = values + source.drop_path2(source.mlp(source.norm2(values)))
-        return values.reshape(batch, height, width, channels)
+        return cast(Tensor, values.reshape(batch, height, width, channels))
 
 
 def adapt_swin_blocks(body: nn.Module) -> None:

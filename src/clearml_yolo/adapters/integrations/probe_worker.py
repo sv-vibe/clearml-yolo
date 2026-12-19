@@ -6,6 +6,7 @@ import traceback
 from contextlib import chdir
 from pathlib import Path
 
+from clearml_yolo.adapters.integrations.native_backend import native_backend
 from clearml_yolo.adapters.runtime.distributed import native_rank
 from clearml_yolo.adapters.runtime.gpu_memory import reserve_cuda_memory
 from clearml_yolo.application.training_workers import BatchProbeRequest, ProbeRankResult
@@ -20,14 +21,8 @@ def run(request_path: Path) -> int:
         backend = request.profile.model.backend
         if backend == "ultralytics":
             from clearml_yolo.adapters.yolo.batch_probe import probe
-        elif backend == "deimv2":
-            from clearml_yolo.adapters.deim.probe import probe
-        elif backend == "rfdetr":
-            from clearml_yolo.adapters.rfdetr.probe import probe
-        elif backend == "fcos":
-            from clearml_yolo.adapters.fcos.backend import probe
         else:
-            from clearml_yolo.adapters.fasterrcnn.backend import probe
+            probe = native_backend(backend).probe
         with chdir(request.output), native_rank(initialize=backend != "rfdetr"):
             reserve_cuda_memory(request.settings.minimum_free_memory_bytes, rank)
             record = probe(request)

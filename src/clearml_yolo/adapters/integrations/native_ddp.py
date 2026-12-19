@@ -46,10 +46,12 @@ _EVENTS = (
     "on_val_end",
     "on_train_end",
 )
+_PLOT = "on_plot_figure"
 _JOIN_SECONDS = 2.0
 
 
 _RECORD_FIELDS: dict[str, dict[str, type[Any] | tuple[type[Any], ...]]] = {
+    _PLOT: {"plot": str},
     "on_pretrain_routine_start": {"args": dict},
     "on_train_epoch_end": {"epoch": int, "losses": dict, "lr": dict, "save_dir": str},
     "on_fit_epoch_end": {"epoch": int, "epoch_time": (int, float), "metrics": dict},
@@ -187,12 +189,24 @@ def _event_record(event: str, source: Any, directory: Path) -> dict[str, Any]:
     return record
 
 
-def _capture_event(source: Any, *, event: str, journal: str) -> None:
+def _capture_event(
+    source: Any, _figure: Any = None, raster: Callable[[], Any] | None = None, *, event: str, journal: str
+) -> None:
     if not _worker_rank_zero():
         return
     root = Path(journal)
     event_directory = root / "files" / uuid4().hex
-    record = _event_record(event, source, event_directory)
+    if event == _PLOT:
+        # SVG charts are sent to image loggers as lazy Pillow previews. Materialize
+        # while rank zero still owns the render closure, then relay a local image.
+        if raster is None:
+            raise RuntimeError("Native DDP chart has no raster preview")
+        event_directory.mkdir(parents=True)
+        path = event_directory / Path(source).with_suffix(".png").name
+        raster().save(path)
+        record = {"event": event, "plot": str(path)}
+    else:
+        record = _event_record(event, source, event_directory)
     _journal_epoch_scalars(record)
     payload = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
     with (root / "events.jsonl").open("a", encoding="utf-8") as stream:
@@ -243,8 +257,11 @@ class NativeDDPRelay:
     """Capture worker callback state and replay it through installed callbacks in the owner."""
 
     def __init__(self, task: Any, model: Any, directory: str) -> None:
+        from ultralytics.utils.callbacks import base
+
         self._task = task
         self._model = model
+        self._events = (*_EVENTS, _PLOT) if _PLOT in base.default_callbacks else _EVENTS
         self._directory = Path(directory)
         self._registered: list[tuple[str, Any]] = []
         self._attempted = False
@@ -261,7 +278,7 @@ class NativeDDPRelay:
     def __enter__(self) -> Self:
         try:
             with trace_operation("ddp.relay.start"):
-                for event in _EVENTS:
+                for event in self._events:
                     callback = partial(_capture_event, event=event, journal=str(self._directory))
                     self._model.add_callback(event, callback)
                     self._registered.append((event, callback))
@@ -307,7 +324,7 @@ class NativeDDPRelay:
         from ultralytics.utils.callbacks import clearml as integration
 
         callbacks: dict[str, Any] = integration.callbacks
-        if set(callbacks) != set(_EVENTS) or not all(callable(callbacks[event]) for event in _EVENTS):
+        if set(callbacks) != set(self._events) or not all(callable(callbacks[event]) for event in self._events):
             raise RuntimeError("Installed native ClearML callback set changed before DDP replay")
         return callbacks
 
@@ -333,7 +350,7 @@ class NativeDDPRelay:
                 record = json.loads(line)
             except (UnicodeDecodeError, json.JSONDecodeError) as error:
                 raise RuntimeError("Native DDP event output is incomplete or corrupt") from error
-            if not isinstance(record, dict) or record.get("event") not in _EVENTS:
+            if not isinstance(record, dict) or record.get("event") not in self._events:
                 raise RuntimeError("Native DDP event output contains an invalid event")
             if not self._accept_record(record, final=final):
                 return
@@ -367,7 +384,14 @@ class NativeDDPRelay:
             _recorded_model_info(record.get("model_info")),
             replayed_scalars(bool(record.get("scalar_journaled"))),
         ):
-            self._callbacks()[str(record["event"])](view)
+            callback = self._callbacks()[str(record["event"])]
+            if record["event"] == _PLOT:
+                path = Path(record["plot"])
+                if not path.resolve().is_relative_to((self._directory / "files").resolve()) or not path.is_file():
+                    raise RuntimeError("Native DDP event output is incomplete: chart preview is missing")
+                callback(path)
+            else:
+                callback(view)
 
     def _remove_callbacks(self) -> None:
         for event, callback in self._registered:
@@ -400,7 +424,7 @@ class NativeDDPRelay:
         records = self._consumed
         if not records or self._pending:
             raise RuntimeError("Native DDP event output is incomplete: rank-zero journal")
-        counts = {event: sum(record.get("event") == event for record in records) for event in _EVENTS}
+        counts = {event: sum(record.get("event") == event for record in records) for event in self._events}
         if (
             counts["on_pretrain_routine_start"] != 1
             or counts["on_train_epoch_end"] < 1

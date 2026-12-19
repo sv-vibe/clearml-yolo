@@ -6,6 +6,7 @@ from typing import Any
 from clearml_yolo.adapters.torchvision.assets import TIMM_MODELS
 from clearml_yolo.adapters.torchvision.backbone import FeaturePyramid, _resnet_backbone
 from clearml_yolo.adapters.torchvision.checkpoint import checkpoint_state
+from clearml_yolo.adapters.torchvision.configuration import DetectorRecipe
 from clearml_yolo.adapters.torchvision.transform import LetterboxTransform
 from clearml_yolo.core.models import ImageSize
 
@@ -53,3 +54,7 @@ def build_model(
     model.roi_heads.box_roi_pool.scales = [1.0 / stride for stride in _STRIDES]
     model.roi_heads.box_roi_pool.map_levels = pooling.LevelMapper(2, 5)
     return model
+
+
+def detector_recipe() -> DetectorRecipe:
+    return DetectorRecipe(build_model=build_model, label_offset=1)

@@ -106,15 +106,6 @@ def _match_status(value: str) -> EvaluationMatchStatus:
     return cast(EvaluationMatchStatus, value)
 
 
-def _box_coordinates(row: pd.Series) -> tuple[float, float, float, float]:
-    return (
-        float(row["bbox_x_tl"]),
-        float(row["bbox_y_tl"]),
-        float(row["bbox_x_br"]),
-        float(row["bbox_y_br"]),
-    )
-
-
 def _integer_index(value: object) -> int:
     if not isinstance(value, (int, np.integer)):
         raise TypeError(f"Evaluation box index must be an integer, got {value!r}")
@@ -141,28 +132,31 @@ def build_evaluation_payload(
 
     scoped_gt = ground_truth[ground_truth["image_name"].isin(image_names)]
     scored_gt = scoped_gt.dropna(subset=BBOX_COLUMNS)
+    columns = ["image_name", "instance_label", *BBOX_COLUMNS]
     ground_truth_boxes = [
         EvaluationBox(
             index=_integer_index(index),
-            image_name=str(row["image_name"]),
-            label=str(row["instance_label"]),
-            box=_box_coordinates(row),
+            image_name=str(image),
+            label=str(label),
+            box=(float(x1), float(y1), float(x2), float(y2)),
             status="TP" if _integer_index(index) in tp_gt_indices else "FN",
         )
-        for index, row in scored_gt.iterrows()
+        for index, image, label, x1, y1, x2, y2 in scored_gt[columns].itertuples(name=None)
     ]
 
     scoped_predictions = predictions[predictions["image_name"].isin(image_names)]
     prediction_boxes = [
         EvaluationBox(
             index=_integer_index(index),
-            image_name=str(row["image_name"]),
-            label=str(row["instance_label"]),
-            box=_box_coordinates(row),
-            confidence=float(row["confidence"]),
+            image_name=str(image),
+            label=str(label),
+            box=(float(x1), float(y1), float(x2), float(y2)),
+            confidence=float(score),
             status=pred_statuses.get(_integer_index(index), "filtered"),
         )
-        for index, row in scoped_predictions.iterrows()
+        for index, image, label, x1, y1, x2, y2, score in scoped_predictions[[*columns, "confidence"]].itertuples(
+            name=None
+        )
     ]
 
     payload_matches = [

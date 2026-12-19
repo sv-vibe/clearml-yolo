@@ -352,9 +352,8 @@ def native_defaults() -> dict[str, Any]:
     unknown = set(loaded) - KNOWN_KEYS
     if unknown:
         raise ValueError(f"Unclassified Ultralytics parameters: {sorted(unknown)}")
-    # Ultralytics 8.4.218 ships iou null (predict/export resolve 0.5, val 0.7); pin the
-    # NMS IoU so every stage keeps 0.7 whatever the installed version.
-    return loaded | {"imgsz": 960, "compile": True, "nms": True, "model": "yolo11n.pt", "iou": 0.7}
+    # Keep NMS and detection limits stable when native defaults depend on stage or checkpoint.
+    return loaded | {"imgsz": 960, "compile": True, "nms": True, "model": "yolo11n.pt", "iou": 0.7, "max_det": 300}
 
 
 def batch_probe_settings(architecture: str, overrides: dict[str, Any] | None) -> dict[str, Any]:

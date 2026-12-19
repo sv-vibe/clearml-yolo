@@ -168,7 +168,7 @@ class EvaluationFrames:
     ground_truth: pd.DataFrame
     ap_predictions: pd.DataFrame
     predictions: pd.DataFrame
-    exclusions: PreparationExclusions | None = None
+    exclusions: PreparationExclusions
 
 
 class DetectionMetrics(BaseModel):

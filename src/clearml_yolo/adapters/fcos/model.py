@@ -5,6 +5,7 @@ from typing import Any
 
 from clearml_yolo.adapters.torchvision.assets import TIMM_MODELS
 from clearml_yolo.adapters.torchvision.backbone import FeaturePyramid, _resnet_backbone
+from clearml_yolo.adapters.torchvision.configuration import DetectorRecipe
 from clearml_yolo.adapters.torchvision.transform import LetterboxTransform
 from clearml_yolo.core.models import ImageSize
 
@@ -47,3 +48,7 @@ def build_model(
     )
     model.transform = LetterboxTransform(image_size)
     return model
+
+
+def detector_recipe() -> DetectorRecipe:
+    return DetectorRecipe(build_model=build_model, label_offset=0)

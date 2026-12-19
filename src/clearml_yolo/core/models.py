@@ -24,26 +24,21 @@ ImageSize = (
     | tuple[Annotated[int, Field(strict=True, gt=0)], Annotated[int, Field(strict=True, gt=0)]]
 )
 
+_TORCHVISION_PRESETS = {
+    "resnet50_fpn": 800,
+    "resnet101_fpn": 800,
+    "convnext_tiny": 800,
+    "swin_tiny": 800,
+    "dinov2_small": 800,
+    "dinov3_small": 800,
+}
+
 PRESETS: dict[str, dict[str, int]] = {
     "ultralytics": {"default": 640},
     "deimv2": {"s": 640, "m": 640, "l": 640, "x": 640},
     "rfdetr": {"nano": 384, "small": 512, "medium": 576, "large": 704},
-    "fasterrcnn": {
-        "resnet50_fpn": 800,
-        "resnet101_fpn": 800,
-        "convnext_tiny": 800,
-        "swin_tiny": 800,
-        "dinov2_small": 800,
-        "dinov3_small": 800,
-    },
-    "fcos": {
-        "resnet50_fpn": 800,
-        "resnet101_fpn": 800,
-        "convnext_tiny": 800,
-        "swin_tiny": 800,
-        "dinov2_small": 800,
-        "dinov3_small": 800,
-    },
+    "fasterrcnn": _TORCHVISION_PRESETS.copy(),
+    "fcos": _TORCHVISION_PRESETS.copy(),
 }
 
 

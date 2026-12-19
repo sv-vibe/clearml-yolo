@@ -60,8 +60,11 @@ def preprocess(
             raise ValueError("Source images must be nonempty RGB uint8 HWC arrays")
         original = image.shape[:2]
         scale = min(canvas[0] / original[0], canvas[1] / original[1])
-        size = tuple(max(1, min(limit, round(d * scale))) for d, limit in zip(original, canvas, strict=True))
-        normalized = (image.transpose(2, 0, 1).astype(np.float32) / np.float32(255) - mean_array) / std_array
+        size = (max(1, min(canvas[0], round(original[0] * scale))), max(1, min(canvas[1], round(original[1] * scale))))
+        normalized = image.transpose(2, 0, 1).astype(np.float32)
+        normalized /= np.float32(255)
+        normalized -= mean_array
+        normalized /= std_array
         result[index, :, : size[0], : size[1]] = _resize(normalized, size)
         valid.append(size)
     return result, np.array(valid, dtype=np.int64)
