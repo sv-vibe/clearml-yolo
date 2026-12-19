@@ -1,6 +1,14 @@
 # CHANGELOG
 
 
+## v0.61.0 (2026-12-19)
+
+### Features
+
+- Compare legacy ClearML baselines without stored thresholds
+  ([`87630a3`](https://github.com/sv-vibe/clearml-yolo/commit/87630a3826ef994ad41b4750b9a743fc792f153e))
+
+
 ## v0.60.0 (2026-12-19)
 
 ### Refactoring
