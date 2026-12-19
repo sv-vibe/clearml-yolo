@@ -923,7 +923,7 @@ requires-dist = [
     { name = "cloudpickle", specifier = ">=3.1.1" },
     { name = "detection-dataset-contract", specifier = "==1.1.0" },
     { name = "digital-metrics", specifier = "==0.14.0" },
-    { name = "digital-report-generator", specifier = "==0.7.3" },
+    { name = "digital-report-generator", specifier = ">=0.8.0" },
     { name = "faster-coco-eval", specifier = "==1.8.0" },
     { name = "fiftyone", specifier = ">=1.22.0,<2" },
     { name = "filelock", specifier = ">=3.32.0" },
@@ -1087,7 +1087,7 @@ wheels = [
 
 [[package]]
 name = "digital-report-generator"
-version = "0.7.3"
+version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -1095,9 +1095,9 @@ dependencies = [
     { name = "pandas" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/37/a6/59665beb1768cc12bd21889ce7adb1fbd8599dbd7815a6db7f7dddb7e64f/digital_report_generator-0.7.3.tar.gz", hash = "sha256:57ddd99eb13955b52feecabcdd6ecc0d19666b9f7f51faad8897c6e7062315b9", size = 71123, upload-time = "2026-12-05T15:59:26.395Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ae/5c/5bf21e254ba35a20e860eb2e565f9bd1ee4a0fafc6b74633c0378040bdd7/digital_report_generator-0.8.0.tar.gz", hash = "sha256:0ff79219cb8d7c7c2a2cbd8d864d883127cdb5610f5a3d74c5356c1bfabaaf3f", size = 71875, upload-time = "2026-12-13T09:58:19.664Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/81/42/d089b766ebe5710bf25cae0e517fb32f3ab2596a4c8d190ee2c89273061c/digital_report_generator-0.7.3-py3-none-any.whl", hash = "sha256:849faf0f4a3e6f44d41499f71ce4925c13a8e4d3cae84c5158be3c4a6e3a0c2f", size = 71416, upload-time = "2026-12-05T15:59:25.059Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/f8/d692cf7d6212265ce90e6882326894cd5bc57e767269c47731bfb5af7f8a/digital_report_generator-0.8.0-py3-none-any.whl", hash = "sha256:2db8460a8e6316c2fb34fe54c584a9f8cc86221e04f447e4563bb799569ccb42", size = 70339, upload-time = "2026-12-13T09:58:18.24Z" },
 ]
 
 [[package]]

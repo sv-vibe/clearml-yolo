@@ -279,3 +279,10 @@ def test_real_reports_preserve_lexical_classes_and_exclude_numeric_threshold_row
         excluded = workbook[config.sheet_names.excluded]
         assert any(cell.value == "0002" for row in excluded for cell in row)
         workbook.close()
+
+
+def test_paired_workbooks_reject_excel_infinity_before_rendering(tmp_path: Path) -> None:
+    path = tmp_path / "input.xlsx"
+    pd.DataFrame({"Класс": ["one", "two"], "ID": ["001", float("inf")]}).to_excel(path, index=False)
+    with pytest.raises(ValueError, match="ID values must be finite"):
+        build_reports(path, path, tmp_path / "dev.xlsx", tmp_path / "business.xlsx", None)

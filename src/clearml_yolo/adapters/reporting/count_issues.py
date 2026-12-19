@@ -7,7 +7,7 @@ from typing import Protocol, cast
 
 import pandas as pd
 from report_generator.v2 import CountPartition as SharedPartition
-from report_generator.v2 import MetricsTable
+from report_generator.v2 import MetricsTable, training_count
 from report_generator.v2 import TrainingCountIssue as SharedIssue
 from report_generator.v2 import apply_training_counts as write_training_counts
 from report_generator.v2 import partition_counts as partition_table
@@ -15,7 +15,7 @@ from report_generator.v2.counts import ISSUES_SHEET, TRAIN_COLUMN, UNKNOWN_SHEET
 
 from clearml_yolo.adapters.reporting.workbook_identity import METADATA_LAYERS
 from clearml_yolo.adapters.storage.filesystem import write_path
-from clearml_yolo.core.report_counts import TrainingCountIssue, training_count
+from clearml_yolo.core.report_counts import TrainingCountIssue
 
 __all__ = [
     "ISSUES_SHEET",

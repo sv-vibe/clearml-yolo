@@ -30,6 +30,8 @@ os.environ["HOME"] = str(_FAKE_HOME)
 os.environ["USERPROFILE"] = str(_FAKE_HOME)
 os.environ["XDG_CONFIG_HOME"] = str(_FAKE_HOME / ".config")
 os.environ["XDG_CACHE_HOME"] = str(_FAKE_HOME / ".cache")
+# Workbooks render plots to disk even when an inherited display is unreachable.
+os.environ.setdefault("MPLBACKEND", "Agg")
 
 # Under a git hook git exports GIT_INDEX_FILE (and may export GIT_DIR or
 # GIT_WORK_TREE). Tests that build throwaway repositories must not touch the commit
