@@ -1,124 +1,78 @@
 # cy-dedup
 
-`cy-dedup` находит в кэше (cache) одинаковые изображения с одинаковым именем файла и заменяет копии на reflink-клоны ([reflink clone](../../GLOSSARY.md#reflink-clone)), которые делят блоки данных на диске. Команда экономит место, когда несколько датасетов (dataset) в кэше содержат одни и те же файлы. Она не обращается к ClearML и FiftyOne.
+**English** · [Русский](./cy-dedup.ru.md) · [Latviešu](./cy-dedup.lv.md)
 
-> Запускайте команду, только когда кэш не используется: другие процессы не должны писать в него во время работы.
+Reclaim disk space when several cached datasets contain byte-identical images with the same filename. The command replaces duplicate files with reflink clones that share disk blocks. It runs locally without ClearML or FiftyOne. Start with `--dry-run` to count candidates without changing files.
 
-## Примеры
+> Stop all processes that use the cache before running this command. Keep the cache free of other writers until the command finishes.
+
+## Examples
 
 ```bash
 cy-dedup --dry-run
 ```
 
-Показывает, сколько дубликатов найдено в `CY_HOME/.cache`, ничего не меняя.
+Count duplicate images in `CY_HOME/.cache` without modifying files.
 
 ```bash
 cy-dedup
 ```
 
-Заменяет дубликаты в `CY_HOME/.cache` на reflink-клоны.
+Replace duplicates in `CY_HOME/.cache` with reflink clones.
 
 ```bash
 cy-dedup .cache/clearml-yolo/datasets
 ```
 
-Обрабатывает только каталог рабочих копий датасетов ([prepared dataset copy](../../GLOSSARY.md#prepared-dataset-copy)). Относительный путь отсчитывается от текущего каталога. Если ключ `dataset_cache_dir` указывает на другой каталог, передайте его явно: без аргумента команда обходит только `CY_HOME/.cache`.
+Limit the operation to the prepared datasets. Relative paths start in the current directory. If `dataset_cache_dir` points elsewhere, pass its path explicitly. The default scan covers only `CY_HOME/.cache`.
 
-## Синтаксис и аргументы
+## Syntax and arguments
 
 ```text
 cy-dedup [-h] [--dry-run] [directory]
 ```
 
-| Аргумент | По умолчанию | Описание |
-| --- | --- | --- |
-| `directory` | `CY_HOME/.cache`; без `CY_HOME` — `.cache` в текущем каталоге | Каталог для обхода. Не может быть символической ссылкой. Без `--dry-run` должен лежать внутри `CY_HOME`. |
-| `--dry-run` | выключен | Только найти и пересчитать дубликаты: файлы читаются и сравниваются, но ничего не создаётся и не заменяется. |
-| `-h`, `--help` | — | Показать справку и выйти. |
+Use an existing directory inside `CY_HOME`. Without `CY_HOME`, the default is `.cache` under the current directory. The root must not be a symlink. The recursive scan skips symlinks.
 
-## Как это работает
+## How it works
 
-1. Команда проверяет `directory`: это должен быть каталог, а не символическая ссылка. Без `--dry-run` каталог должен лежать внутри `CY_HOME` (см. [правило записи внутри `CY_HOME`](../workspace.md#правило-записи-внутри-cy_home) ([write containment rule](../../GLOSSARY.md#write-containment-rule))).
-2. Она рекурсивно обходит каталог и учитывает обычные файлы с расширениями `.bmp`, `.dng`, `.jpeg`, `.jpg`, `.mpo`, `.png`, `.tif`, `.tiff`, `.webp`, `.pfm`, `.heic` (без учёта регистра). Символические ссылки пропускаются.
-3. Дубликатами считаются файлы с точно одинаковым именем (с учётом регистра: `img.jpg` и `img.JPG` — разные имена) и размером, одинаковым SHA-256 и совпадающие побайтно. Совпадение хэша без побайтного сравнения файл не заменяет.
-4. Для каждой пары команда:
-   - пропускает файл, у которого уже есть жёсткие ссылки (hardlink);
-   - пропускает пару файлов на разных файловых системах;
-   - с `--dry-run` только считает пару;
-   - иначе создаёт рядом временный файл `.cy-dedup-*` как reflink-клон первого файла пары (в порядке сортировки путей), проверяет его побайтно, переносит владельца, права, расширенные атрибуты и время изменения, затем атомарно заменяет им дубликат. Если файл изменился во время работы, замена отменяется и считается ошибкой. Временный файл удаляется в любом случае.
-5. Если файловая система не поддерживает reflink, пара пропускается. Команда никогда не копирует файлы и не создаёт жёсткие ссылки вместо reflink.
+Names (including case), sizes, SHA-256 digests and every byte must match. CY skips hard-linked files and pairs on different filesystems. It validates a temporary clone, preserves ownership, permissions, extended attributes and modification time, then replaces the duplicate atomically. Concurrent changes abort replacement.
 
-Reflink работает только на Linux и только на файловых системах, которые поддерживают операцию клонирования `FICLONE`. На других файловых системах все пары попадают в `skipped`. `--dry-run` поддержку reflink не проверяет.
-
-## Результат
-
-stdout содержит одну строку итогов:
+## Output
 
 ```text
 scanned=5 duplicates=2 reflinked=0 skipped=2 failures=0
 ```
 
-С `--dry-run` строка начинается с `Dry run (candidates only): `.
-
-| Поле | Значение |
-| --- | --- |
-| `scanned` | Найдено файлов изображений. |
-| `duplicates` | Найдено дубликатов, включая пропущенные и неудачные. |
-| `reflinked` | Заменено на reflink-клоны. |
-| `skipped` | Пропущено: жёсткая ссылка, разные файловые системы, нет поддержки reflink. |
-| `failures` | Ошибки чтения, сравнения или замены. |
-
-Каждый пропуск и каждая ошибка выводятся в stderr отдельной строкой, в том числе с `--dry-run` (пропуски жёстких ссылок и разных файловых систем). Пути выводятся так, как получены: абсолютные без аргумента, относительные при относительном `directory`:
+On Linux the filesystem must support `FICLONE`. Unsupported pairs count as `skipped`. A dry run does not test reflink support. CY never falls back to copying or hard links.
 
 ```text
 Skipped unsupported reflink /workspace/project/.cache/b/img.jpg: [Errno 95] filesystem does not support FICLONE
 Skipped existing hardlink: /workspace/project/.cache/x/img.jpg
-Skipped cross-device duplicate: <путь>
+Skipped cross-device duplicate: <path>
 Failed /workspace/project/.cache/y/img.jpg: [Errno 13] Permission denied: '/workspace/project/.cache/y/img.jpg'
 ```
 
-При ошибке исходный файл остаётся на месте.
+## Common errors
 
-### Коды завершения
-
-| Код | Значение |
-| --- | --- |
-| `0` | Обход завершён, `failures=0`. Пропуски не считаются ошибкой. |
-| `1` | Обход завершён, но `failures` больше нуля. |
-| `2` | Ошибка аргументов или недопустимый каталог; обход не выполнялся. |
-
-## Частые ошибки
-
-Ошибки аргументов и каталога команда печатает в stderr после строки `usage: cy-dedup [-h] [--dry-run] [directory]` и завершается с кодом `2`.
+`failures=0` means success even with skipped files. Exit code `1` indicates failures during the scan. Code `2` means the scan never started. Verify the directory and its location.
 
 ```text
 cy-dedup: error: [Errno 2] No such file or directory: '/workspace/project/.cache'
 ```
 
-Каталога нет. Без аргумента команда берёт `CY_HOME/.cache`; проверьте `CY_HOME` или передайте каталог явно.
-
 ```text
 cy-dedup: error: [Errno 20] expected a directory: '.cache/note.txt'
 ```
-
-Передан файл, а не каталог.
 
 ```text
 cy-dedup: error: Directory must not be a symlink: lnk
 ```
 
-Передайте путь к самому каталогу, а не к ссылке на него.
-
 ```text
 cy-dedup: error: Project write destination ../.. must be contained beneath CY_HOME=/workspace/project; choose a destination inside CY_HOME or select the intended project workspace. External input and library configuration paths remain supported.
 ```
 
-Без `--dry-run` каталог должен лежать внутри `CY_HOME`. С `--dry-run` эта проверка не выполняется.
+## See also
 
-Если все дубликаты попадают в `skipped` с `filesystem does not support FICLONE`, кэш лежит на файловой системе без reflink. Чтобы экономить место, кэш должен лежать на файловой системе с поддержкой reflink.
-
-## См. также
-
-- [Рабочий каталог](../workspace.md) ([workspace](../../GLOSSARY.md#workspace))
-- [Датасеты](../formats/datasets.md)
-- [Сценарии](../scenarios.md)
+[Manual index](../README.md) · [Configuration](../configuration/README.md) · [Workspace](../workspace.md) · [Glossary](../../GLOSSARY.md)

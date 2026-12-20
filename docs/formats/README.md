@@ -1,11 +1,13 @@
-# Форматы файлов
+# File formats
 
-Здесь описаны файлы, которые команды `cy` читают и записывают. Откройте страницу формата, когда готовите входные данные или разбираете результат запуска.
+**English** · [Русский](./README.ru.md) · [Latviešu](./README.lv.md)
 
-| Формат | Что это |
+Use these references to prepare inputs and interpret the files written by CY.
+
+| Format | Contents and use |
 | --- | --- |
-| [Разметка](ground-truth.md) ([ground truth](../../GLOSSARY.md#ground-truth)) | CSV с рамками (bounding box) объектов, путями к изображениям и split; пишет `cy-ground-truth` или вы сами; вход для обучения, предсказаний, валидации, метрик, сравнения и экспорта |
-| [Предсказания](predictions.md) | CSV, который пишут `cy-predict`, `cy-val`, `cy-compare` и этап ([stage](../../GLOSSARY.md#stage)) предсказаний `cy`, и файл `.provenance.json` рядом с ним; вход для `cy-metrics` |
-| [Датасеты](datasets.md) | YAML-описание YOLO-датасета для `cy-ground-truth`, ключи `dataset_format` и `dataset_cache_dir`, рабочая копия датасета ([prepared dataset copy](../../GLOSSARY.md#prepared-dataset-copy)) для обучения |
-| [Книги Excel](workbooks.md) | Книги Excel (workbook) метрик, отчёта и сравнения, их листы, подпись модели ([model identity](../../GLOSSARY.md#model-identity)) внизу и файлы рядом с ними |
-| [Таблица batch size](batch-table.md) ([batch size table](../../GLOSSARY.md#batch-size-table)) | Редактируемый YAML с batch size на GPU, из которого обучение берёт batch, когда он не задан |
+| [Ground truth](ground-truth.md) | Create a CSV file with bounding boxes, image paths and split names manually or with `cy-ground-truth`. Use it for training, prediction, validation, evaluation, comparison and export. |
+| [Predictions](predictions.md) | `cy-predict`, `cy-val`, `cy-compare` and the prediction stage of `cy` produce a CSV file and its `.provenance.json` companion for `cy-metrics`. |
+| [Datasets](datasets.md) | YOLO dataset YAML for `cy-ground-truth`, the `dataset_format` and `dataset_cache_dir` settings and the working copy used for training. |
+| [Excel workbooks](workbooks.md) | Metrics, reports and comparisons, including sheets, model identity in the footer and companion files. |
+| [Batch size table](batch-table.md) | Editable YAML with per-GPU batch sizes used when training without an explicit batch size. |

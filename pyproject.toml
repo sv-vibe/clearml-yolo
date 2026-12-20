@@ -118,7 +118,11 @@ packages = ["src/clearml_yolo", "src/cy_queue"]
 # relative links resolve. `clearml_yolo.adapters.storage.documentation` names this list.
 [tool.hatch.build.targets.wheel.force-include]
 "README.md" = "clearml_yolo/_documentation/README.md"
+"README.ru.md" = "clearml_yolo/_documentation/README.ru.md"
+"README.lv.md" = "clearml_yolo/_documentation/README.lv.md"
 "GLOSSARY.md" = "clearml_yolo/_documentation/GLOSSARY.md"
+"GLOSSARY.ru.md" = "clearml_yolo/_documentation/GLOSSARY.ru.md"
+"GLOSSARY.lv.md" = "clearml_yolo/_documentation/GLOSSARY.lv.md"
 "DOCS.md" = "clearml_yolo/_documentation/DOCS.md"
 "DECISIONS.md" = "clearml_yolo/_documentation/DECISIONS.md"
 "CHANGELOG.md" = "clearml_yolo/_documentation/CHANGELOG.md"
@@ -134,7 +138,11 @@ include = [
     "/src/clearml_yolo",
     "/src/cy_queue",
     "/README.md",
+    "/README.ru.md",
+    "/README.lv.md",
     "/GLOSSARY.md",
+    "/GLOSSARY.ru.md",
+    "/GLOSSARY.lv.md",
     "/DOCS.md",
     "/DECISIONS.md",
     "/CHANGELOG.md",

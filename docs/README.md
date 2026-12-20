@@ -1,61 +1,64 @@
-# Документация clearml-yolo
+# clearml-yolo documentation
 
-Указатель всех страниц документации. Поддерживаемый интерфейс CY — командная строка: пятнадцать консольных команд, описанных ниже. Термины CY собраны в [глоссарии](../GLOSSARY.md).
+**English** · [Русский](./README.ru.md) · [Latviešu](./README.lv.md)
 
-## Команды
+Use the 15 commands below to run CY from the command line. See the [glossary](../GLOSSARY.md) for definitions.
 
-| Страница | Что отвечает |
+
+## Commands
+
+| Page | Task |
 | --- | --- |
-| [`cy`](commands/cy.md) | Как запустить весь пайплайн ([pipeline](../GLOSSARY.md#pipeline)): обучение (training), предсказания (predictions), метрики, сравнение (comparison) и отчёт (report) в одной задаче ClearML (task) |
-| [`cy-train`](commands/cy-train.md) | Как обучить модель отдельной командой |
-| [`cy-predict`](commands/cy-predict.md) | Как получить предсказания готовыми весами (weights) |
-| [`cy-val`](commands/cy-val.md) | Как одним запуском выполнить валидацию (validation) готовых весов |
-| [`cy-metrics`](commands/cy-metrics.md) | Как посчитать метрики по готовым предсказаниям и разметке ([ground truth](../GLOSSARY.md#ground-truth)) |
-| [`cy-compare`](commands/cy-compare.md) | Как сравнить модель-кандидат ([candidate model](../GLOSSARY.md#candidate-model)) с моделью [baseline](../GLOSSARY.md#baseline) |
-| [`cy-report`](commands/cy-report.md) | Как построить технический и бизнес-отчёт по результатам сравнения |
-| [`cy-queue`](queue/README.md) | Постановка заданий в очередь и управление GPU |
-| [`cy-ground-truth`](commands/cy-ground-truth.md) | Как превратить YOLO-датасет в CSV разметки |
-| [`cy-export`](commands/cy-export.md) | Как перенести модель Faster R-CNN в ONNX и TensorRT и проверить движок TensorRT ([TensorRT engine](../GLOSSARY.md#tensorrt-engine)) |
-| [`cy-init-config`](commands/cy-init-config.md) | Как создать редактируемое дерево YAML для команды и модели |
-| [`cy-dedup`](commands/cy-dedup.md) | Как заменить одинаковые изображения в кэше (cache) на reflink-клоны ([reflink clone](../GLOSSARY.md#reflink-clone)) |
-| [`cy-download-weights`](commands/cy-download-weights.md) | Как заранее подготовить веса и исходники моделей на хосте |
-| [`cy-batch-estimate`](commands/cy-batch-estimate.md) | Как измерить наибольший batch size на GPU и заполнить таблицу batch size ([batch size table](../GLOSSARY.md#batch-size-table)) |
-| [`cy-docs`](commands/cy-docs.md) | Где лежит документация установленной версии и как указать на неё ИИ-агенту (coding agent) в `AGENTS.md` проекта |
+| [`cy`](commands/cy.md) | Run training, prediction, evaluation, comparison and reporting in one ClearML task. |
+| [`cy-train`](commands/cy-train.md) | Train a model separately. |
+| [`cy-predict`](commands/cy-predict.md) | Generate predictions with existing weights. |
+| [`cy-val`](commands/cy-val.md) | Validate existing weights in one run. |
+| [`cy-metrics`](commands/cy-metrics.md) | Calculate metrics from predictions and ground truth. |
+| [`cy-compare`](commands/cy-compare.md) | Compare a candidate model against a baseline. |
+| [`cy-report`](commands/cy-report.md) | Generate technical and business reports from a comparison. |
+| [`cy-queue`](queue/README.md) | Schedule jobs and manage GPUs. |
+| [`cy-ground-truth`](commands/cy-ground-truth.md) | Convert a YOLO dataset into a ground truth CSV file. |
+| [`cy-export`](commands/cy-export.md) | Export Faster R-CNN to ONNX and TensorRT and verify the TensorRT engine. |
+| [`cy-init-config`](commands/cy-init-config.md) | Create editable YAML files for a command and model. |
+| [`cy-dedup`](commands/cy-dedup.md) | Replace duplicate cached images with reflink clones. |
+| [`cy-download-weights`](commands/cy-download-weights.md) | Prepare weights and model source files on the host in advance. |
+| [`cy-batch-estimate`](commands/cy-batch-estimate.md) | Measure the largest batch that fits on a GPU and populate the batch size table. |
+| [`cy-docs`](commands/cy-docs.md) | Find the installed manual and reference it in the project's `AGENTS.md`. |
 
-## Конфигурация
+## Configuration
 
-| Страница | Что отвечает |
+| Page | Task |
 | --- | --- |
-| [Конфигурация](configuration/README.md) | Как команды Hydra собирают конфигурацию (configuration): override, свои YAML-файлы, просмотр через `--cfg`, multirun, каталоги Hydra ([Hydra output directory](../GLOSSARY.md#hydra-output-directory)), отклонённые ключи очереди и ключи каждого backend |
-| [`model`](configuration/model.md) | Как выбрать семейство моделей ([detector family](../GLOSSARY.md#detector-family)), preset и параметры обучения и предсказания |
-| [`ultralytics`](configuration/ultralytics.md) | Какие нативные параметры обучения Ultralytics YOLO есть и что CY в них меняет |
-| [`ultralytics_predict`](configuration/ultralytics-predict.md) | Какие нативные параметры предсказания Ultralytics YOLO есть и что CY в них меняет |
-| [`transforms`](configuration/transforms.md) | Как выбрать аугментацию (augmentation) при обучении, включая свой файл пайплайна ([augmentation pipeline file](../GLOSSARY.md#augmentation-pipeline-file)) Albumentations |
-| [`evaluation`](configuration/evaluation.md) | Как CY сопоставляет предсказания с разметкой, подбирает пороги уверенности (confidence threshold) и считает метрики |
-| [`clearml`](configuration/clearml.md) | Как задать проект, имя, тип и теги задачи ClearML |
-| [`fiftyone`](configuration/fiftyone.md) | Как управлять публикацией в FiftyOne |
+| [Configuration](configuration/README.md) | Hydra: overrides, YAML, `--cfg`, multirun, output directories, rejected queue keys and backend settings. |
+| [`model`](configuration/model.md) | Choose a detector family, preset, training and prediction settings. |
+| [`ultralytics`](configuration/ultralytics.md) | Review the Ultralytics YOLO training parameters and CY adjustments. |
+| [`ultralytics_predict`](configuration/ultralytics-predict.md) | Review the Ultralytics YOLO prediction parameters and CY adjustments. |
+| [`transforms`](configuration/transforms.md) | Select training augmentations or supply an Albumentations pipeline file. |
+| [`evaluation`](configuration/evaluation.md) | Match predictions to annotations, set confidence thresholds and compute metrics. |
+| [`clearml`](configuration/clearml.md) | Set the ClearML project, task name, type and tags. |
+| [`fiftyone`](configuration/fiftyone.md) | Control publication to FiftyOne. |
 
-## Форматы
+## File formats
 
-| Страница | Что отвечает |
+| Page | Task |
 | --- | --- |
-| [Форматы файлов](formats/README.md) | Какие файлы команды читают и записывают |
-| [Разметка](formats/ground-truth.md) | Как устроен CSV разметки |
-| [Предсказания](formats/predictions.md) | Как устроен CSV предсказаний |
-| [Датасеты](formats/datasets.md) | Какой YOLO-датасет принимает `cy-ground-truth`, какую рабочую копию датасета ([prepared dataset copy](../GLOSSARY.md#prepared-dataset-copy)) CY собирает для обучения и где её кэширует (`dataset_cache_dir`) |
-| [Книги Excel](formats/workbooks.md) | Какие книги Excel (workbook) и файлы рядом с ними пишут `cy-metrics`, `cy-compare` и `cy-report` |
-| [Таблица batch size](formats/batch-table.md) | Где лежит таблица batch size и как её читать и править |
+| [Overview](formats/README.md) | Identify the files each command reads and writes. |
+| [Ground truth](formats/ground-truth.md) | Prepare the ground truth CSV file. |
+| [Predictions](formats/predictions.md) | Read the predictions CSV file. |
+| [Datasets](formats/datasets.md) | Prepare YOLO data for `cy-ground-truth` and locate the cached training copy (`dataset_cache_dir`). |
+| [Excel workbooks](formats/workbooks.md) | Inspect workbooks and companion files from `cy-metrics`, `cy-compare` and `cy-report`. |
+| [Batch size table](formats/batch-table.md) | Find, read and edit the batch size table. |
 
-## Остальное
+## Other guides
 
-| Страница | Что отвечает |
+| Page | Task |
 | --- | --- |
-| [Установка и окружение](installation.md) | Что ставит пакет, какой нужен Python, как задать `CY_HOME`, переменные окружения и учётные данные |
-| [Рабочий каталог](workspace.md) ([workspace](../GLOSSARY.md#workspace)) | Что CY хранит в `CY_HOME` и что можно удалять |
-| [Публикация в ClearML и FiftyOne](publication.md) | Что запуск оставляет в ClearML и FiftyOne и когда он считается успешным |
-| [Сценарии](scenarios.md) | Семь цепочек команд от первого запуска до sweep |
-| [Очередь](queue.md) | Почему команды CY не ставят запуски в очередь ClearML и что использовать вместо этого |
-| [Глоссарий](../GLOSSARY.md) | Что значат термины CY |
-| [`DOCS.md`](../DOCS.md) | Краткий справочник поведения команд: значения по умолчанию, отклоняемые ключи, тексты сообщений (на английском) |
-| [`DECISIONS.md`](../DECISIONS.md) | Архитектурные решения по обучению и экспорту детекторов, оценке и сравнению моделей, выполнению экспериментов и выпуску (на английском) |
-| [`CHANGELOG.md`](../CHANGELOG.md) | Что изменилось в каждой версии (на английском) |
+| [Installation and environment](installation.md) | Check Python requirements, install the package, and set `CY_HOME`, environment variables and credentials. |
+| [Workspace](workspace.md) | See what CY stores in `CY_HOME` and what you can delete. |
+| [Publication](publication.md) | Inspect ClearML and FiftyOne results and check whether a run succeeded. |
+| [Scenarios](scenarios.md) | Follow seven examples from the first run to a parameter sweep. |
+| [Queue](queue.md) | Learn why direct CY commands bypass the ClearML queue and how to schedule jobs. |
+| [Glossary](../GLOSSARY.md) | Look up CY terms. |
+| [`DOCS.md`](../DOCS.md) | Check defaults, rejected keys and exact messages. |
+| [`DECISIONS.md`](../DECISIONS.md) | Read design decisions on training, export, evaluation, comparison, experiments and releases. |
+| [`CHANGELOG.md`](../CHANGELOG.md) | Review changes by version. |

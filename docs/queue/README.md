@@ -1,6 +1,10 @@
-# Документация cy-queue
+# cy-queue documentation
 
-Очередь запускает задания `cy` и `cy-train`, когда на хосте освобождаются запрошенные GPU.
+**English** · [Русский](./README.ru.md) · [Latviešu](./README.lv.md)
+
+The queue starts `cy` and `cy-train` jobs when the requested GPUs become available on the host.
+
+Run the worker in a separate terminal so you can submit and list jobs in the first terminal.
 
 ```bash
 cy-queue config
@@ -9,27 +13,27 @@ cy-queue submit --gpus 1 -- ground_truth=data/ground_truth.csv
 cy-queue list
 ```
 
-## С чего начать
+## Getting started
 
-- [Документация CY](../README.md) — команды обучения и оценки, форматы данных и конфигурация.
-- [Подготовка хоста](setup.md) — установка в составе CY, `queue.toml`, выбор каталогов, несколько пользователей, обновление.
-- [Глоссарий](GLOSSARY.md) — термины очереди и их русские названия.
+- [CY documentation](../README.md) — training and evaluation commands, file formats and configuration.
+- [Host setup](setup.md) — CY installation, `queue.toml`, directories, multiple users and upgrades.
+- [Glossary](GLOSSARY.md) — queue terminology.
 
-## Команды
+## Commands
 
-- [`cy-queue config`](commands/config.md) — печатает настройки очереди; глобальный флаг `--root`.
-- [`cy-queue submit`](commands/submit.md) — ставит в очередь команду CY или Hydra sweep.
-- [`cy-queue worker`](commands/worker.md) — запускает ваши задания на GPU хоста.
-- [`cy-queue list` и `tui`](commands/list.md) — состояния заданий, причины ожидания, интерактивный вид.
-- [`cy-queue move`, `cancel`, `recover`, `archive`, `restore`](commands/jobs.md) — управление поставленными заданиями.
-- [`cy-queue gpu`](commands/gpu.md) — список GPU, [удержание (hold)](GLOSSARY.md#hold), освобождение GPU.
+- [`cy-queue config`](commands/config.md) — print settings and select a queue with the global `--root` option.
+- [`cy-queue submit`](commands/submit.md) — queue a CY command or a Hydra sweep.
+- [`cy-queue worker`](commands/worker.md) — run your jobs on the host GPUs.
+- [`cy-queue list` and `tui`](commands/list.md) — inspect job states and waiting reasons or open the interactive view.
+- [`cy-queue move`, `cancel`, `recover`, `archive`, `restore`](commands/jobs.md) — manage submitted jobs.
+- [`cy-queue gpu`](commands/gpu.md) — list, hold and free GPUs.
 
-## Справочник
+## Reference
 
-- [Конфигурация](configuration.md) — поиск файла, ключи `[queue]`, переменные окружения, ошибки конфигурации.
-- [Состояние на диске](state.md) — каталоги очереди, журналы и файлы статуса заданий, что можно удалять.
-- [Формат вывода `--json`](formats/json.md) — записи, которые печатает каждая подкоманда с `--json`.
+- [Configuration](configuration.md) — file lookup, `[queue]` keys, environment variables and configuration errors.
+- [On-disk state](state.md) — queue directories, logs, status files and cleanup.
+- [JSON output](formats/json.md) — records emitted by each subcommand with `--json`.
 
-## Сценарии
+## Examples
 
-- [Сценарии](scenarios.md) — первый запуск, sweep и управление очередью, восстановление после сбоя.
+- [Scenarios](scenarios.md) — first run, parameter sweeps, queue management and failure recovery.
