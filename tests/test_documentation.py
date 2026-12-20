@@ -129,7 +129,7 @@ def test_listing_names_the_root_the_entry_files_and_every_command_page() -> None
     assert lines[:3] == [
         f"Documentation of cy-training-pipelines {VERSION}",
         "Root: /site/_documentation",
-        "Manual index (Russian): /site/_documentation/docs/README.md",
+        "Manual index (English): /site/_documentation/docs/README.md",
     ]
     assert lines[3:10] == [
         "Reference (English): /site/_documentation/DOCS.md",
@@ -219,7 +219,8 @@ def test_agents_pointer_text_is_exact() -> None:
         "version and the page of every command.\n"
         "- Before you run or edit a `cy*` command, read its manual page, `docs/commands/<command>.md` "
         "under that directory. For `cy-queue` start at `docs/queue/README.md`, which links the page of "
-        "each action. The manual is in Russian; command keys, file names and messages in it are literal. "
+        "each action. The manual is available in English, Russian and Latvian. "
+        "Command keys, file names and messages in it are literal. "
         "A command's page has runnable examples and, for most commands, a section on common errors.\n"
         "- For exact defaults, rejected settings and message texts, read `DOCS.md` in the same directory (English).\n"
         "- `<command> --help` ends with the path of that command's page.\n"

@@ -1,32 +1,36 @@
 # clearml-yolo
 
-clearml-yolo (CY) — набор консольных команд для обучения (training) детекторов объектов, предсказаний (predictions), метрик, сравнения (comparison) моделей, отчётов (report) и экспорта (export). Каждый запуск команды Hydra выполняется в задаче ClearML (task); команды `cy`, `cy-predict` и `cy-metrics` также публикуют разметку ([ground truth](GLOSSARY.md#ground-truth)) и предсказания в FiftyOne, а ошибка FiftyOne не влияет на код завершения (см. [Публикация в ClearML и FiftyOne](docs/publication.md)). Поддерживаются семейства моделей ([detector family](GLOSSARY.md#detector-family)) Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN и FCOS.
+**English** · [Русский](./README.ru.md) · [Latviešu](./README.lv.md)
 
-## Команды
+Use clearml-yolo (CY) to train object detectors, generate predictions, compute metrics, compare models, create reports and export models. Supported [detector families](GLOSSARY.md#detector-family) include Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN and FCOS.
 
-| Команда | Назначение |
+Each Hydra command runs in a ClearML task. The `cy`, `cy-predict` and `cy-metrics` commands also publish [ground truth](GLOSSARY.md#ground-truth) and predictions to FiftyOne. A FiftyOne failure does not affect the exit code. See [Publishing to ClearML and FiftyOne](docs/publication.md).
+
+## Commands
+
+| Command | Purpose |
 | --- | --- |
-| [`cy`](docs/commands/cy.md) | Весь пайплайн ([pipeline](GLOSSARY.md#pipeline)): обучение, предсказания, метрики, сравнение и отчёт в одном запуске |
-| [`cy-train`](docs/commands/cy-train.md) | Обучение |
-| [`cy-predict`](docs/commands/cy-predict.md) | Предсказания готовыми весами (weights) |
-| [`cy-val`](docs/commands/cy-val.md) | Валидация (validation) готовых весов |
-| [`cy-metrics`](docs/commands/cy-metrics.md) | Метрики по готовым предсказаниям |
-| [`cy-compare`](docs/commands/cy-compare.md) | Сравнение модели-кандидата ([candidate model](GLOSSARY.md#candidate-model)) с [baseline](GLOSSARY.md#baseline) |
-| [`cy-report`](docs/commands/cy-report.md) | Отчёты по результатам сравнения |
-| [`cy-ground-truth`](docs/commands/cy-ground-truth.md) | CSV разметки из YOLO-датасета |
-| [`cy-export`](docs/commands/cy-export.md) | Экспорт Faster R-CNN в ONNX и TensorRT |
-| [`cy-queue`](docs/queue/README.md) | Постановка заданий в очередь и управление GPU |
-| [`cy-init-config`](docs/commands/cy-init-config.md) | Локальное дерево конфигурации (configuration) |
-| [`cy-dedup`](docs/commands/cy-dedup.md) | Дедупликация файлов кэша (cache) |
-| [`cy-download-weights`](docs/commands/cy-download-weights.md) | Заранее скачивает веса и исходники моделей |
-| [`cy-batch-estimate`](docs/commands/cy-batch-estimate.md) | Оценка batch size на GPU |
-| [`cy-docs`](docs/commands/cy-docs.md) | Где лежит документация установленной версии и указатель на неё для `AGENTS.md` |
+| [`cy`](docs/commands/cy.md) | Run the full [pipeline](GLOSSARY.md#pipeline) in one task, from training through prediction, metrics and comparison to reporting |
+| [`cy-train`](docs/commands/cy-train.md) | Train a detector |
+| [`cy-predict`](docs/commands/cy-predict.md) | Generate predictions with existing weights |
+| [`cy-val`](docs/commands/cy-val.md) | Validate existing weights |
+| [`cy-metrics`](docs/commands/cy-metrics.md) | Compute metrics from saved predictions |
+| [`cy-compare`](docs/commands/cy-compare.md) | Compare a [candidate model](GLOSSARY.md#candidate-model) with a [baseline](GLOSSARY.md#baseline) |
+| [`cy-report`](docs/commands/cy-report.md) | Generate reports from comparison results |
+| [`cy-ground-truth`](docs/commands/cy-ground-truth.md) | Create a ground truth CSV from a YOLO dataset |
+| [`cy-export`](docs/commands/cy-export.md) | Export Faster R-CNN to ONNX and TensorRT |
+| [`cy-queue`](docs/queue/README.md) | Queue jobs and manage GPUs |
+| [`cy-init-config`](docs/commands/cy-init-config.md) | Create a local configuration tree |
+| [`cy-dedup`](docs/commands/cy-dedup.md) | Deduplicate cached files |
+| [`cy-download-weights`](docs/commands/cy-download-weights.md) | Download weights and model source code in advance |
+| [`cy-batch-estimate`](docs/commands/cy-batch-estimate.md) | Estimate batch size on a GPU |
+| [`cy-docs`](docs/commands/cy-docs.md) | Locate the installed manual and print a reference for `AGENTS.md` |
 
-Первые девять команд настраиваются override вида `key=value`, см. [Конфигурация](docs/configuration/README.md). Остальные шесть принимают обычные флаги.
+The first nine commands accept `key=value` overrides. See [Configuration](docs/configuration/README.md). The remaining six use standard flags.
 
-## Установка
+## Installation
 
-Пакет `cy-training-pipelines` публикуется в PyPI, требует Python `>=3.12.13,<3.14` и включает все семейства моделей. Все зависимости, включая `digital-metrics`, `digital-report-generator` и `detection-dataset-contract`, устанавливаются из PyPI. Модули Python по-прежнему называются `clearml_yolo` и `cy_queue`, команды — `cy*`. [Подготовка окружения](docs/installation.md#установка-из-исходного-кода)
+The PyPI package `cy-training-pipelines` requires Python `>=3.12.13,<3.14` and includes all detector families. All dependencies come from PyPI, including `digital-metrics`, `digital-report-generator` and `detection-dataset-contract`. The Python modules are still named `clearml_yolo` and `cy_queue`, and the commands use the `cy` prefix.
 
 ```bash
 uv venv --python 3.12
@@ -34,11 +38,11 @@ uv pip install "torch-hungarian==0.1.0rc0" cy-training-pipelines
 source .venv/bin/activate
 ```
 
-Рабочий каталог ([workspace](GLOSSARY.md#workspace), `CY_HOME`), переменные окружения (environment variable) и учётные данные ClearML и FiftyOne описаны в разделе [Установка и окружение](docs/installation.md).
+See [Installation and environment](docs/installation.md) for source installation, [workspace](GLOSSARY.md#workspace) setup (`CY_HOME`), environment variables and credentials for ClearML and FiftyOne.
 
-## Первый запуск
+## First run
 
-Запускайте команды из каталога с `data/dataset.yaml`, описывающим YOLO-датасет. Адрес сервера ClearML и ключи доступа задаются в `~/clearml.conf` или переменными окружения, см. [Установка и окружение](docs/installation.md#учётные-данные).
+Run these commands from a directory containing `data/dataset.yaml`, which describes your YOLO dataset. Set the ClearML server address and access keys in `~/clearml.conf` or via [environment variables](docs/installation.md).
 
 ```bash
 export CY_HOME="$PWD"
@@ -47,16 +51,16 @@ cy-ground-truth data_yaml=data/dataset.yaml output=data/ground_truth.csv clearml
 cy --config-dir configs --config-name cy ground_truth=data/ground_truth.csv clearml.project_name=my-project clearml.task_name=my-run
 ```
 
-Команды создают локальное дерево конфигурации, строят CSV разметки из YOLO-датасета и запускают весь пайплайн. Что делает каждый шаг и что он оставляет, описано в разделе [Сценарии](docs/scenarios.md#1-первый-запуск).
+These commands create a local configuration tree, convert YOLO annotations into a ground truth CSV and run the entire pipeline. See [Scenarios](docs/scenarios.md) for each step and its outputs.
 
-## Лицензии весов
+## Weight licenses
 
-Предобученные веса распространяются под лицензиями своих авторов: Ultralytics YOLO — AGPL-3.0, DEIMv2 — только некоммерческое использование, DINOv3 — отдельное соглашение Meta. Подробнее — в разделе [Лицензии весов](docs/configuration/model.md#лицензии-весов).
+The authors’ licenses apply to pretrained weights. Ultralytics YOLO uses AGPL-3.0, DEIMv2 permits noncommercial use only, and DINOv3 has a separate Meta agreement. See [Weight licenses](docs/configuration/model.md).
 
 **Built with DINOv3.**
 
-## Документация
+## Documentation
 
-- [Указатель документации](docs/README.md)
-- Документация входит в пакет: [`cy-docs`](docs/commands/cy-docs.md) печатает её путь на хосте, а `--help` каждой команды называет страницу этой команды. Для ИИ-агентов (coding agent) `cy-docs --agents-md` печатает указатель для `AGENTS.md` проекта.
-- [Глоссарий](GLOSSARY.md)
+- [Manual index](docs/README.md)
+- The package includes the manual. [`cy-docs`](docs/commands/cy-docs.md) prints its local path. Each command’s `--help` points to the corresponding page. Run `cy-docs --agents-md` to print a reference for your project’s `AGENTS.md`.
+- [Glossary](GLOSSARY.md)

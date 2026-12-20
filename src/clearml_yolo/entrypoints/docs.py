@@ -36,7 +36,7 @@ COMMAND_PURPOSES: dict[str, str] = {
 }
 
 _ENTRIES: tuple[tuple[str, str], ...] = (
-    ("Manual index (Russian)", MANUAL_INDEX),
+    ("Manual index (English)", MANUAL_INDEX),
     ("Reference (English)", REFERENCE),
     ("Glossary", "GLOSSARY.md"),
     ("Decisions", "DECISIONS.md"),
@@ -79,7 +79,8 @@ def agents_pointer() -> str:
         "exact version and the page of every command.\n"
         f"- Before you run or edit a `cy*` command, read its manual page, `{command_page('<command>')}` "
         f"under that directory. For `cy-queue` start at `{command_page('cy-queue')}`, which links the page "
-        "of each action. The manual is in Russian; command keys, file names and messages in it are "
+        "of each action. The manual is available in English, Russian and Latvian. "
+        "Command keys, file names and messages in it are "
         "literal. A command's page has runnable examples and, for most commands, a section on common "
         "errors.\n"
         f"- For exact defaults, rejected settings and message texts, read `{REFERENCE}` in the same "

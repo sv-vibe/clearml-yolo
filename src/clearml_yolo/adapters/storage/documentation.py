@@ -7,7 +7,19 @@ DISTRIBUTION = "cy-training-pipelines"
 REPOSITORY_URL = "https://github.com/sv-vibe/clearml-yolo"
 BUNDLE_DIRECTORY = "_documentation"
 # The wheel keeps the repository-root layout, so relative links between these files resolve.
-BUNDLED_PATHS = ("README.md", "GLOSSARY.md", "DOCS.md", "DECISIONS.md", "CHANGELOG.md", "docs", "examples")
+BUNDLED_PATHS = (
+    "README.md",
+    "README.ru.md",
+    "README.lv.md",
+    "GLOSSARY.md",
+    "GLOSSARY.ru.md",
+    "GLOSSARY.lv.md",
+    "DOCS.md",
+    "DECISIONS.md",
+    "CHANGELOG.md",
+    "docs",
+    "examples",
+)
 MANUAL_INDEX = "docs/README.md"
 REFERENCE = "DOCS.md"
 QUEUE_COMMAND = "cy-queue"
