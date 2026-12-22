@@ -23,7 +23,8 @@ from omegaconf.errors import OmegaConfBaseException
 from omegaconf.grammar.gen.OmegaConfGrammarParser import OmegaConfGrammarParser
 from omegaconf.grammar_parser import parse
 
-from clearml_yolo.adapters.clearml.session import ResolvedConfigFile, configuration_secrets
+from clearml_yolo.adapters.clearml.config_documents import configuration_secrets
+from clearml_yolo.adapters.clearml.session import ResolvedConfigFile
 from clearml_yolo.adapters.observability.diagnostics import (
     exception_summary,
     log_exception,

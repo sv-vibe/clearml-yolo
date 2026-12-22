@@ -9,7 +9,6 @@ import copy
 import hashlib
 import json
 import os
-import re
 import shutil
 import signal
 import sys
@@ -21,14 +20,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any, cast
-from urllib.parse import parse_qsl, urlsplit
 
 from loguru import logger
 from ruamel.yaml import YAML
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
-from ruamel.yaml.error import YAMLError
-from ruamel.yaml.tokens import CommentToken
 
+from clearml_yolo.adapters.clearml.config_documents import (
+    configuration_secrets,
+    load_config_document,
+    requires_config_resolver,
+    sanitize_yaml_configuration,
+    update_yaml_values,
+    write_config_document,
+)
 from clearml_yolo.adapters.clearml.configuration import (
     migrate_yolo_run,
     override_difference,
@@ -74,14 +77,6 @@ from clearml_yolo.core.presentation import human_text
 from clearml_yolo.core.redaction import (
     sanitize_configuration as sanitize_configuration,  # noqa: PLC0414 - typed adapter re-export
 )
-from clearml_yolo.core.redaction import (
-    sanitize_url as _sanitize_url,
-)
-from clearml_yolo.core.redaction import (
-    sensitive_key as _sensitive_key,
-)
-
-REDACTED = "<redacted>"
 
 DEFAULT_PROJECT_NAME = "clearml-yolo"
 # Task.close drains the reporter again after our required publication flush. Each
@@ -1199,174 +1194,17 @@ def replay_configuration(
     return cast(dict[str, Any], executable)
 
 
-def _configuration_secrets(value: Any, *, sensitive: bool = False) -> set[str]:
-    if isinstance(value, Mapping):
-        return {
-            secret
-            for key, item in value.items()
-            for secret in _configuration_secrets(item, sensitive=sensitive or _sensitive_key(key))
-        }
-    if isinstance(value, (list, tuple)):
-        return {secret for item in value for secret in _configuration_secrets(item, sensitive=sensitive)}
-    if sensitive and isinstance(value, (bool, int, float)):
-        return {str(value)}
-    if isinstance(value, str):
-        if sensitive:
-            return {value} if value and value != REDACTED else set()
-        parts = urlsplit(value)
-        if parts.scheme and parts.netloc:
-            candidates = {parts.username, parts.password}
-            candidates.update(item for key, item in parse_qsl(parts.query) if _sensitive_key(key))
-            return {item for item in candidates if item and item != REDACTED}
-    return set()
-
-
-def configuration_secrets(value: Any) -> set[str]:
-    """Collect credential values for file publication without changing dictionary storage."""
-    return _configuration_secrets(value)
-
-
-def _sanitize_yaml_comment(value: str, secrets: set[str]) -> str:
-    lines = []
-    for line in value.splitlines(keepends=True):
-        # Disabled settings are comments too: keep native settings, but remove
-        # credential assignments rather than uploading their inactive values.
-        assignments = re.findall(r"\b([A-Za-z_][\w-]*)\s*[:=]\s*\S+", line)
-        if any(_sensitive_key(key) for key in assignments):
-            newline = "\n" if line.endswith("\n") else ""
-            lines.append(f"# {REDACTED}{newline}")
-        else:
-            lines.append(re.sub(r"[A-Za-z][\w+.-]*://[^\s<>]+", lambda m: _sanitize_url(m[0]), line))
-    sanitized = "".join(lines)
-    for secret in sorted(secrets, key=len, reverse=True):
-        sanitized = sanitized.replace(secret, REDACTED)
-    return sanitized
-
-
-def _sanitize_yaml_comments(value: Any, secrets: set[str]) -> None:
-    # ruamel stores comment tokens in lists grouped by position (before a key,
-    # beside a value, or at document end), including nested lists for sequences.
-    if isinstance(value, CommentToken):
-        value.value = _sanitize_yaml_comment(value.value, secrets)
-    elif isinstance(value, (list, tuple)):
-        for item in value:
-            _sanitize_yaml_comments(item, secrets)
-
-
-def _sanitize_config_scalar(value: Any, secrets: set[str]) -> Any:
-    sanitized = sanitize_configuration(value)
-    if isinstance(sanitized, str):
-        for secret in sorted(secrets, key=len, reverse=True):
-            sanitized = sanitized.replace(secret, REDACTED)
-    elif isinstance(sanitized, (bool, int, float)) and str(sanitized) in secrets:
-        return REDACTED
-    return sanitized
-
-
-def _sanitize_yaml_configuration(value: Any, secrets: set[str]) -> Any:
-    if isinstance(value, (CommentedMap, CommentedSeq)):
-        _sanitize_yaml_comments(value.ca.comment, secrets)
-        _sanitize_yaml_comments(value.ca.end, secrets)
-        for comments in value.ca.items.values():
-            _sanitize_yaml_comments(comments, secrets)
-    if isinstance(value, Mapping):
-        if not isinstance(value, CommentedMap):
-            value = dict(value)
-        for key, item in value.items():
-            value[key] = REDACTED if _sensitive_key(key) else _sanitize_yaml_configuration(item, secrets)
-        return value
-    if isinstance(value, list):
-        for index, item in enumerate(value):
-            value[index] = _sanitize_yaml_configuration(item, secrets)
-        return value
-    return _sanitize_config_scalar(value, secrets)
-
-
-def _requires_config_resolver(value: Any) -> bool:
-    if isinstance(value, Mapping):
-        return any(_requires_config_resolver(item) for item in value.values())
-    if isinstance(value, list):
-        return any(_requires_config_resolver(item) for item in value)
-    return isinstance(value, str) and (value == "???" or re.search(r"(?<!\\)(?:\\\\)*\$\{", value) is not None)
-
-
-def _update_yaml_values(original: Any, resolved: Any) -> Any:
-    """Replace active values while retaining round-trip comment positions and order."""
-    if isinstance(original, CommentedMap) and isinstance(resolved, Mapping):
-        for key in list(original):
-            if key not in resolved:
-                del original[key]
-        for key, value in resolved.items():
-            original[key] = _update_yaml_values(original.get(key), value)
-        return original
-    if isinstance(original, CommentedSeq) and isinstance(resolved, list):
-        for index, value in enumerate(resolved):
-            if index < len(original):
-                original[index] = _update_yaml_values(original[index], value)
-            else:
-                original.append(_update_yaml_values(None, value))
-        del original[len(resolved) :]
-        return original
-    if isinstance(resolved, Mapping):
-        return CommentedMap({key: _update_yaml_values(None, item) for key, item in resolved.items()})
-    if isinstance(resolved, list):
-        return CommentedSeq([_update_yaml_values(None, item) for item in resolved])
-    return resolved
-
-
-def _write_config_document(path: Path, content: Any, yaml: YAML) -> None:
-    if path.suffix.lower() == ".json":
-        path.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    else:
-        with path.open("w", encoding="utf-8") as stream:
-            yaml.dump(content, stream)
-
-
-def _load_config_document(path: Path, yaml: YAML) -> Any:
-    if not path.is_file():
-        raise FileNotFoundError(f"Configuration file does not exist: {path}")
-    suffix = path.suffix.lower()
-    try:
-        if suffix == ".json":
-            return json.loads(path.read_text(encoding="utf-8"))
-        if suffix in {".yaml", ".yml"}:
-            return yaml.load(path.read_text(encoding="utf-8"))
-        raise ValueError(f"Unsupported configuration file format: {path.suffix or '<none>'}")
-    except json.JSONDecodeError as error:
-        log_exception(
-            "Invalid JSON configuration file",
-            error,
-            level="DEBUG",
-            context={"source": path, "line": error.lineno, "column": error.colno},
-            include_message=False,
-        )
-        raise ValueError(
-            f"Invalid JSON configuration file: {path} (line {error.lineno}, column {error.colno})"
-        ) from None
-    except YAMLError as error:
-        log_exception(
-            "Invalid YAML configuration file",
-            error,
-            level="DEBUG",
-            context={"source": path},
-            include_message=False,
-        )
-        raise ValueError(
-            f"Invalid YAML configuration file: {path}: " + exception_summary(error, include_message=False)
-        ) from None
-
-
 @trace_operation("clearml.configuration.prepare")
 def _prepared_config_file(state: _InvocationState, path: Path) -> tuple[Path, Path]:
     """Resolve once, then produce separate executable and sanitized storage inputs."""
     yaml = YAML(typ="rt")
     yaml.preserve_quotes = True
-    content = _load_config_document(path, yaml)
+    content = load_config_document(path, yaml)
     suffix = path.suffix.lower()
     plain = plain_config_document(content)
     provenance_secrets: frozenset[str] = frozenset()
     if state.config_resolver is None:
-        if _requires_config_resolver(plain):
+        if requires_config_resolver(plain):
             raise ValueError(
                 "Configuration contains unresolved values; use an execution command or "
                 "provide invocation(config_resolver=...)"
@@ -1391,17 +1229,17 @@ def _prepared_config_file(state: _InvocationState, path: Path) -> tuple[Path, Pa
             ) from None
 
     try:
-        effective = _update_yaml_values(content, resolved) if suffix != ".json" else resolved
+        effective = update_yaml_values(content, resolved) if suffix != ".json" else resolved
         execution_path = path
         if resolved != plain:
             execution_path = state.execution_config_path(path)
             executable = copy.deepcopy(effective)
-            _write_config_document(execution_path, executable, yaml)
+            write_config_document(execution_path, executable, yaml)
         sanitized_path = state.config_path(suffix)
-        sanitized = _sanitize_yaml_configuration(
-            copy.deepcopy(effective), _configuration_secrets(resolved) | provenance_secrets
+        sanitized = sanitize_yaml_configuration(
+            copy.deepcopy(effective), configuration_secrets(resolved) | provenance_secrets
         )
-        _write_config_document(sanitized_path, sanitized, yaml)
+        write_config_document(sanitized_path, sanitized, yaml)
     except Exception as error:  # noqa: BLE001 - parser/serializer details can contain credentials
         log_exception(
             "Configuration file could not be prepared",

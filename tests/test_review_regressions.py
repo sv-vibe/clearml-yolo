@@ -10,8 +10,9 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from clearml_yolo.adapters.clearml.config_documents import configuration_secrets
 from clearml_yolo.adapters.clearml.models import _anchored
-from clearml_yolo.adapters.clearml.session import configuration_secrets, sanitize_configuration
+from clearml_yolo.adapters.clearml.session import sanitize_configuration
 from clearml_yolo.adapters.integrations.native_runtime import validate_owner_environment
 from clearml_yolo.adapters.storage.filesystem import initialize_filesystem
 from clearml_yolo.adapters.yolo.ground_truth import _image_size, _parse_label_file
