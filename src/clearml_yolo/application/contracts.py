@@ -2,6 +2,7 @@
 
 # ruff: noqa: RUF001 -- Public configuration documentation is intentionally Russian.
 
+import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -494,10 +495,23 @@ def validate_dataset_format(dataset_format: str) -> None:
         raise ValueError("dataset_format must be one of: ndjson, flat, coco")
 
 
+def normalize_dataset_format(dataset_format: DatasetFormat) -> DatasetFormat:
+    """Accept historical NDJSON requests without emitting a second representation."""
+    validate_dataset_format(dataset_format)
+    if dataset_format == "ndjson":
+        warnings.warn(
+            "dataset_format=ndjson is deprecated and ignored. Remove this setting or use dataset_format=flat.",
+            FutureWarning,
+            stacklevel=2,
+        )
+        return "flat"
+    return dataset_format
+
+
 def require_ultralytics_dataset_format(dataset_format: str) -> None:
-    """Reject the COCO copy for Ultralytics training, which reads ndjson or flat only."""
+    """Reject the COCO copy for Ultralytics training, which reads native YOLO labels."""
     if dataset_format == "coco":
-        raise ValueError("Ultralytics training requires ndjson or flat dataset_format")
+        raise ValueError("Ultralytics training requires dataset_format=flat")
 
 
 def validate_test_fraction(test_fraction: float) -> None:

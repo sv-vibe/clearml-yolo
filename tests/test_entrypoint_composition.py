@@ -51,7 +51,7 @@ def test_ultralytics_dataset_store_refuses_the_coco_copy(monkeypatch: pytest.Mon
 
     monkeypatch.setattr(dataset_cache, "cached_dataset", cached)
     store = composition.build_dependencies().dataset
-    with pytest.raises(ValueError, match="Ultralytics training requires ndjson or flat dataset_format"):
+    with pytest.raises(ValueError, match="Ultralytics training requires dataset_format=flat"):
         store.cached_dataset(tmp_path / "truth.csv", tmp_path / "cache", "coco", required_splits=("val",))
     assert calls == []
     prepared = store.cached_dataset(tmp_path / "truth.csv", tmp_path / "cache", "flat", required_splits=("val",))

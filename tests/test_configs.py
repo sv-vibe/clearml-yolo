@@ -34,7 +34,7 @@ def test_native_mapping_starts_full_and_accepts_explicit_values() -> None:
 def test_csv_training_commands_expose_dataset_format_defaults(command: str) -> None:
     with initialize_config_module(config_module="hydra_zen.wrapper", version_base="1.3"):
         config = compose(config_name=command)
-    assert config.dataset_format == "ndjson"
+    assert config.dataset_format == "flat"
 
 
 def test_prediction_inherits_shared_cli_values_and_explicit_overrides() -> None:

@@ -337,3 +337,55 @@ def test_multi_chunk_content_difference_is_not_deduplicated(tmp_path: Path) -> N
     destination.write_bytes(prefix + b"a")
     result = dedup.deduplicate(tmp_path, dry_run=True)
     assert result.duplicates == 1
+
+
+@pytest.mark.usefixtures("simulated_clone")
+def test_maintenance_uses_only_admitted_images(tmp_path: Path) -> None:
+    source, destination = pair(tmp_path)
+    (tmp_path / "image.jpg").write_bytes(source.read_bytes())
+    linked = tmp_path / "alias.jpg"
+    linked.symlink_to(source)
+    metadata = tmp_path / "metadata.yaml"
+    metadata.write_bytes(source.read_bytes())
+    result = dedup.deduplicate_files(iter([source, destination, linked, metadata]))
+    assert (result.scanned, result.duplicates, result.reflinked, result.failures) == (2, 1, 1, 0)
+    assert linked.is_symlink()
+
+
+def test_maintenance_never_traverses_symlinked_directory(tmp_path: Path) -> None:
+    source, destination = pair(tmp_path)
+    alias = tmp_path / "alias"
+    alias.symlink_to(destination.parent)
+    with pytest.raises(ValueError, match="symlinks"):
+        dedup.deduplicate_files([source, alias / destination.name])
+
+
+def test_maintenance_bounds_failure_samples(tmp_path: Path) -> None:
+    result = dedup.deduplicate_files(tmp_path / f"{index}.jpg" for index in range(25))
+    assert result.failures == 25
+    assert len(result.issues) == 10
+
+
+def test_cache_restarts_hash_after_nfs_timestamp_refresh(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source, target = pair(tmp_path)
+    digest = dedup._digest
+    attempts: list[Path] = []
+
+    def refresh(file: dedup._File) -> bytes:
+        attempts.append(file.path)
+        if len(attempts) == 1:
+            os.utime(file.path, ns=(file.snapshot.st_atime_ns, file.snapshot.st_mtime_ns - 1))
+        return digest(file)
+
+    monkeypatch.setattr(dedup, "_digest", refresh)
+    result = dedup.deduplicate_files([source, target])
+    assert attempts == [source, source, target]
+    assert result.duplicates == 1
+    assert not result.failures
+
+
+@pytest.mark.parametrize("suffix", [".jp2", ".heif", ".avif"])
+def test_cache_uses_training_extensions(tmp_path: Path, suffix: str) -> None:
+    image = tmp_path / f"one{suffix}"
+    image.write_bytes(b"fixture")
+    assert dedup.deduplicate_files([image]).scanned == 1

@@ -1,6 +1,5 @@
 """Native dataset exports preserve canonical images, classes, and annotations."""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -61,19 +60,18 @@ def test_export_materializes_native_dataset_from_canonical_records(
     train_bytes = train_source.read_bytes()
     val_bytes = val_source.read_bytes()
 
-    data_yaml = export_dataset(records, directory, dataset_format)
+    if dataset_format == "ndjson":
+        with pytest.warns(FutureWarning, match=r"dataset_format=ndjson.*dataset_format=flat"):
+            data_yaml = export_dataset(records, directory, dataset_format)
+    else:
+        data_yaml = export_dataset(records, directory, dataset_format)
 
     assert data_yaml == directory / "data.yaml"
-    if dataset_format == "ndjson":
-        train_image = directory / "images/train/Train.PNG"
-        val_image = directory / "images/val/validation.JPEG"
-        train_label = directory / "labels/train/Train.txt"
-        val_label = directory / "labels/val/validation.txt"
-    else:
-        train_image = directory / "images/train/00000001.png"
-        val_image = directory / "images/val/00000002.jpeg"
-        train_label = directory / "labels/train/00000001.txt"
-        val_label = directory / "labels/val/00000002.txt"
+    train_image = directory / "images/train/Train.PNG"
+    val_image = directory / "images/val/validation.JPEG"
+    train_label = directory / "labels/train/Train.txt"
+    val_label = directory / "labels/val/validation.txt"
+    assert not (directory / "dataset.ndjson").exists()
     assert train_image.read_bytes() == train_bytes
     assert val_image.read_bytes() == val_bytes
     assert not train_image.is_symlink()
@@ -102,83 +100,12 @@ def test_export_materializes_native_dataset_from_canonical_records(
     assert train_image.read_bytes() == train_bytes
 
 
-def test_ndjson_is_durable_manifest_consumed_into_native_layout(tmp_path: Path) -> None:
-    """Catch remote URLs, absolute generated references, or NDJSON precision loss."""
-    records, train_source, _ = _records(tmp_path)
-    directory = tmp_path / "prepared"
-    directory.mkdir()
-
-    export_dataset(records, directory, "ndjson")
-
-    manifest = directory / "dataset.ndjson"
-    raw_lines = manifest.read_text().splitlines()
-    parsed = [json.loads(line) for line in raw_lines]
-    assert parsed[0] == {
-        "type": "dataset",
-        "task": "detect",
-        "path": ".",
-        "class_names": {"0": "alpha", "1": "zeta"},
-    }
-    assert parsed[1] == {
-        "type": "image",
-        "file": "Train.PNG",
-        "split": "train",
-        "width": 10,
-        "height": 10,
-        "original_image_name": "Train.PNG",
-        "original_image_path": str(train_source),
-        "annotations": {"boxes": [[1, 0.1, 0.2, 0.2, 0.4]]},
-    }
-    assert parsed[2]["file"] == "validation.JPEG"
-    assert parsed[2]["annotations"] == {"boxes": []}
-    assert all("url" not in record for record in parsed[1:])
-    assert "0.10000000000000001" in raw_lines[1]
-    assert "0.40000000000000002" in raw_lines[1]
-
-
-def test_flat_export_does_not_write_ndjson(tmp_path: Path) -> None:
-    """Catch accidentally routing the flat representation through an NDJSON artifact."""
-    records, _, _ = _records(tmp_path)
-    directory = tmp_path / "prepared"
-    directory.mkdir()
-
-    export_dataset(records, directory, "flat")
-
-    assert not (directory / "dataset.ndjson").exists()
-
-
-def test_ndjson_native_conversion_reads_local_images_without_network(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import asyncio
-
-    import aiohttp
-    from ultralytics.data.converter import convert_ndjson_to_yolo
-
-    records, _, _ = _records(tmp_path)
-    directory = tmp_path / "prepared"
-    export_dataset(records, directory, "ndjson")
-    monkeypatch.setattr(
-        aiohttp.ClientSession,
-        "get",
-        lambda *args, **kwargs: pytest.fail("local NDJSON must not fetch an HTTP image"),
-    )
-    data = asyncio.run(convert_ndjson_to_yolo(directory / "dataset.ndjson", output_path=directory / "native"))
-    checked = check_det_dataset(str(data))
-    assert checked["names"] == {0: "alpha", 1: "zeta"}
-    for split in ("train", "val"):
-        images = list(Path(checked[split]).iterdir())
-        assert len(images) == 1
-        label = images[0].parents[2] / "labels" / split / images[0].with_suffix(".txt").name
-        assert bool(label.read_text().strip()) is (split == "train")
-
-
-def test_flat_same_stem_images_and_pixel_coordinates_survive_export(tmp_path: Path) -> None:
-    """Numbered flat files keep distinct labels and fractional pixel corners."""
+def test_flat_original_names_and_pixel_coordinates_survive_export(tmp_path: Path) -> None:
+    """Flat files keep distinct labels and fractional pixel corners."""
     images = []
     cases: tuple[tuple[str, Split], ...] = (("png", "train"), ("jpg", "train"), ("jpeg", "val"))
     for suffix, split in cases:
-        path = tmp_path / f"same.{suffix}"
+        path = tmp_path / f"camera.{suffix}.{suffix}"
         Image.new("RGB", (641, 479)).save(path)
         images.append(
             ImageRecord(
@@ -218,8 +145,8 @@ def test_flat_same_stem_images_and_pixel_coordinates_survive_export(tmp_path: Pa
             assert corners == pytest.approx((1.125, 3.75, 639.625, 478.25), abs=0.01)
 
 
-def test_ndjson_rejects_same_split_label_stem_collisions_before_copy(tmp_path: Path) -> None:
-    """Original NDJSON basenames cannot overwrite one shared YOLO label file."""
+def test_flat_rejects_same_split_label_stem_collisions_before_copy(tmp_path: Path) -> None:
+    """Original image basenames cannot overwrite one shared YOLO label file."""
     first = _image(tmp_path / "same.JPG", (1, 2, 3))
     second = _image(tmp_path / "same.PNG", (4, 5, 6))
     val = _image(tmp_path / "val.PNG", (7, 8, 9))
@@ -259,7 +186,7 @@ def test_ndjson_rejects_same_split_label_stem_collisions_before_copy(tmp_path: P
     directory = tmp_path / "prepared"
 
     with pytest.raises(ValueError, match=r"label stem.*same"):
-        export_dataset(records, directory, "ndjson")
+        export_dataset(records, directory, "flat")
 
     assert not (directory / "images").exists()
 
@@ -306,7 +233,7 @@ def test_dataset_yaml_text_keeps_non_string_names_and_documents_without_names() 
     assert yaml.safe_load(dataset_yaml_text({"path": "/data/prepared", "nc": 2})) == {"path": "/data/prepared", "nc": 2}
 
 
-@pytest.mark.parametrize("dataset_format", ["ndjson", "flat", "coco"])
+@pytest.mark.parametrize("dataset_format", ["flat", "coco"])
 def test_exported_data_yaml_double_quotes_names_a_yaml_1_2_reader_would_take_for_numbers(
     tmp_path: Path, dataset_format: DatasetFormat
 ) -> None:

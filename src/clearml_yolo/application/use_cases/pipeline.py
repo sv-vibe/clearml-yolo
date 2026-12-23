@@ -15,6 +15,7 @@ from clearml_yolo.application.contracts import (
     PairedDashboards,
     ReportResult,
     ResolvedGroundTruth,
+    normalize_dataset_format,
 )
 from clearml_yolo.application.ground_truth import resolve_ground_truth
 from clearml_yolo.application.ports import (
@@ -346,7 +347,7 @@ def run_pipeline(
     clearml: ClearMLConfig,
     ground_truth: GroundTruthInput,
     splits: list[str] | None = None,
-    dataset_format: DatasetFormat = "ndjson",
+    dataset_format: DatasetFormat = "flat",
     dataset_cache_dir: str | Path | None = None,
     run_id: str | None = None,
     run_dir: str | Path | None = None,
@@ -362,6 +363,7 @@ def run_pipeline(
     deps: WorkflowDependencies,
 ) -> dict[str, Any]:
     """Pass real producer outputs to consumers and preserve files on any failure."""
+    dataset_format = normalize_dataset_format(dataset_format)
     with deps.resources.trace_operation("workflow.pipeline"):
         task = deps.tracking.init_task(clearml, stage="pipeline")
         resolved_truth = resolve_ground_truth(ground_truth, task=task, deps=deps)

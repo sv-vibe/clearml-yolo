@@ -21,7 +21,7 @@ from clearml_yolo.adapters.storage.filesystem import write_path
 from clearml_yolo.application.contracts import (
     PreparedDataset as PreparedDataset,  # noqa: PLC0414 - typed adapter interface
 )
-from clearml_yolo.application.contracts import validate_dataset_format
+from clearml_yolo.application.contracts import normalize_dataset_format
 from clearml_yolo.core.datasets import ValidatedDataset, csv_dataset_policy
 
 
@@ -85,14 +85,15 @@ def _preparation_record(
 def prepare_dataset(
     source: str | Path,
     directory: Path,
-    dataset_format: DatasetFormat = "ndjson",
+    dataset_format: DatasetFormat = "flat",
     required_splits: tuple[str, ...] = ("train", "val"),
     *,
     source_bytes: bytes | None = None,
     captured: DatasetInput | None = None,
+    parent: dict[str, Path] | None = None,
 ) -> PreparedDataset:
     """Reserve fresh output, clean once, and export the requested native representation."""
-    validate_dataset_format(dataset_format)
+    dataset_format = normalize_dataset_format(dataset_format)
     directory = write_path(directory).absolute()
     # Exclusive reservation rejects stale files and symlinks instead of reusing another run.
     directory.mkdir(parents=True, exist_ok=False)
@@ -107,7 +108,7 @@ def prepare_dataset(
     manifest = directory / "preparation.json"
     metadata = _preparation_record(records, directory, dataset_format)
     write_path(manifest).write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    data = export_dataset(records, directory, dataset_format)
+    data = export_dataset(records, directory, dataset_format, parent=parent)
     labels = directory / "labels.zip"
     with (
         trace_operation("storage.dataset.labels.archive", context={"path": str(labels)}),
@@ -121,8 +122,6 @@ def prepare_dataset(
         for label in sorted(annotation_files):
             archive.write(label, label.relative_to(directory).as_posix())
     artifacts = [ground_truth, manifest, data, labels]
-    if dataset_format == "ndjson":
-        artifacts.append(directory / "dataset.ndjson")
     logger.info("Prepared {} dataset at {}", dataset_format, directory)
     return PreparedDataset(
         data=data,

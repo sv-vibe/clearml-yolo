@@ -283,7 +283,6 @@ def test_cache_hits_ignore_image_contents_and_mtime_until_explicit_invalidation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import os
-    import shutil
 
     import clearml_yolo.adapters.storage.dataset_cache as cache
 
@@ -305,7 +304,10 @@ def test_cache_hits_ignore_image_contents_and_mtime_until_explicit_invalidation(
 
     monkeypatch.setattr(Path, "read_bytes", read_without_source_image)
     monkeypatch.setattr(cache, "prepare_dataset", lambda *_a, **_kw: pytest.fail("cache miss"))
-    monkeypatch.setattr(shutil, "copyfile", lambda *_a, **_kw: pytest.fail("copied source image"))
+    monkeypatch.setattr(
+        "clearml_yolo.adapters.storage.dataset_export.clone_or_copy",
+        lambda *_a, **_kw: pytest.fail("copied source image"),
+    )
     monkeypatch.setattr(Image, "open", lambda *_a, **_kw: pytest.fail("decoded source image"))
     with cache.cached_dataset(source, tmp_path / "cache") as cached:
         assert cached.data.parent == root

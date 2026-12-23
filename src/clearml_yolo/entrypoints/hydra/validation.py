@@ -33,6 +33,7 @@ from clearml_yolo.application.comparison_policy import comparison_inference
 from clearml_yolo.application.contracts import (
     ClearMLConfig,
     ModelRef,
+    normalize_dataset_format,
     require_specified_candidate,
     require_ultralytics_dataset_format,
     validate_dataset_format,
@@ -163,6 +164,8 @@ def validate_model_recipe(config: DictConfig, *, training: bool) -> None:
             config.dataset_format = _detector_dataset_format(config, model)
     elif training and "dataset_format" in config:
         require_ultralytics_dataset_format(config.dataset_format)
+        if config.dataset_format == "ndjson":
+            config.dataset_format = normalize_dataset_format(config.dataset_format)
     prepare_transforms(config)
     _validate_export(config, model)
 

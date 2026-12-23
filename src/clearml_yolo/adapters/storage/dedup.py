@@ -20,7 +20,7 @@ import stat
 import sys
 import tempfile
 from collections import defaultdict
-from collections.abc import Generator, Iterator
+from collections.abc import Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from io import BufferedReader
@@ -28,13 +28,13 @@ from pathlib import Path
 
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.filesystem import write_path
+from clearml_yolo.adapters.storage.reflink import ReflinkUnsupportedError
+from clearml_yolo.adapters.storage.reflink import clone_file as _clone
 
 IMAGE_EXTENSIONS = frozenset(
     {".bmp", ".dng", ".jpeg", ".jpg", ".mpo", ".png", ".tif", ".tiff", ".webp", ".pfm", ".heic"}
 )
 _CHUNK_SIZE = 1024 * 1024
-_FICLONE = 0x40049409
-_UNSUPPORTED_ERRNOS = {errno.EOPNOTSUPP, errno.ENOTTY, errno.EXDEV, errno.EINVAL, errno.ENOSYS}
 
 
 @dataclass
@@ -47,16 +47,17 @@ class DedupResult:
     skipped: int = 0
     failures: int = 0
     issues: list[str] = field(default_factory=list)
+    issue_limit: int | None = None
+
+    def issue(self, message: str) -> None:
+        if self.issue_limit is None or len(self.issues) < self.issue_limit:
+            self.issues.append(message)
 
 
 @dataclass(frozen=True)
 class _File:
     path: Path
     snapshot: os.stat_result
-
-
-class _UnsupportedError(OSError):
-    """The required reflink operation is unavailable; never fall back to copying."""
 
 
 def _identity(snapshot: os.stat_result) -> tuple[int, ...]:
@@ -114,7 +115,7 @@ def _scan(directory: Path, result: DedupResult) -> list[_File]:
 
 def _failure(result: DedupResult, path: Path, error: OSError) -> None:
     result.failures += 1
-    result.issues.append(f"Failed {path}: {error}")
+    result.issue(f"Failed {path}: {error}")
 
 
 def _digest(file: _File) -> bytes:
@@ -122,6 +123,20 @@ def _digest(file: _File) -> bytes:
         digest = hashlib.file_digest(stream, "sha256")
         _check(file, os.fstat(stream.fileno()))
     return digest.digest()
+
+
+def _candidate_digest(file: _File, *, retry: bool) -> tuple[_File, bytes]:
+    """The first NFS read after CLONE can refresh timestamps. Restart the entire check once."""
+    try:
+        return file, _digest(file)
+    except OSError as error:
+        if not retry or error.errno != errno.EBUSY:
+            raise
+        current = file.path.lstat()
+        if not os.path.samestat(current, file.snapshot) or current.st_size != file.snapshot.st_size:
+            raise
+        refreshed = _File(file.path, current)
+        return refreshed, _digest(refreshed)
 
 
 def _equal(source: _File, destination: _File) -> bool:
@@ -135,17 +150,17 @@ def _equal(source: _File, destination: _File) -> bool:
                 return chunk == other
 
 
-def _candidates(files: list[_File], result: DedupResult) -> Iterator[tuple[_File, _File]]:
-    groups: dict[tuple[str, int], list[_File]] = defaultdict(list)
+def _candidates(files: Iterable[_File], result: DedupResult, *, same_device: bool) -> Iterator[tuple[_File, _File]]:
+    groups: dict[tuple[str, int, int | None], list[_File]] = defaultdict(list)
     for file in files:
-        groups[file.path.name, file.snapshot.st_size].append(file)
+        groups[file.path.name, file.snapshot.st_size, file.snapshot.st_dev if same_device else None].append(file)
     for group in groups.values():
         if len(group) == 1:
             continue
         by_digest: dict[bytes, list[_File]] = defaultdict(list)
-        for file in group:
+        for candidate in group:
             try:
-                digest = _digest(file)
+                file, digest = _candidate_digest(candidate, retry=same_device)
                 sources = sorted(
                     by_digest[digest],
                     key=lambda source: source.snapshot.st_dev != file.snapshot.st_dev,
@@ -160,20 +175,7 @@ def _candidates(files: list[_File], result: DedupResult) -> Iterator[tuple[_File
                 else:
                     by_digest[digest].append(file)
             except OSError as error:
-                _failure(result, file.path, error)
-
-
-def _clone(source_fd: int, destination_fd: int) -> None:
-    if sys.platform != "linux":
-        raise _UnsupportedError(errno.ENOSYS, "reflinks require Linux FICLONE")
-    import fcntl
-
-    try:
-        fcntl.ioctl(destination_fd, _FICLONE, source_fd)
-    except OSError as error:
-        if error.errno in _UNSUPPORTED_ERRNOS:
-            raise _UnsupportedError(error.errno, "filesystem does not support FICLONE") from error
-        raise
+                _failure(result, candidate.path, error)
 
 
 def _metadata(destination: _File, original_fd: int, temporary_fd: int) -> None:
@@ -204,7 +206,7 @@ def _verify_clone(source_fd: int, temporary_fd: int) -> None:
 
 def _replace(source: _File, destination: _File) -> None:
     if sys.platform != "linux":
-        raise _UnsupportedError(errno.ENOSYS, "reflinks require Linux FICLONE")
+        raise ReflinkUnsupportedError(errno.ENOSYS, "reflinks require Linux FICLONE")
     with _open(source) as source_stream, _open(destination) as destination_stream:
         temporary_fd, temporary_name = tempfile.mkstemp(prefix=".cy-dedup-", dir=destination.path.parent)
         temporary = Path(temporary_name)
@@ -245,20 +247,51 @@ def deduplicate(directory: Path, *, dry_run: bool = False) -> DedupResult:
     """
     _validate_root(directory, dry_run=dry_run)
     result = DedupResult()
-    for source, destination in _candidates(_scan(directory, result), result):
+    return _deduplicate(_scan(directory, result), result, dry_run=dry_run, same_device=False)
+
+
+def _images(paths: Iterable[Path], result: DedupResult) -> Iterator[_File]:
+    from detection_dataset_contract.training import NATIVE_IMAGE_EXTENSIONS
+
+    checked: set[Path] = set()
+    for path in paths:
+        if path.suffix[1:].lower() not in NATIVE_IMAGE_EXTENSIONS:
+            continue
+        try:
+            if path.parent not in checked:
+                if write_path(path.parent).resolve() != path.parent.absolute():
+                    raise ValueError(f"Image directory must not traverse symlinks: {path.parent}")
+                checked.add(path.parent)
+            snapshot = path.lstat()
+        except OSError as error:
+            _failure(result, path, error)
+            continue
+        if stat.S_ISREG(snapshot.st_mode):
+            result.scanned += 1
+            yield _File(path, snapshot)
+
+
+def deduplicate_files(paths: Iterable[Path]) -> DedupResult:
+    """Process only images admitted by the cache owner, avoiding cross-device reads."""
+    result = DedupResult(issue_limit=10)
+    return _deduplicate(_images(paths, result), result, dry_run=False, same_device=True)
+
+
+def _deduplicate(files: Iterable[_File], result: DedupResult, *, dry_run: bool, same_device: bool) -> DedupResult:
+    for source, destination in _candidates(files, result, same_device=same_device):
         result.duplicates += 1
         if destination.snapshot.st_nlink > 1:
             result.skipped += 1
-            result.issues.append(f"Skipped existing hardlink: {destination.path}")
+            result.issue(f"Skipped existing hardlink: {destination.path}")
         elif source.snapshot.st_dev != destination.snapshot.st_dev:
             result.skipped += 1
-            result.issues.append(f"Skipped cross-device duplicate: {destination.path}")
+            result.issue(f"Skipped cross-device duplicate: {destination.path}")
         elif not dry_run:
             try:
                 _replace(source, destination)
-            except _UnsupportedError as error:
+            except ReflinkUnsupportedError as error:
                 result.skipped += 1
-                result.issues.append(f"Skipped unsupported reflink {destination.path}: {error}")
+                result.issue(f"Skipped unsupported reflink {destination.path}: {error}")
             except OSError as error:
                 _failure(result, destination.path, error)
             else:

@@ -79,7 +79,7 @@ class _DatasetStore:
     def cached_dataset(
         ground_truth: GroundTruthSource,
         cache_dir: str | Path | None = None,
-        dataset_format: DatasetFormat = "ndjson",
+        dataset_format: DatasetFormat = "flat",
         required_splits: tuple[str, ...] = ("train", "val"),
     ) -> AbstractContextManager[PreparedDataset]:
         require_ultralytics_dataset_format(dataset_format)
@@ -92,7 +92,7 @@ class _DetectorDatasetStore(_DatasetStore):
     def cached_dataset(
         ground_truth: GroundTruthSource,
         cache_dir: str | Path | None = None,
-        dataset_format: DatasetFormat = "ndjson",
+        dataset_format: DatasetFormat = "flat",
         required_splits: tuple[str, ...] = ("train", "val"),
     ) -> AbstractContextManager[PreparedDataset]:
         # Native adapters own their COCO representation, including callers that

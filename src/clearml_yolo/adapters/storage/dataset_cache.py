@@ -24,30 +24,23 @@ from uuid import uuid4
 import yaml
 from detection_dataset_contract.columns import SPLITS
 from filelock import FileLock, SoftFileLock
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from clearml_yolo.adapters.observability.diagnostics import log_exception
 from clearml_yolo.adapters.observability.tracing import trace_operation
+from clearml_yolo.adapters.storage.cache_maintenance import CURRENT_PREPARATION_VERSION, CacheCompletion, maintain_cache
+from clearml_yolo.adapters.storage.cache_versions import parent_images, record_version
 from clearml_yolo.adapters.storage.dataset import PreparedDataset, prepare_dataset
 from clearml_yolo.adapters.storage.dataset_export import DatasetFormat, dataset_yaml_text
 from clearml_yolo.adapters.storage.dataset_records import DatasetInput, read_training_input
 from clearml_yolo.adapters.storage.filesystem import cy_home, write_path
+from clearml_yolo.application.contracts import normalize_dataset_format
 from clearml_yolo.core.datasets import CapturedGroundTruth, GroundTruthSource
 
-PREPARATION_VERSION = 3
+PREPARATION_VERSION = CURRENT_PREPARATION_VERSION
 _COMPLETION_FILE = "completion.json"
 _SUPPORTED_SPLITS = frozenset(SPLITS)
 _RESERVED_LABEL = "background"
-
-
-class _Completion(BaseModel):
-    preparation_version: int
-    identity: str
-    input_sha256: str
-    dataset_format: DatasetFormat
-    split_counts: dict[str, int]
-    required_files: list[str]
-    artifacts: list[str]
 
 
 def dataset_cache_root(cache_dir: str | Path | None) -> Path:
@@ -101,9 +94,9 @@ def _read_completion(
     identity: str,
     input_sha256: str,
     dataset_format: DatasetFormat,
-) -> _Completion | None:
+) -> CacheCompletion | None:
     try:
-        completion = _Completion.model_validate_json((entry / _COMPLETION_FILE).read_text(encoding="utf-8"))
+        completion = CacheCompletion.model_validate_json((entry / _COMPLETION_FILE).read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
     except (OSError, UnicodeDecodeError, ValidationError, ValueError) as error:
@@ -255,9 +248,7 @@ def _load_completed(
         "labels.zip",
         _COMPLETION_FILE,
     }
-    if dataset_format == "ndjson":
-        minimum.add("dataset.ndjson")
-    elif dataset_format == "coco":
+    if dataset_format == "coco":
         minimum.update(f"{split}/_annotations.coco.json" for split in ("train", "valid", "test"))
     if required_paths is None or not minimum.issubset(completion.required_files):
         return None
@@ -351,14 +342,17 @@ def _publish_entry(
     input_sha256: str,
     dataset_format: DatasetFormat,
     required_splits: tuple[str, ...],
+    parent_id: str | None,
 ) -> None:
-    prepared = prepare_dataset(
-        source,
-        staging,
-        dataset_format,
-        required_splits=required_splits,
-        captured=captured,
-    )
+    with parent_images(entry.parent, parent_id, dataset_format) as parent:
+        prepared = prepare_dataset(
+            source,
+            staging,
+            dataset_format,
+            required_splits=required_splits,
+            captured=captured,
+            parent=parent,
+        )
     manifest = _rewrite_final_paths(staging, entry)
     if not isinstance(manifest.get("splits"), dict):
         raise TypeError("Prepared dataset manifest has no split counts")
@@ -366,7 +360,7 @@ def _publish_entry(
     artifact_names = [path.relative_to(staging).as_posix() for path in prepared.artifacts]
     required_files = sorted(path.relative_to(staging).as_posix() for path in staging.rglob("*") if path.is_file())
     required_files.append(_COMPLETION_FILE)
-    completion = _Completion(
+    completion = CacheCompletion(
         preparation_version=PREPARATION_VERSION,
         identity=identity,
         input_sha256=input_sha256,
@@ -383,12 +377,11 @@ def _publish_entry(
 def cached_dataset(
     source: GroundTruthSource,
     cache_dir: str | Path | None = None,
-    dataset_format: DatasetFormat = "ndjson",
+    dataset_format: DatasetFormat = "flat",
     required_splits: tuple[str, ...] = ("train", "val"),
 ) -> Generator[PreparedDataset, None, None]:
     """Yield one reusable prepared dataset while holding its native-consumer lock."""
-    if dataset_format not in {"ndjson", "flat", "coco"}:
-        raise ValueError("dataset_format must be one of: ndjson, flat, coco")
+    dataset_format = normalize_dataset_format(dataset_format)
     unsupported_splits = sorted(set(required_splits) - _SUPPORTED_SPLITS)
     if unsupported_splits:
         raise ValueError(
@@ -443,6 +436,7 @@ def cached_dataset(
                             captured,
                             staging / "dataset",
                             entry,
+                            parent_id=source.managed_parent_id if isinstance(source, CapturedGroundTruth) else None,
                             identity=identity,
                             input_sha256=input_sha256,
                             dataset_format=dataset_format,
@@ -462,4 +456,7 @@ def cached_dataset(
                         raise RuntimeError(
                             f"Prepared dataset cache entry failed validation and has been preserved: {entry}"
                         )
+            if isinstance(source, CapturedGroundTruth) and source.managed_dataset_id:
+                record_version(root, source.managed_dataset_id, dataset_format, identity)
             yield prepared
+    maintain_cache(root)
