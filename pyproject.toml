@@ -280,13 +280,16 @@ markers = [
 
 [tool.coverage.run]
 branch = true
+# Guardians, training workers and probes run in their own processes.
+patch = ["subprocess"]
+parallel = true
 source = ["clearml_yolo", "cy_queue"]
 data_file = ".tmp/coverage/.coverage"
 
 [tool.coverage.report]
 show_missing = true
 precision = 2
-fail_under = 84.12
+fail_under = 87
 
 [tool.deptry]
 package_module_name_map = { "tensorrt-cu13" = ["tensorrt"] }
