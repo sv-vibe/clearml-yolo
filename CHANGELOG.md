@@ -1,6 +1,21 @@
 # CHANGELOG
 
 
+## v0.61.1 (2026-12-23)
+
+### Bug Fixes
+
+- Drop the install command pin that selects an outdated release
+  ([#322](https://github.com/sv-vibe/clearml-yolo/pull/322),
+  [`262dda1`](https://github.com/sv-vibe/clearml-yolo/commit/262dda1304b17c560fc313b3cbe7949f396ffc16))
+
+### Documentation
+
+- Add English, Russian and Latvian user guides
+  ([#321](https://github.com/sv-vibe/clearml-yolo/pull/321),
+  [`8acea3a`](https://github.com/sv-vibe/clearml-yolo/commit/8acea3a4029476d3ee3a627b6358ac9bf376fe01))
+
+
 ## v0.61.0 (2026-12-19)
 
 ### Features
