@@ -23,6 +23,7 @@ Each Hydra command runs in a ClearML task. The `cy`, `cy-predict` and `cy-metric
 | [`cy-init-config`](docs/commands/cy-init-config.md) | Create a local configuration tree |
 | [`cy-dedup`](docs/commands/cy-dedup.md) | Deduplicate cached files |
 | [`cy-download-weights`](docs/commands/cy-download-weights.md) | Download weights and model source code in advance |
+| [`cy-benchmark`](docs/commands/cy-benchmark.md) | Benchmark YOLO inference speed and accuracy on one GPU |
 | [`cy-batch-estimate`](docs/commands/cy-batch-estimate.md) | Estimate batch size on a GPU |
 | [`cy-docs`](docs/commands/cy-docs.md) | Locate the installed manual and print a reference for `AGENTS.md` |
 

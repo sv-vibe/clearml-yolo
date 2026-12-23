@@ -81,6 +81,7 @@ cy-export = "clearml_yolo.entrypoints.export:main"
 cy-init-config = "clearml_yolo.entrypoints.config_tree:main"
 cy-dedup = "clearml_yolo.entrypoints.dedup:main"
 cy-download-weights = "clearml_yolo.entrypoints.download_weights:main"
+cy-benchmark = "clearml_yolo.entrypoints.benchmark:main"
 cy-batch-estimate = "clearml_yolo.entrypoints.batch_estimate:main"
 cy-docs = "clearml_yolo.entrypoints.docs:main"
 

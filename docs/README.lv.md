@@ -22,6 +22,7 @@ CY komandrindas saskarnē ir 15 komandas. Terminu skaidrojumus skatiet [vārdnī
 | [`cy-init-config`](commands/cy-init-config.lv.md) | Izveidojiet rediģējamus YAML failus komandai un modelim. |
 | [`cy-dedup`](commands/cy-dedup.lv.md) | Aizstājiet attēlu dublikātus kešatmiņā ar reflink kloniem. |
 | [`cy-download-weights`](commands/cy-download-weights.lv.md) | Iepriekš sagatavojiet svarus un modeļa pirmkodu resursdatorā. |
+| [`cy-benchmark`](commands/cy-benchmark.lv.md) | YOLO inferenču ātruma un precizitātes salīdzināšana vienā GPU |
 | [`cy-batch-estimate`](commands/cy-batch-estimate.lv.md) | Nosakiet lielāko datu paketi, kas ietilpst GPU atmiņā, un aizpildiet pakešu lieluma tabulu. |
 | [`cy-docs`](commands/cy-docs.lv.md) | Atrodiet instalēto rokasgrāmatu un pievienojiet atsauci uz to projekta failā `AGENTS.md`. |
 

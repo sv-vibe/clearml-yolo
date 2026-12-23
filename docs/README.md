@@ -22,6 +22,7 @@ Use the 15 commands below to run CY from the command line. See the [glossary](..
 | [`cy-init-config`](commands/cy-init-config.md) | Create editable YAML files for a command and model. |
 | [`cy-dedup`](commands/cy-dedup.md) | Replace duplicate cached images with reflink clones. |
 | [`cy-download-weights`](commands/cy-download-weights.md) | Prepare weights and model source files on the host in advance. |
+| [`cy-benchmark`](commands/cy-benchmark.md) | Benchmark YOLO inference speed and accuracy on one GPU |
 | [`cy-batch-estimate`](commands/cy-batch-estimate.md) | Measure the largest batch that fits on a GPU and populate the batch size table. |
 | [`cy-docs`](commands/cy-docs.md) | Find the installed manual and reference it in the project's `AGENTS.md`. |
 

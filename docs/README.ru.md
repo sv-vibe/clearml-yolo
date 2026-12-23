@@ -21,6 +21,7 @@
 | [`cy-init-config`](commands/cy-init-config.ru.md) | Как создать редактируемое дерево YAML для команды и модели |
 | [`cy-dedup`](commands/cy-dedup.ru.md) | Как заменить одинаковые изображения в кэше (cache) на reflink-клоны ([reflink clone](../GLOSSARY.ru.md)) |
 | [`cy-download-weights`](commands/cy-download-weights.ru.md) | Как заранее подготовить веса и исходники моделей на хосте |
+| [`cy-benchmark`](commands/cy-benchmark.ru.md) | Сравнение скорости и точности инференса YOLO на одной GPU |
 | [`cy-batch-estimate`](commands/cy-batch-estimate.ru.md) | Как измерить наибольший batch size на GPU и заполнить таблицу batch size ([batch size table](../GLOSSARY.ru.md)) |
 | [`cy-docs`](commands/cy-docs.ru.md) | Где лежит документация установленной версии и как указать на неё ИИ-агенту (coding agent) в `AGENTS.md` проекта |
 

@@ -108,6 +108,76 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
             },
         ),
     ),
+    "cy-benchmark": (
+        _HELP,
+        OptionDeclaration(
+            ("--weights",),
+            {"type": Path, "nargs": "+", "required": True, "help": "local YOLO detection checkpoints (.pt)"},
+        ),
+        OptionDeclaration(("--data",), {"type": Path, "required": True, "help": "local YOLO dataset YAML"}),
+        OptionDeclaration(
+            ("--output",), {"type": Path, "default": Path("benchmarks/run"), "help": "new directory under CY_HOME"}
+        ),
+        OptionDeclaration(
+            ("--modes",),
+            {
+                "nargs": "+",
+                "choices": ("fp32", "tf32", "fp16", "int8"),
+                "default": ("fp32", "tf32", "fp16", "int8"),
+                "help": "TensorRT modes (default: all)",
+            },
+        ),
+        OptionDeclaration(
+            ("--batches",), {"type": integer_list, "help": "comma-separated sizes instead of the automatic grid"}
+        ),
+        OptionDeclaration(
+            ("--device",), {"type": int, "default": 0, "help": "visible CUDA index (default: %(default)s)"}
+        ),
+        OptionDeclaration(
+            ("--width",), {"type": positive_int, "default": 960, "help": "canvas width (default: %(default)s)"}
+        ),
+        OptionDeclaration(
+            ("--height",), {"type": positive_int, "default": 608, "help": "canvas height (default: %(default)s)"}
+        ),
+        OptionDeclaration(
+            ("--quality-limit",),
+            {"type": positive_int, "default": 256, "help": "maximum labeled images (default: %(default)s)"},
+        ),
+        OptionDeclaration(
+            ("--calibration-limit",),
+            {"type": positive_int, "default": 128, "help": "maximum INT8 calibration images (default: %(default)s)"},
+        ),
+        OptionDeclaration(
+            ("--quality-split",), {"type": str, "default": "val", "help": "evaluation split (default: %(default)s)"}
+        ),
+        OptionDeclaration(
+            ("--calibration-split",), {"type": str, "default": "train", "help": "INT8 split (default: %(default)s)"}
+        ),
+        OptionDeclaration(("--seed",), {"type": int, "default": 42, "help": "sample seed (default: %(default)s)"}),
+        OptionDeclaration(
+            ("--max-batch",), {"type": positive_int, "default": 1024, "help": "batch ceiling (default: %(default)s)"}
+        ),
+        OptionDeclaration(
+            ("--optimum",),
+            {"type": positive_int, "default": 16, "help": "preferred TensorRT batch (default: %(default)s)"},
+        ),
+        OptionDeclaration(
+            ("--warmup",),
+            {"type": positive_int, "default": 3, "help": "warmup passes per batch (default: %(default)s)"},
+        ),
+        OptionDeclaration(
+            ("--iterations",),
+            {"type": positive_int, "default": 15, "help": "timed passes per batch (default: %(default)s)"},
+        ),
+        OptionDeclaration(
+            ("--reserve-mib",),
+            {"type": positive_int, "default": 1024, "help": "VRAM to leave free (default: %(default)s)"},
+        ),
+        OptionDeclaration(
+            ("--workspace-mib",),
+            {"type": positive_int, "default": 24576, "help": "builder workspace ceiling (default: %(default)s)"},
+        ),
+    ),
     "cy-batch-estimate": (
         _HELP,
         OptionDeclaration(
@@ -195,6 +265,7 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
 COMMAND_DESCRIPTIONS: dict[str, str] = {
     "cy-init-config": "CLI: initialize a directory with editable example configurations.",
     "cy-dedup": "Reflink identical, same-named cache images without starting application services.",
+    "cy-benchmark": "Measure YOLO inference throughput and accuracy against PyTorch.",
     "cy-batch-estimate": ("Measure single-GPU training capacity and extrapolate selected allocations."),
     "cy-download-weights": ("Prepare supported named model weights in their native discovery caches."),
     "cy-docs": "Print where the documentation installed with this version is.",
@@ -203,6 +274,7 @@ COMMAND_DESCRIPTIONS: dict[str, str] = {
 _PROGRAMS: dict[str, str | None] = {
     "cy-init-config": None,
     "cy-dedup": None,
+    "cy-benchmark": "cy-benchmark",
     "cy-batch-estimate": "cy-batch-estimate",
     "cy-download-weights": "cy-download-weights",
     "cy-docs": "cy-docs",

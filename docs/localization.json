@@ -3,6 +3,7 @@
   "README.md",
   "docs/README.md",
   "docs/commands/cy-batch-estimate.md",
+  "docs/commands/cy-benchmark.md",
   "docs/commands/cy-compare.md",
   "docs/commands/cy-dedup.md",
   "docs/commands/cy-docs.md",

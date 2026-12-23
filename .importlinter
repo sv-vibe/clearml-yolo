@@ -55,6 +55,7 @@ layers =
 name = Every command entrypoint stands alone
 type = independence
 modules =
+    clearml_yolo.entrypoints.benchmark
     clearml_yolo.entrypoints.batch_estimate
     clearml_yolo.entrypoints.compare
     clearml_yolo.entrypoints.config_tree
@@ -95,6 +96,15 @@ ignore_imports =
     clearml_yolo.adapters.integrations.native_runtime -> ultralytics
     clearml_yolo.adapters.integrations.native_trainer -> ultralytics
     clearml_yolo.adapters.integrations.training -> ultralytics
+    clearml_yolo.adapters.yolo.benchmark_build -> torch
+    clearml_yolo.adapters.yolo.benchmark_build -> ultralytics
+    clearml_yolo.adapters.yolo.benchmark_build -> tensorrt
+    clearml_yolo.adapters.yolo.benchmark_build -> onnx
+    clearml_yolo.adapters.yolo.benchmark_data -> torch
+    clearml_yolo.adapters.yolo.benchmark_data -> ultralytics
+    clearml_yolo.adapters.yolo.benchmark -> torch
+    clearml_yolo.adapters.yolo.benchmark -> ultralytics
+    clearml_yolo.adapters.yolo.benchmark -> tensorrt
     clearml_yolo.adapters.yolo.assets -> ultralytics
     clearml_yolo.adapters.yolo.augmentation -> ultralytics
     clearml_yolo.adapters.yolo.ground_truth -> ultralytics
@@ -537,7 +547,7 @@ type = layers
 containers =
     clearml_yolo.entrypoints
 layers =
-    comparison_defaults:report_defaults:options:batch_estimate:batch_estimate_worker:compare:composition:config_tree:dedup:docs:download_weights:export:ground_truth:hydra:metrics:pipeline:predict:report:train:val
+    comparison_defaults:report_defaults:options:benchmark:batch_estimate:batch_estimate_worker:compare:composition:config_tree:dedup:docs:download_weights:export:ground_truth:hydra:metrics:pipeline:predict:report:train:val
 exhaustive = true
 
 [importlinter:contract:product-no-test-dependencies]
