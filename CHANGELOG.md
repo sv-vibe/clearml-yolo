@@ -1,6 +1,21 @@
 # CHANGELOG
 
 
+## v0.61.2 (2026-12-23)
+
+### Build System
+
+- Refuse a release that does not raise the version
+  ([#323](https://github.com/sv-vibe/clearml-yolo/pull/323),
+  [`f58d660`](https://github.com/sv-vibe/clearml-yolo/commit/f58d6600e6791a80d3c80dd058605519c4face2d))
+
+### Performance Improvements
+
+- Skip Hydra's unused group listing in command help (#324)
+  ([#329](https://github.com/sv-vibe/clearml-yolo/pull/329),
+  [`96d6be1`](https://github.com/sv-vibe/clearml-yolo/commit/96d6be101910f309745023e40723d48b77ba911d))
+
+
 ## v0.61.1 (2026-12-23)
 
 ### Bug Fixes

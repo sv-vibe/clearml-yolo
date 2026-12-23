@@ -889,7 +889,7 @@ nvtx = [
 
 [[package]]
 name = "cy-training-pipelines"
-version = "0.61.1"
+version = "0.61.2"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
