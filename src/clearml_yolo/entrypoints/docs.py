@@ -31,6 +31,7 @@ COMMAND_PURPOSES: dict[str, str] = {
     "cy-init-config": "Write an editable YAML configuration tree for a command and model",
     "cy-dedup": "Replace identical cached images with reflink clones",
     "cy-download-weights": "Prepare model weights and sources on the host in advance",
+    "cy-benchmark": "Benchmark YOLO inference speed and accuracy on one GPU",
     "cy-batch-estimate": "Measure the largest batch size on the GPUs and fill the batch size table",
     "cy-docs": "Print where this documentation is installed",
 }

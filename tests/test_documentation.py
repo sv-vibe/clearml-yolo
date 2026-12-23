@@ -32,7 +32,7 @@ VERSION = installed_distribution_version("cy-training-pipelines")
 _FOUND = documentation_root()
 assert _FOUND is not None
 INSTALLED: Path = _FOUND
-_UTILITIES = ("cy-init-config", "cy-dedup", "cy-batch-estimate", "cy-download-weights", "cy-docs")
+_UTILITIES = ("cy-init-config", "cy-dedup", "cy-benchmark", "cy-batch-estimate", "cy-download-weights", "cy-docs")
 # An inline link or image whose target is not an address, a mail link or an anchor of the same page.
 
 
@@ -241,6 +241,7 @@ def test_agents_pointer_text_is_exact() -> None:
         "cy-init-config": "Write an editable YAML configuration tree for a command and model",
         "cy-dedup": "Replace identical cached images with reflink clones",
         "cy-download-weights": "Prepare model weights and sources on the host in advance",
+        "cy-benchmark": "Benchmark YOLO inference speed and accuracy on one GPU",
         "cy-batch-estimate": "Measure the largest batch size on the GPUs and fill the batch size table",
         "cy-docs": "Print where this documentation is installed",
     }

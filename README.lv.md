@@ -23,6 +23,7 @@ Katra Hydra komanda darbojas atsevišķā ClearML uzdevumā. Komandas `cy`, `cy-
 | [`cy-init-config`](docs/commands/cy-init-config.lv.md) | Izveido lokālu konfigurācijas direktoriju struktūru |
 | [`cy-dedup`](docs/commands/cy-dedup.lv.md) | Novērš failu dublēšanos kešatmiņā |
 | [`cy-download-weights`](docs/commands/cy-download-weights.lv.md) | Iepriekš lejupielādē modeļu svarus un pirmkodu |
+| [`cy-benchmark`](docs/commands/cy-benchmark.lv.md) | YOLO inferenču ātruma un precizitātes salīdzināšana vienā GPU |
 | [`cy-batch-estimate`](docs/commands/cy-batch-estimate.lv.md) | Novērtē vienā paketē apstrādājamo piemēru skaitu konkrētajam GPU |
 | [`cy-docs`](docs/commands/cy-docs.lv.md) | Parāda instalētās rokasgrāmatas atrašanās vietu un norādi failam `AGENTS.md` |
 

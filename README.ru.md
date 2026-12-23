@@ -21,6 +21,7 @@ clearml-yolo (CY) — набор консольных команд для обу
 | [`cy-init-config`](docs/commands/cy-init-config.ru.md) | Локальное дерево конфигурации (configuration) |
 | [`cy-dedup`](docs/commands/cy-dedup.ru.md) | Дедупликация файлов кэша (cache) |
 | [`cy-download-weights`](docs/commands/cy-download-weights.ru.md) | Заранее скачивает веса и исходники моделей |
+| [`cy-benchmark`](docs/commands/cy-benchmark.ru.md) | Сравнение скорости и точности инференса YOLO на одной GPU |
 | [`cy-batch-estimate`](docs/commands/cy-batch-estimate.ru.md) | Оценка batch size на GPU |
 | [`cy-docs`](docs/commands/cy-docs.ru.md) | Где лежит документация установленной версии и указатель на неё для `AGENTS.md` |
 
