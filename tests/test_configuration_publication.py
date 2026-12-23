@@ -12,6 +12,7 @@ from hydra_zen import store
 from omegaconf import OmegaConf
 
 from clearml_yolo.adapters.clearml import session
+from clearml_yolo.adapters.clearml.config_documents import REDACTED
 from clearml_yolo.core.models import model_preset
 from clearml_yolo.entrypoints.hydra import common
 
@@ -163,7 +164,7 @@ def test_training_parameters_are_detached_sanitized_and_owner_only(
         monkeypatch.setenv(session.OWNER_TASK_ENV, "owner")
         session.publish_training_parameters(None, values)
         assert len(connected) == 1
-    assert values["api_token"] != session.REDACTED
+    assert values["api_token"] != REDACTED
 
 
 def test_ordered_lists_keep_nested_boolean_and_zero_differences() -> None:
