@@ -20,6 +20,8 @@ class CapturedGroundTruth:
     path: Path
     table: PublishedDataset = field(repr=False)
     source_stamp: tuple[int, int, int] = field(repr=False)
+    managed_dataset_id: str | None = None
+    managed_parent_id: str | None = None
 
     def __fspath__(self) -> str:
         return str(self.path)

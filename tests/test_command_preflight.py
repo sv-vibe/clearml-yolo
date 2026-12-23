@@ -194,13 +194,13 @@ INVALID = [
     pytest.param(
         "train",
         ["ground_truth=truth.csv", "dataset_format=coco"],
-        "Ultralytics training requires ndjson or flat dataset_format",
+        "Ultralytics training requires dataset_format=flat",
         id="train-yolo-coco",
     ),
     pytest.param(
         "pipeline",
         ["ground_truth=truth.csv", "skip_train=true", "weights=w.pt", "dataset_format=coco"],
-        "Ultralytics training requires ndjson or flat dataset_format",
+        "Ultralytics training requires dataset_format=flat",
         id="pipeline-yolo-coco-without-training",
     ),
     pytest.param(
@@ -1202,6 +1202,16 @@ def test_direct_preflight_reads_integer_skip_flags_by_truthiness(skip_train: int
     else:
         with pytest.raises(ValueError, match="weights is only valid with skip_train=true"):
             validate_pipeline_configuration(config, direct=True)
+
+
+@pytest.mark.parametrize("name", ["train", "pipeline"])
+def test_ndjson_is_migrated_before_task(name: str) -> None:
+    config = _compose(name, ["ground_truth=truth.csv", "dataset_format=ndjson"])
+    with pytest.warns(FutureWarning, match=r"dataset_format=ndjson.*dataset_format=flat") as notices:
+        validation.validate_wrapper_keys(config, COMMANDS[name])
+    validation.validate_command_configuration(config, COMMANDS[name], queue_admission=True)
+    assert len(notices) == 1
+    assert config.dataset_format == "flat"
 
 
 @pytest.mark.parametrize("name", ["train", "pipeline"])

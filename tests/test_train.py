@@ -52,13 +52,13 @@ def native_publication_boundary(monkeypatch: pytest.MonkeyPatch, workflow_depend
     )
 
 
-@pytest.mark.parametrize("expected_format", ["ndjson", "flat"])
+@pytest.mark.parametrize("requested_format", ["ndjson", "flat"])
 @pytest.mark.parametrize("device", ["cpu", [0, 1]])
 @pytest.mark.parametrize("cache_identity", [None, "a" * 64])
 def test_csv_training_uses_prepared_data_and_returns_cleaned_ground_truth(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    expected_format: DatasetFormat,
+    requested_format: DatasetFormat,
     device: Any,
     cache_identity: str | None,
     workflow_dependencies: WorkflowDependencies,
@@ -67,9 +67,8 @@ def test_csv_training_uses_prepared_data_and_returns_cleaned_ground_truth(
     data = prepared_dir / "data.yaml"
     cleaned = prepared_dir / "cleaned.csv"
     manifest = prepared_dir / "preparation.json"
-    ndjson = prepared_dir / "dataset.ndjson"
     labels = prepared_dir / "labels.zip"
-    for path in (data, cleaned, manifest, ndjson, labels):
+    for path in (data, cleaned, manifest, labels):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("prepared\n", encoding="utf-8")
     alternate = tmp_path / "remote-data.yaml"
@@ -80,12 +79,12 @@ def test_csv_training_uses_prepared_data_and_returns_cleaned_ground_truth(
     def cached_dataset(
         source: str | Path,
         cache_dir: Path,
-        dataset_format: str = "ndjson",
+        dataset_format: str = "flat",
         required_splits: tuple[str, ...] = ("train", "val"),
     ) -> Generator[PreparedDataset, None, None]:
         assert Path(source) == tmp_path / "source.csv"
         assert cache_dir == tmp_path / "cache"
-        assert dataset_format == expected_format
+        assert dataset_format == "flat"
         assert required_splits == ("train", "val", "test")
         calls["locked"] = True
         try:
@@ -93,8 +92,8 @@ def test_csv_training_uses_prepared_data_and_returns_cleaned_ground_truth(
                 data=data,
                 ground_truth=cleaned,
                 manifest=manifest,
-                dataset_format=expected_format,
-                artifacts=[ndjson, labels],
+                dataset_format="flat",
+                artifacts=[labels],
                 cache_identity=cache_identity,
             )
         finally:
@@ -158,25 +157,26 @@ def test_csv_training_uses_prepared_data_and_returns_cleaned_ground_truth(
     module = types.ModuleType("ultralytics.models")
     module.YOLO = Model  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "ultralytics.models", module)
-    result = train(
-        ultralytics=training_settings()
-        | {
-            "model": "architecture.pt",
-            "data": "stale.yaml",
-            "device": device,
-            "batch": -1,
-            "amp": False,
-            "compile": False,
-            "project": str(tmp_path / "training"),
-            "name": "asked",
-        },
-        clearml=ClearMLConfig(),
-        ground_truth=background_csv(tmp_path / "source.csv"),
-        dataset_format=expected_format,
-        dataset_cache_dir=tmp_path / "cache",
-        required_splits=["train", "val", "test"],
-        deps=workflow_dependencies,
-    )
+    with pytest.warns(FutureWarning, match="dataset_format=flat") if requested_format == "ndjson" else nullcontext():
+        result = train(
+            ultralytics=training_settings()
+            | {
+                "model": "architecture.pt",
+                "data": "stale.yaml",
+                "device": device,
+                "batch": -1,
+                "amp": False,
+                "compile": False,
+                "project": str(tmp_path / "training"),
+                "name": "asked",
+            },
+            clearml=ClearMLConfig(),
+            ground_truth=background_csv(tmp_path / "source.csv"),
+            dataset_format=requested_format,
+            dataset_cache_dir=tmp_path / "cache",
+            required_splits=["train", "val", "test"],
+            deps=workflow_dependencies,
+        )
     assert calls["native"]["data"] == str(data)
     assert calls["native"]["device"] == device
     assert calls["native"]["batch"] == -1

@@ -68,7 +68,7 @@ def _header(config_name: str, command: str, directory: Path, model: str = "ultra
             [
                 "# CSV training: ground_truth=truth.csv; native detectors use derived COCO data."
                 if model != "ultralytics"
-                else "# CSV training: ground_truth=truth.csv dataset_format=ndjson (or flat).",
+                else "# CSV training: ground_truth=truth.csv dataset_format=flat.",
                 "# Image paths inside the CSV resolve relative to the CSV directory.",
                 "# Cache default: CY_HOME/.cache/clearml-yolo/datasets.",
                 "# Set dataset_cache_dir to override the dataset working-copy location.",

@@ -34,7 +34,7 @@ Norādiet CSV failu vai ClearML datu kopu parametrā `ground_truth`. Attēli ir 
 
 ## Darbības princips
 
-YOLO datiem izvēlieties `dataset_format=ndjson` (noklusējums) vai `flat`, citiem modeļiem lietojiet `coco`. Glabājiet `dataset_cache_dir` ārpus apmācības projekta. Ierīces izvēlieties ar `ultralytics.device` vai `model.train.device`. Dalītajai apmācībai kopējam paketes lielumam jābūt pozitīvam un jādalās ar GPU skaitu. Ja `batch=null`, vispirms pārbaudiet [pakešu tabulu](cy-batch-estimate.lv.md).
+Izmantojiet modeļa [noklusējuma apmācības formātu](../formats/datasets.lv.md), YOLO modeļiem `flat`, pārējiem `coco`. Glabājiet `dataset_cache_dir` ārpus apmācības projekta. Ierīces izvēlieties ar `ultralytics.device` vai `model.train.device`. Dalītajai apmācībai kopējam paketes lielumam jābūt pozitīvam un jādalās ar GPU skaitu. Ja `batch=null`, vispirms pārbaudiet [pakešu tabulu](cy-batch-estimate.lv.md).
 
 ## Rezultāts
 

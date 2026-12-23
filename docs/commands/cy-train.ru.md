@@ -40,7 +40,7 @@ cy-train [--config-dir configs] [--cfg job] [-m] key=value ...
 | `ultralytics_predict` | группа | Группа [`ultralytics_predict`](../configuration/ultralytics-predict.ru.md). `cy-train` только проверяет её ключи и не предсказывает |
 | `transforms` | `default` | Аугментация (augmentation), группа [`transforms`](../configuration/transforms.ru.md) |
 | `clearml` | группа | Проект, имя, тип и теги задачи ClearML, группа [`clearml`](../configuration/clearml.ru.md) |
-| `dataset_format` | YOLO — `ndjson`, остальные — `coco` | Формат рабочей копии ([prepared dataset copy](../../GLOSSARY.ru.md)) датасета, см. [Датасеты](../formats/datasets.ru.md#dataset_format) |
+| `dataset_format` | YOLO — `flat`, остальные — `coco` | Формат рабочей копии ([prepared dataset copy](../../GLOSSARY.ru.md)) датасета, см. [Датасеты](../formats/datasets.ru.md#dataset_format) |
 | `dataset_cache_dir` | `null` | Каталог кэша рабочих копий датасета, см. [Датасеты](../formats/datasets.ru.md#dataset_cache_dir). Должен лежать вне `ultralytics.project` |
 | `required_splits` | `null` | Split, в которых должны быть изображения. `train` и `val` требуются всегда; `null` — только они |
 

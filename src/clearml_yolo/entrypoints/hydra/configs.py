@@ -153,7 +153,7 @@ def register_configs() -> None:
     OmegaConf.register_new_resolver("cy_home", lambda: str(cy_home()), replace=True)
     store(_hydra_conf())
     OmegaConf.register_new_resolver(
-        "cy_dataset_format", lambda backend: "ndjson" if backend == "ultralytics" else "coco", replace=True
+        "cy_dataset_format", lambda backend: "flat" if backend == "ultralytics" else "coco", replace=True
     )
     for selection in model_selections():
         group, name = f"model/{selection}".rsplit("/", maxsplit=1)

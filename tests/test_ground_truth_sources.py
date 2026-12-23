@@ -295,13 +295,29 @@ def test_bundle_metadata_and_csv_download(
         resolved = resolve_ground_truth({"dataset_id": "id"}, task=None, deps=workflow_dependencies)
         assert resolved.csv_sha256 == hashlib.sha256(content).hexdigest()
         assert resolved.path == tmp_path / "dataset.csv"
+        assert resolved.capture is not None
+        assert resolved.capture.managed_dataset_id is None
+        assert resolved.capture.managed_parent_id is None
     else:
         with pytest.raises(ValueError, match=r"schema_version|metadata"):
             resolve_ground_truth({"dataset_id": "id"}, task=None, deps=workflow_dependencies)
     assert downloads == [{"files": ["dataset.csv", "dataset.yaml"], "raise_on_error": True, "use_soft_links": False}]
 
 
-@pytest.mark.parametrize("case", ["valid", "extra_archive", "source_mismatch", "reordered_sources"])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "valid",
+        "initial",
+        "child",
+        "invalid_parent",
+        "empty_parent",
+        "self_parent",
+        "extra_archive",
+        "source_mismatch",
+        "reordered_sources",
+    ],
+)
 def test_managed_inventory_is_bound_to_snapshot_before_admission(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workflow_dependencies: WorkflowDependencies, case: str
 ) -> None:
@@ -336,6 +352,9 @@ def test_managed_inventory_is_bound_to_snapshot_before_admission(
         "sources": observed,
         "extended": {"raw": False, "save_tasks": False, "archives": archives},
     }
+    parents = {"initial": None, "child": "parent-id", "invalid_parent": 123, "empty_parent": " ", "self_parent": "id"}
+    if case in parents:
+        snapshot["expected_parent"] = parents[case]
     (tmp_path / "dataset.yaml").write_text(yaml.safe_dump(definition))
     (tmp_path / "snapshot.yaml").write_text(yaml.safe_dump(snapshot))
     content = (Path(__file__).parent / "fixtures" / "cveta2" / "dataset.csv").read_bytes()
@@ -356,16 +375,18 @@ def test_managed_inventory_is_bound_to_snapshot_before_admission(
         get_local_copy=download,
     )
     monkeypatch.setitem(sys.modules, "clearml", SimpleNamespace(Dataset=SimpleNamespace(get=lambda **_: dataset)))
-    if case == "valid":
+    if case in {"valid", "initial", "child"}:
         resolved = resolve_ground_truth({"dataset_id": "id"}, task=None, deps=workflow_dependencies)
         assert resolved.capture is not None
+        assert resolved.capture.managed_dataset_id == "id"
+        assert resolved.capture.managed_parent_id == ("parent-id" if case == "child" else None)
         assert resolved.capture.table.sha256 == resolved.csv_sha256 == hashlib.sha256(content).hexdigest()
         assert resolved.capture.table.header == CVETA_COLUMNS
         assert resolved.capture.table.rows[0].label == "001"
         for name in ("001.png", "002.png"):
             Image.new("RGB", (16, 16)).save(tmp_path / name)
         with workflow_dependencies.dataset.cached_dataset(resolved.source, tmp_path / "cache") as created:
-            assert (created.data.parent / "dataset.ndjson").is_file()
+            assert not (created.data.parent / "dataset.ndjson").exists()
             # CY trains from the published CSV. The cveta2 YOLO exporter drops boxes under one pixel.
             labels = created.data.parent / "labels"
             assert (labels / "train" / "001.txt").read_text().split()[3] == "0.03125"

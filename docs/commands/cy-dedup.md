@@ -44,7 +44,7 @@ Names (including case), sizes, SHA-256 digests and every byte must match. CY ski
 scanned=5 duplicates=2 reflinked=0 skipped=2 failures=0
 ```
 
-On Linux the filesystem must support `FICLONE`. Unsupported pairs count as `skipped`. A dry run does not test reflink support. CY never falls back to copying or hard links.
+On Linux the filesystem must support `FICLONE`. Unsupported pairs count as `skipped`. A dry run does not test reflink support. `cy-dedup` never falls back to copying or hard links.
 
 ```text
 Skipped unsupported reflink /workspace/project/.cache/b/img.jpg: [Errno 95] filesystem does not support FICLONE

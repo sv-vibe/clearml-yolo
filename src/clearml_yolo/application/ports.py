@@ -93,7 +93,7 @@ class DatasetStore(Protocol):
         self,
         source: GroundTruthSource,
         cache_dir: str | Path | None = None,
-        dataset_format: DatasetFormat = "ndjson",
+        dataset_format: DatasetFormat = "flat",
         required_splits: tuple[str, ...] = ("train", "val"),
     ) -> AbstractContextManager[PreparedDataset]: ...
 

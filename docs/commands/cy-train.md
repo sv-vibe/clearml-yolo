@@ -34,7 +34,7 @@ Set `ground_truth` to a CSV or ClearML dataset. Include images in `train` and `v
 
 ## How it works
 
-Use `dataset_format=ndjson` (default) or `flat` for YOLO and `coco` elsewhere. Keep `dataset_cache_dir` outside the training project. Select devices with `ultralytics.device` or `model.train.device`. For distributed training choose a positive global batch divisible by the GPU count. With `batch=null`, check the [batch table](cy-batch-estimate.md) before launching.
+Use the [default training format](../formats/datasets.md) for your model, `flat` for YOLO and `coco` elsewhere. Keep `dataset_cache_dir` outside the training project. Select devices with `ultralytics.device` or `model.train.device`. For distributed training choose a positive global batch divisible by the GPU count. With `batch=null`, check the [batch table](cy-batch-estimate.md) before launching.
 
 ## Output
 

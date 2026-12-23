@@ -1,29 +1,28 @@
-"""Export validated detection records into local Ultralytics datasets.
+"""Export validated detection records into native training layouts.
 
-NDJSON preserves each image's original basename under ``images/<split>/``; label stems must
-stay unique case-insensitively within a split. Flat YOLO and COCO exports use numbered
-``<index:08d><suffix>`` names (lowercase suffix) in the validated image order, and COCO uses
-the ``valid`` folder for ``val``. Source images are copied, never modified. Preparation
-builds one native YAML layout directly so consumers never repeat Ultralytics' NDJSON
-conversion.
+Flat YOLO preserves original basenames under images/<split>/ and requires unique
+case-insensitive label stems per split. COCO uses numbered filenames with lowercase
+suffixes in validated image order and the valid folder for val.
 """
 
 import json
-import shutil
 import sys
 from collections import UserString
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
 from detection_dataset_contract import SPLITS
 from detection_dataset_contract.formats import PixelBox, pixel_to_coco, pixel_to_yolo
+from loguru import logger
 
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.filesystem import write_path
-from clearml_yolo.application.contracts import (
-    DatasetFormat as DatasetFormat,  # noqa: PLC0414 - typed adapter interface
-)
+from clearml_yolo.adapters.storage.image_replicas import local_replicas, replica_roots
+from clearml_yolo.adapters.storage.reflink import clone_or_copy
+from clearml_yolo.application.contracts import DatasetFormat as DatasetFormat  # noqa: PLC0414 - typed adapter interface
+from clearml_yolo.application.contracts import normalize_dataset_format
 from clearml_yolo.core.datasets import ImageRecord, ValidatedDataset
 
 
@@ -70,9 +69,6 @@ class _ExportBox:
 class _ExportImage:
     file: str
     split: str
-    width: int
-    height: int
-    original_image_name: str
     original_image_path: Path
     boxes: tuple[_ExportBox, ...]
 
@@ -86,14 +82,12 @@ def exported_image_filename(image: ImageRecord, index: int, dataset_format: Data
     suffix = image.path.suffix.lower()
     if not suffix:
         raise ValueError(f"Image path has no file extension: {image.path}")
-    if dataset_format in {"flat", "coco"}:
+    if dataset_format == "coco":
         return f"{index:08d}{suffix}"
-    if dataset_format != "ndjson":
-        raise ValueError(f"Unsupported dataset format {dataset_format!r}; expected 'ndjson' or 'flat'")
     if image.name in {"", ".", ".."} or Path(image.name).name != image.name:
-        raise ValueError(f"NDJSON image name must be a safe basename: {image.name!r}")
+        raise ValueError(f"YOLO image name must be a safe basename: {image.name!r}")
     if "/" in image.name or "\\" in image.name:
-        raise ValueError(f"NDJSON image name must be a safe basename: {image.name!r}")
+        raise ValueError(f"YOLO image name must be a safe basename: {image.name!r}")
     return image.name
 
 
@@ -104,7 +98,57 @@ def exported_image_path(image: ImageRecord, index: int, dataset_format: DatasetF
     return Path("images") / image.split / filename
 
 
-def _export_coco(records: ValidatedDataset, directory: Path) -> Path:
+@dataclass
+class _ImageWriter:
+    device: int
+    parent: dict[str, Path]
+    roots: tuple[Path, ...]
+    cloned: int = 0
+    copied: int = 0
+    reused: int = 0
+
+    def _candidates(self, name: str, source: Path) -> Iterator[Path]:
+        if not (self.parent or self.roots) or source.stat().st_dev == self.device:
+            return
+        previous = self.parent.get(name)
+        if previous is not None:
+            try:
+                if (
+                    previous.resolve(strict=True) == previous
+                    and previous.is_file()
+                    and previous.stat().st_dev == self.device
+                ):
+                    yield previous
+            except (OSError, RuntimeError):
+                logger.debug("Skipping unavailable parent image")
+        yield from local_replicas(source, self.roots, self.device)
+
+    def write(self, name: str, source: Path, destination: Path) -> None:
+        for candidate in self._candidates(name, source):
+            try:
+                cloned = clone_or_copy(candidate, destination)
+            except (FileNotFoundError, PermissionError):
+                continue
+            # Verify the actual output, even if a mirror changes during the clone.
+            if _matches(source, destination):
+                self.reused += 1
+                break
+            destination.unlink()
+        else:
+            cloned = clone_or_copy(source, destination)
+        self.cloned += int(cloned)
+        self.copied += int(not cloned)
+
+
+def _matches(source: Path, target: Path) -> bool:
+    with source.open("rb") as left, target.open("rb") as right:
+        while chunk := left.read(1024 * 1024):
+            if right.read(len(chunk)) != chunk:
+                return False
+        return not right.read(1)
+
+
+def _export_coco(records: ValidatedDataset, directory: Path, writer: _ImageWriter) -> Path:
     categories = [{"id": index, "name": name} for index, name in sorted(records.names.items())]
     class_ids = {name: index for index, name in records.names.items()}
     data: dict[str, object] = {"path": str(directory.resolve()), "names": records.names}
@@ -119,7 +163,7 @@ def _export_coco(records: ValidatedDataset, directory: Path) -> Path:
             if image.split != split:
                 continue
             filename = exported_image_filename(image, index, "coco")
-            shutil.copyfile(image.path, write_path(destination / filename))
+            writer.write(image.name, image.path, destination / filename)
             images.append({"id": index, "file_name": filename, "width": image.width, "height": image.height})
             for box in image.boxes:
                 annotation_id += 1
@@ -162,9 +206,6 @@ def _export_image(
     return _ExportImage(
         file=f"images/{image.split}/{filename}",
         split=image.split,
-        width=image.width,
-        height=image.height,
-        original_image_name=image.name,
         original_image_path=image.path,
         boxes=boxes,
     )
@@ -176,55 +217,18 @@ def _export_images(records: ValidatedDataset, dataset_format: DatasetFormat) -> 
     images = tuple(
         _export_image(image, index, class_ids, dataset_format) for index, image in enumerate(records.images, start=1)
     )
-    if dataset_format == "ndjson":
-        label_owners: dict[tuple[str, str], str] = {}
-        for image in images:
-            stem = Path(image.file).stem
-            key = (image.split, stem.casefold())
-            owner = label_owners.get(key)
-            if owner is not None:
-                raise ValueError(
-                    f"NDJSON label stem collision in split {image.split!r}: "
-                    f"{owner!r} and {Path(image.file).name!r} share stem {stem!r}"
-                )
-            label_owners[key] = Path(image.file).name
+    label_owners: dict[tuple[str, str], str] = {}
+    for image in images:
+        stem = Path(image.file).stem
+        key = (image.split, stem.casefold())
+        owner = label_owners.get(key)
+        if owner is not None:
+            raise ValueError(
+                f"YOLO label stem collision in split {image.split!r}: "
+                f"{owner!r} and {Path(image.file).name!r} share stem {stem!r}"
+            )
+        label_owners[key] = Path(image.file).name
     return images
-
-
-def _box_json(box: _ExportBox) -> str:
-    values = " ".join(
-        (
-            str(box.class_id),
-            _format_coordinate(box.cx),
-            _format_coordinate(box.cy),
-            _format_coordinate(box.width),
-            _format_coordinate(box.height),
-        )
-    )
-    return "[" + values.replace(" ", ",") + "]"
-
-
-def _image_json(image: _ExportImage) -> str:
-    metadata = {
-        "type": "image",
-        "file": Path(image.file).name,
-        "split": image.split,
-        "width": image.width,
-        "height": image.height,
-        "original_image_name": image.original_image_name,
-        "original_image_path": str(image.original_image_path),
-    }
-    prefix = json.dumps(metadata, ensure_ascii=False, separators=(",", ":"))
-    boxes = ",".join(_box_json(box) for box in image.boxes)
-    return prefix[:-1] + f',"annotations":{{"boxes":[{boxes}]}}}}'
-
-
-@trace_operation("storage.dataset.ndjson.write")
-def _write_ndjson(path: Path, names: dict[int, str], images: tuple[_ExportImage, ...]) -> None:
-    header = {"type": "dataset", "task": "detect", "path": ".", "class_names": names}
-    lines = [json.dumps(header, ensure_ascii=False, separators=(",", ":"))]
-    lines.extend(_image_json(image) for image in images)
-    write_path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _prepare_directories(directory: Path) -> None:
@@ -236,12 +240,12 @@ def _prepare_directories(directory: Path) -> None:
 def _destination(directory: Path, image: _ExportImage) -> tuple[Path, Path]:
     relative = Path(image.file)
     if relative.is_absolute() or ".." in relative.parts:
-        raise ValueError(f"NDJSON image file must be a safe relative path: {image.file!r}")
+        raise ValueError(f"YOLO image file must be a safe relative path: {image.file!r}")
     if relative.parts[:2] != ("images", image.split) or image.split not in SPLITS:
-        raise ValueError(f"NDJSON image path does not match split {image.split!r}: {image.file!r}")
+        raise ValueError(f"YOLO image path does not match split {image.split!r}: {image.file!r}")
     image_path = directory / relative
     label_path = directory / "labels" / image.split / relative.with_suffix(".txt").name
-    return write_path(image_path), write_path(label_path)
+    return image_path, label_path
 
 
 def _label_text(boxes: tuple[_ExportBox, ...]) -> str:
@@ -261,11 +265,11 @@ def _label_text(boxes: tuple[_ExportBox, ...]) -> str:
 
 
 @trace_operation("storage.dataset.materialize")
-def _materialize(directory: Path, images: tuple[_ExportImage, ...]) -> None:
+def _materialize(directory: Path, images: tuple[_ExportImage, ...], writer: _ImageWriter) -> None:
     _prepare_directories(directory)
     for image in images:
         image_path, label_path = _destination(directory, image)
-        shutil.copyfile(image.original_image_path, image_path)
+        writer.write(image_path.name, image.original_image_path, image_path)
         write_path(label_path).write_text(_label_text(image.boxes), encoding="utf-8")
 
 
@@ -285,17 +289,21 @@ def _write_yaml(directory: Path, names: dict[int, str], images: tuple[_ExportIma
 
 
 @trace_operation("storage.dataset.export")
-def export_dataset(records: ValidatedDataset, directory: Path, dataset_format: DatasetFormat) -> Path:
+def export_dataset(
+    records: ValidatedDataset, directory: Path, dataset_format: DatasetFormat, *, parent: dict[str, Path] | None = None
+) -> Path:
     """Export canonical records and return the native YAML consumed by Ultralytics."""
+    dataset_format = normalize_dataset_format(dataset_format)
     directory = write_path(directory)
     directory.mkdir(parents=True, exist_ok=True)
+    writer = _ImageWriter(directory.stat().st_dev, parent or {}, replica_roots())
     if dataset_format == "coco":
-        return _export_coco(records, directory)
-    images = _export_images(records, dataset_format)
-    if dataset_format == "ndjson":
-        manifest = directory / "dataset.ndjson"
-        _write_ndjson(manifest, records.names, images)
-    elif dataset_format != "flat":
-        raise ValueError(f"Unsupported dataset format {dataset_format!r}; expected 'ndjson' or 'flat'")
-    _materialize(directory, images)
-    return _write_yaml(directory, records.names, images)
+        data = _export_coco(records, directory, writer)
+    else:
+        images = _export_images(records, dataset_format)
+        _materialize(directory, images, writer)
+        data = _write_yaml(directory, records.names, images)
+    logger.info(
+        "Prepared images cloned={} copied={} from parent or mirror={}", writer.cloned, writer.copied, writer.reused
+    )
+    return data

@@ -12,6 +12,7 @@ from clearml_yolo.application.contracts import (
     GroundTruthInput,
     PreparedDataset,
     TrainResult,
+    normalize_dataset_format,
 )
 from clearml_yolo.application.ground_truth import resolve_ground_truth
 from clearml_yolo.application.ports import TaskHandle, WorkflowDependencies
@@ -102,13 +103,14 @@ def train(
     clearml: ClearMLConfig,
     ground_truth: GroundTruthInput,
     ultralytics_predict: dict[str, Any] | None = None,
-    dataset_format: DatasetFormat = "ndjson",
+    dataset_format: DatasetFormat = "flat",
     required_splits: list[str] | None = None,
     dataset_cache_dir: str | Path | None = None,
     *,
     deps: WorkflowDependencies,
 ) -> TrainResult:
     """Train from CSV ground truth; native callbacks own training publications."""
+    dataset_format = normalize_dataset_format(dataset_format)
     with deps.resources.trace_operation("workflow.train"):
         task = deps.tracking.init_task(clearml, stage="train")
         resolved = resolve_ground_truth(ground_truth, task=task, deps=deps)

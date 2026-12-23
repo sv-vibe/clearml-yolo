@@ -44,7 +44,7 @@ Jāsakrīt nosaukumam (arī burtu reģistram), lielumam, SHA-256 kontrolsummai u
 scanned=5 duplicates=2 reflinked=0 skipped=2 failures=0
 ```
 
-Linux failu sistēmai jāatbalsta `FICLONE`. Neatbalstītos pārus ieskaita `skipped`. Izmēģinājuma režīms nepārbauda reflink atbalstu. CY neizmanto parastas kopijas vai cietās saites kā aizstājējus.
+Linux failu sistēmai jāatbalsta `FICLONE`. Neatbalstītos pārus ieskaita `skipped`. Izmēģinājuma režīms nepārbauda reflink atbalstu. `cy-dedup` neizmanto parastas kopijas vai cietās saites kā aizstājējus.
 
 ```text
 Skipped unsupported reflink /workspace/project/.cache/b/img.jpg: [Errno 95] filesystem does not support FICLONE

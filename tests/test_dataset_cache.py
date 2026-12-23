@@ -6,7 +6,6 @@ import hashlib
 import json
 import multiprocessing
 import os
-import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +16,9 @@ import pytest
 import yaml
 from PIL import Image
 
+from clearml_yolo.adapters.storage import dataset_export
 from clearml_yolo.adapters.storage.file_io import resolved_image_references
+from clearml_yolo.adapters.storage.reflink import clone_or_copy
 from clearml_yolo.application.ports import WorkflowDependencies
 
 
@@ -31,15 +32,13 @@ def _process_cache_consumer(
 ) -> None:
     from clearml_yolo.adapters.storage.dataset_cache import cached_dataset
 
-    original_copy = shutil.copyfile
-
-    def counted_copy(source_path: Any, target_path: Any) -> Any:
+    def counted_copy(source_path: Path, target_path: Path) -> bool:
         with Path(copy_log).open("a", encoding="utf-8") as stream:
             stream.write("copy\n")
-        return original_copy(source_path, target_path)
+        return clone_or_copy(source_path, target_path)
 
     with pytest.MonkeyPatch.context() as monkeypatch:
-        monkeypatch.setattr(shutil, "copyfile", counted_copy)
+        monkeypatch.setattr(dataset_export, "clone_or_copy", counted_copy)
         ready.set()
         if not start.wait(timeout=10):
             results.put({"error": "start timeout"})
@@ -137,15 +136,18 @@ def test_changed_csv_bytes_or_format_create_distinct_entries(tmp_path: Path) -> 
 
     source = _source(tmp_path / "input")
     cache_dir = tmp_path / "cache"
-    with cached_dataset(source, cache_dir, "ndjson") as first:
+    with pytest.warns(FutureWarning, match="dataset_format=flat"), cached_dataset(source, cache_dir, "ndjson") as first:
         ndjson_root = first.data.parent
     with cached_dataset(source, cache_dir, "flat") as flat:
         flat_root = flat.data.parent
     source.write_bytes(source.read_bytes() + b"\n")
-    with cached_dataset(source, cache_dir, "ndjson") as changed:
+    with cached_dataset(source, cache_dir, "coco") as coco:
+        coco_root = coco.data.parent
+    with cached_dataset(source, cache_dir, "flat") as changed:
         changed_root = changed.data.parent
 
-    assert len({ndjson_root, flat_root, changed_root}) == 3
+    assert ndjson_root == flat_root
+    assert len({coco_root, flat_root, changed_root}) == 3
 
 
 def test_exposed_cache_identity_survives_root_relocation_and_tracks_inputs(tmp_path: Path) -> None:
@@ -188,19 +190,18 @@ def test_concurrent_requests_build_once_and_serialize_consumers(
 
     source = _source(tmp_path / "input")
     cache_dir = tmp_path / "cache"
-    original_copy = shutil.copyfile
     copy_count = 0
     copy_guard = threading.Lock()
     consumer_active = 0
     max_consumer_active = 0
     start = threading.Barrier(2)
 
-    def counted_copy(source_path: Any, target_path: Any) -> Any:
+    def counted_copy(source_path: Path, target_path: Path) -> bool:
         nonlocal copy_count
         with copy_guard:
             copy_count += 1
         time.sleep(0.02)
-        return original_copy(source_path, target_path)
+        return clone_or_copy(source_path, target_path)
 
     def consume() -> Path:
         nonlocal consumer_active, max_consumer_active
@@ -214,7 +215,7 @@ def test_concurrent_requests_build_once_and_serialize_consumers(
                 consumer_active -= 1
             return prepared.data.parent
 
-    monkeypatch.setattr(shutil, "copyfile", counted_copy)
+    monkeypatch.setattr(dataset_export, "clone_or_copy", counted_copy)
     with ThreadPoolExecutor(max_workers=2) as executor:
         roots = list(executor.map(lambda _: consume(), range(2)))
 
@@ -370,7 +371,7 @@ def test_existing_invalid_entry_is_preserved(tmp_path: Path, kind: str) -> None:
     cache_dir.mkdir()
     identity = cache._identity(
         hashlib.sha256(source.read_bytes()).hexdigest(),
-        "ndjson",
+        "flat",
         resolved_image_references(source, source.read_bytes()),
     )
     entry = cache_dir / identity
@@ -414,7 +415,7 @@ def test_failed_build_cleans_only_its_staging_directory(tmp_path: Path, monkeypa
     cache_dir = tmp_path / "cache"
     identity = cache._identity(
         hashlib.sha256(source.read_bytes()).hexdigest(),
-        "ndjson",
+        "flat",
         resolved_image_references(source, source.read_bytes()),
     )
     foreign_staging = cache_dir / f".{identity}.staging-foreign"
@@ -646,7 +647,7 @@ def test_staging_name_collision_preserves_existing_directory(tmp_path: Path, mon
     cache_dir = tmp_path / "cache"
     identity = cache._identity(
         hashlib.sha256(source.read_bytes()).hexdigest(),
-        "ndjson",
+        "flat",
         resolved_image_references(source, source.read_bytes()),
     )
     collision = cache_dir / f".{identity}.staging-{UUID(int=0).hex}"
@@ -740,13 +741,16 @@ _YAML_SENSITIVE_LABELS = (
 )
 
 
-def test_entries_prepared_before_name_quoting_are_not_reused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("old_version", [2, 3])
+def test_entries_prepared_before_format_migration_are_not_reused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, old_version: int
+) -> None:
     from clearml_yolo.adapters.storage import dataset_cache as cache
 
     source = _source(tmp_path / "input")
     current = cache.PREPARATION_VERSION
-    # Version 2 wrote class names unquoted; its entries must never be reused.
-    monkeypatch.setattr(cache, "PREPARATION_VERSION", 2)
+    # Version 2 wrote unquoted names. Version 3 numbered flat images.
+    monkeypatch.setattr(cache, "PREPARATION_VERSION", old_version)
     with cache.cached_dataset(source, tmp_path / "cache") as old:
         old_data = old.data
     monkeypatch.setattr(cache, "PREPARATION_VERSION", current)
@@ -754,9 +758,9 @@ def test_entries_prepared_before_name_quoting_are_not_reused(tmp_path: Path, mon
         assert new.data != old_data
 
 
-@pytest.mark.parametrize("dataset_format", ["ndjson", "flat", "coco"])
+@pytest.mark.parametrize("dataset_format", ["flat", "coco"])
 def test_published_class_names_read_back_as_strings_in_the_native_reader(
-    tmp_path: Path, dataset_format: Literal["ndjson", "flat", "coco"]
+    tmp_path: Path, dataset_format: Literal["flat", "coco"]
 ) -> None:
     from ultralytics.nn.autobackend import check_class_names
     from ultralytics.utils import YAML

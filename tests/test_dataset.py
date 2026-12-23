@@ -2,6 +2,7 @@
 
 import csv
 import json
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
@@ -43,9 +44,11 @@ def test_preparation_retains_clean_truth_and_nonimage_artifacts(
 
     source = _source(tmp_path / "input")
     original = source.read_bytes()
-    result = prepare_dataset(source, tmp_path / "prepared", dataset_format)
+    with pytest.warns(FutureWarning, match="dataset_format=flat") if dataset_format == "ndjson" else nullcontext():
+        result = prepare_dataset(source, tmp_path / "prepared", dataset_format)
     assert result.data.is_file()
-    assert result.dataset_format == dataset_format
+    assert result.dataset_format == "flat"
+    assert not (result.data.parent / "dataset.ndjson").exists()
     with result.ground_truth.open() as stream:
         rows = list(csv.DictReader(stream))
     assert len(rows) == 3
@@ -87,7 +90,7 @@ def test_invalid_format_fails_without_output(tmp_path: Path) -> None:
     assert not (tmp_path / "output").exists()
 
 
-def test_ndjson_preparation_preserves_original_basename_and_extension_case(tmp_path: Path) -> None:
+def test_flat_preparation_preserves_original_basename_and_extension_case(tmp_path: Path) -> None:
     from clearml_yolo.adapters.storage.dataset import prepare_dataset
 
     source = _source(tmp_path / "input")
@@ -104,7 +107,7 @@ def test_ndjson_preparation_preserves_original_basename_and_extension_case(tmp_p
         writer.writeheader()
         writer.writerows(rows)
 
-    result = prepare_dataset(source, tmp_path / "prepared", "ndjson")
+    result = prepare_dataset(source, tmp_path / "prepared")
 
     assert (result.data.parent / "images/train/Camera.Frame.PNG").is_file()
     assert (result.data.parent / "labels/train/Camera.Frame.txt").is_file()
