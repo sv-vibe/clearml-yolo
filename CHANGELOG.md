@@ -1,6 +1,37 @@
 # CHANGELOG
 
 
+## v0.62.0 (2026-12-23)
+
+### Documentation
+
+- Compare YOLO11, YOLO12 and YOLO26 batch throughput and INT8 accuracy
+  ([#335](https://github.com/sv-vibe/clearml-yolo/pull/335),
+  [`a873e48`](https://github.com/sv-vibe/clearml-yolo/commit/a873e48778ef0fda689cd247927f80f8b15d57e5))
+
+- Record RTX 5090 TensorRT benchmarks for 48 detectors
+  ([#333](https://github.com/sv-vibe/clearml-yolo/pull/333),
+  [`661fd16`](https://github.com/sv-vibe/clearml-yolo/commit/661fd16fb6b26dee95e6fe51d9c874c66f522de6))
+
+### Features
+
+- Add cy-benchmark for YOLO inference throughput and accuracy
+  ([#337](https://github.com/sv-vibe/clearml-yolo/pull/337),
+  [`40c8140`](https://github.com/sv-vibe/clearml-yolo/commit/40c81407b6be24dd2b2a65e687439d80b0e6c298))
+
+### Refactoring
+
+- Move configuration document helpers out of the ClearML session (#326)
+  ([#331](https://github.com/sv-vibe/clearml-yolo/pull/331),
+  [`c8ffab0`](https://github.com/sv-vibe/clearml-yolo/commit/c8ffab07d846f93d9775335318bfe35231c9e49d))
+
+### Testing
+
+- Measure subprocess coverage and compare the export with native results (#325)
+  ([#330](https://github.com/sv-vibe/clearml-yolo/pull/330),
+  [`0eacc78`](https://github.com/sv-vibe/clearml-yolo/commit/0eacc780be923d170a1543f05f5e92f48c2c3081))
+
+
 ## v0.61.2 (2026-12-23)
 
 ### Build System
