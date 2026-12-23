@@ -65,6 +65,7 @@ from clearml_yolo.core.models import ModelConfig, model_preset
 from clearml_yolo.entrypoints.hydra.config_resolution import resolve_config_file
 from clearml_yolo.entrypoints.hydra.config_tree import COMMAND_OF_CONFIG
 from clearml_yolo.entrypoints.hydra.configs import NATIVE_COMMANDS, command_schema, register_command_help
+from clearml_yolo.entrypoints.hydra.help_rendering import fast_command_help
 from clearml_yolo.entrypoints.hydra.removed import reject_legacy_controls
 from clearml_yolo.entrypoints.hydra.sweeps import Sweep, new_multirun_tag, tag_multirun_job
 from clearml_yolo.entrypoints.hydra.transforms import prepare_transforms, profile_values
@@ -351,4 +352,5 @@ def _launch(name: str, function: Callable[..., Any]) -> None:
         if isinstance(launch_config, Sweep):
             launch_config.launch(execute)
             return
-    hydra.main(config_name=name, config_path=launch_config, version_base="1.3")(execute)()
+    with fast_command_help():
+        hydra.main(config_name=name, config_path=launch_config, version_base="1.3")(execute)()

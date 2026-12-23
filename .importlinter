@@ -211,6 +211,7 @@ ignore_imports =
     clearml_yolo.entrypoints.hydra.common -> hydra
     clearml_yolo.entrypoints.hydra.config_tree -> hydra
     clearml_yolo.entrypoints.hydra.configs -> hydra
+    clearml_yolo.entrypoints.hydra.help_rendering -> hydra
     clearml_yolo.entrypoints.hydra.sweeps -> hydra
     clearml_yolo.entrypoints.hydra.validation -> hydra
     clearml_yolo.entrypoints.hydra.common -> hydra_zen
@@ -221,6 +222,7 @@ ignore_imports =
     clearml_yolo.entrypoints.hydra.config_resolution -> omegaconf
     clearml_yolo.entrypoints.hydra.config_tree -> omegaconf
     clearml_yolo.entrypoints.hydra.configs -> omegaconf
+    clearml_yolo.entrypoints.hydra.help_rendering -> omegaconf
     clearml_yolo.entrypoints.hydra.sweeps -> omegaconf
     clearml_yolo.entrypoints.hydra.validation -> omegaconf
     clearml_yolo.entrypoints.hydra.removed -> omegaconf
