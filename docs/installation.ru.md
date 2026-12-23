@@ -46,11 +46,11 @@ CY публикуется в PyPI как пакет `cy-training-pipelines`; к�
 
 ```bash
 uv venv --python 3.12
-uv pip install "torch-hungarian==0.1.0rc0" cy-training-pipelines
+uv pip install cy-training-pipelines
 source .venv/bin/activate
 ```
 
-При установке без lock-файла RF-DETR требует предварительную версию `torch-hungarian==0.1.0rc0`. Порядок переноса со старой очереди описан в [настройке очереди](queue/setup.ru.md).
+Порядок переноса со старой очереди описан в [настройке очереди](queue/setup.ru.md).
 
 При переходе на версию 0.59.0 контроллер ClearML использует вторую версию ключа кэша. При первом запуске после обновления шаги пайплайна со старыми записями кэша выполняются заново. Последующие запуски могут использовать новые записи.
 

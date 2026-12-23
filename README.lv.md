@@ -34,7 +34,7 @@ PyPI pakotnei `cy-training-pipelines` nepieciešama Python versija `>=3.12.13,<3
 
 ```bash
 uv venv --python 3.12
-uv pip install "torch-hungarian==0.1.0rc0" cy-training-pipelines
+uv pip install cy-training-pipelines
 source .venv/bin/activate
 ```
 
