@@ -1,6 +1,15 @@
 # CHANGELOG
 
 
+## v0.62.1 (2026-12-23)
+
+### Performance Improvements
+
+- **dataset**: Reuse verified cveta2 mirrors and managed parent images
+  ([#341](https://github.com/sv-vibe/clearml-yolo/pull/341),
+  [`c392d84`](https://github.com/sv-vibe/clearml-yolo/commit/c392d846bb07a84b3a728b73955bde9ad2e9f334))
+
+
 ## v0.62.0 (2026-12-23)
 
 ### Documentation
