@@ -78,6 +78,7 @@ CY checks the options before it creates the ClearML task. It rejects the setting
 
 - To change the image size, change both `val_dataloader` and `test_dataloader`, and set `model.train.imgsz` to the new size. Change the training pipeline separately.
 - If you remove or add `EMAHook` in `custom_hooks`, set `model.train.use_ema` to match.
+- `auto_scale_lr.enable: true` scales `model.train.lr` by the total batch, as in MMDetection. CY prints the resulting learning rate.
 - The checkpoint stores the options, so do not pass them to `cy-predict`.
 
 ## Migrate an MMDetection config

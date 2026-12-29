@@ -43,6 +43,22 @@ def test_options_reach_the_config_that_trains(tmp_path: Path) -> None:
 
 
 COCO_PAIR = [{"type": "CocoDataset"}] * 2
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_dotted_and_nested_keys_of_one_section_both_apply(reverse: bool) -> None:
+    values: list[tuple[str, Any]] = [("model.neck.num_outs", 6), ("model", {"backbone": {"frozen_stages": 2}})]
+    native = options.configured(_config("retinanet_r50", dict(values[::-1] if reverse else values)))
+    assert (native.model.neck.num_outs, native.model.backbone.frozen_stages) == (6, 2)
+    with pytest.raises(ValueError, match="twice"):
+        options.configured(_config("retinanet_r50", {"model.neck.num_outs": 6, "model": {"neck": {"num_outs": 7}}}))
+
+
+def test_unquoted_list_indexes_are_accepted() -> None:
+    values = {"train_dataloader": {"dataset": {"pipeline": {3: {"prob": 0.1}}}}}
+    assert options.configured(_config("retinanet_r50", values)).train_dataloader.dataset.pipeline[3].prob == 0.1
+
+
 SMALL = {
     f"{loader}.dataset.pipeline.{index}.{key}": "(320, 320)"
     for loader in ("val_dataloader", "test_dataloader")
@@ -69,6 +85,11 @@ def test_the_recorded_image_size_must_match_the_pipeline() -> None:
         ({"custom_hooks": []}, r"use_ema=false"),
         ({"train_pipeline": []}, r"use train_dataloader\.dataset\.pipeline"),
         ({"work_dir": "x"}, "set by CY"),
+        ({"model.backbone.pretrained": "torchvision://resnet18"}, "cannot load"),
+        ({"model.neck.init_cfg": {"type": "Pretrained", "checkpoint": "a.pth"}}, "cannot load"),
+        ({"optim_wrapper.loss_scale": 512}, r"needs model\.train\.amp=true"),
+        ({"model.data_preprocessor": {"_delete_": True, "type": "DetDataPreprocessor"}}, "mean and std"),
+        ({"custom_hooks": ["x"]}, "invalid MMDetection config"),
         ({"vis_backends": []}, "set by CY"),
         ({"train_dataloader.dataset.pipeline.99.x": 1}, "cannot apply"),
         ({"model.neck.x": "(1,"}, None),
@@ -163,7 +184,7 @@ def test_a_custom_config_migrates_to_the_config_it_describes(custom: Path) -> No
     assert (settings.weight_decay, settings.seed) == (0.01, 7)
     assert settings.backbone_weights is not None
     assert (recipe.predict.conf, recipe.predict.iou, recipe.predict.max_det) == (0.01, 0.6, 50)
-    assert any("torchvision://resnet101" in note for note in notes)
+    assert any("https://download.pytorch.org/models/resnet101" in note for note in notes)
     assert any("train.json" in note for note in notes)
     assert any("work_dir" in note for note in notes)
     assert not any("evaluator" in note for note in notes)
@@ -205,3 +226,68 @@ def test_configs_that_cannot_be_migrated_say_why(custom: Path, line: str, messag
     custom.write_text("_base_ = 'mmdet::faster_rcnn/faster-rcnn_r50_fpn_1x_coco.py'\n" + line, encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         migration.migrate(custom)
+
+
+BASE = "_base_ = 'mmdet::faster_rcnn/faster-rcnn_r50_fpn_1x_coco.py'\n"
+
+
+def test_nothing_is_dropped_without_a_note(custom: Path) -> None:
+    custom.write_text(
+        BASE
+        + "default_hooks = dict(checkpoint=dict(save_best='coco/bbox_mAP_50'))\n"
+        + "randomness = dict(seed=1, deterministic=True)\n"
+        + "train_dataloader = dict(persistent_workers=False)\n"
+        + "optim_wrapper = dict(type='AmpOptimWrapper', loss_scale=512., optimizer=dict(weight_decay=None))\n"
+        + "compile = True\n",
+        encoding="utf-8",
+    )
+    recipe, notes = migration.migrate(custom)
+    text = "\n".join(notes)
+    for expected in ("save_best=coco/bbox_mAP_50", "deterministic", "persistent_workers", "AMP is off"):
+        assert expected in text
+    assert recipe.cfg_options["compile"] is True
+    assert "loss_scale" not in str(recipe.cfg_options)
+    assert recipe.train.weight_decay == 0
+
+
+def test_a_checkpoint_without_a_type_is_still_pretrained(custom: Path) -> None:
+    line = "model = dict(backbone=dict(depth=101, init_cfg=dict(_delete_=True, checkpoint='open-mmlab://resnext101_32x4d')))"
+    custom.write_text(BASE + line, encoding="utf-8")
+    recipe, notes = migration.migrate(custom)
+    assert recipe.train.pretrained
+    assert any("Download https://" in note for note in notes)
+
+
+def test_scaled_learning_rate_is_recorded() -> None:
+    config = _config("retinanet_r50", {"auto_scale_lr.enable": True})
+    assert backend._scaled_learning_rate(options.configured(config), config.train) == pytest.approx(0.01 * 2 / 16)
+
+
+def test_a_changed_backbone_may_add_layers_but_must_use_the_file(tmp_path: Path) -> None:
+    import torch
+
+    known = torch.nn.Linear(2, 2)
+    layers = torch.nn.ModuleDict({"a": known})
+    model = torch.nn.ModuleDict({"backbone": layers})
+    path = tmp_path / "w.pth"
+    torch.save({"renamed.weight": known.weight, "a.bias": known.bias}, path)
+    layers["added"] = torch.nn.Linear(3, 3)
+    with pytest.raises(RuntimeError, match="do not fit"):
+        backend._verify_loaded(model, path, full=False)
+    backend._verify_loaded(model, path, full=False, custom=True)
+    torch.nn.init.constant_(known.weight, 7)
+    torch.nn.init.constant_(known.bias, 7)
+    with pytest.raises(RuntimeError, match="do not fit"):
+        backend._verify_loaded(model, path, full=False, custom=True)
+
+
+def test_a_replaced_backbone_does_not_inherit_the_original_weights(custom: Path) -> None:
+    line = "model = dict(backbone=dict(_delete_=True, type='ResNeXt', depth=50, out_indices=(0, 1, 2, 3)))"
+    custom.write_text(BASE + line, encoding="utf-8")
+    recipe, _ = migration.migrate(custom)
+    assert not recipe.train.pretrained
+    assert "init_cfg" not in str(recipe.cfg_options)
+    config = recipe.model_copy(deep=True)
+    config.train.backbone_weights = Path("resnext.pth")
+    native = backend.native_config(config, custom, custom, ("a",), custom.parent)
+    assert native.model.backbone.init_cfg == {"type": "Pretrained", "checkpoint": "resnext.pth"}

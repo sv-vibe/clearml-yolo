@@ -248,6 +248,7 @@ module = [
     "mmengine.dataset",
     "mmengine.device",
     "mmengine.hooks",
+    "mmengine.optim",
     "mmengine.runner",
     "mmengine.runner.checkpoint",
     "pycocotools",

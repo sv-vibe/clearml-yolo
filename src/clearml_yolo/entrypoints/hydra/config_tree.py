@@ -207,7 +207,11 @@ def _migrated(path: Path, command: str, model: str | None) -> ModelConfig:
     # Imported on use, so ordinary exports import no model runtime.
     from clearml_yolo.adapters.mmdet.migration import migrate
 
-    recipe, notes = migrate(path, preset or None)
+    try:
+        recipe, notes = migrate(path, preset or None)
+    except (AttributeError, ImportError, KeyError, SyntaxError, TypeError) as error:
+        # The config is user code, so it can fail in any of these ways.
+        raise ValueError(f"Cannot read {path}: {type(error).__name__}: {error}") from error
     logger.info("Selected mmdet/{} for {}", recipe.preset, path)
     for note in notes:
         logger.warning("{}", note)

@@ -472,6 +472,13 @@ class PredictSettings(BaseModel):
     )
 
 
+def _text_keys(value: object) -> object:
+    """Accept unquoted YAML list indexes, which load as integers."""
+    if isinstance(value, Mapping):
+        return {str(key): _text_keys(item) for key, item in value.items()}
+    return [_text_keys(item) for item in value] if isinstance(value, list) else value
+
+
 class ModelConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -565,6 +572,8 @@ class ModelConfig(BaseModel):
         if not isinstance(value, Mapping):
             return value
         values = dict(value)
+        if isinstance(values.get("cfg_options"), Mapping):
+            values["cfg_options"] = _text_keys(values["cfg_options"])
         backend, preset = values.get("backend", "ultralytics"), values.get("preset", "default")
         if backend not in PRESETS or preset not in PRESETS[backend]:
             raise ValueError(f"Unknown model preset: {backend}/{preset}")

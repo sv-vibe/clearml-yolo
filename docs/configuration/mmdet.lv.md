@@ -78,6 +78,7 @@ CY pārbauda iestatījumus pirms ClearML uzdevuma izveides. Iestatījumus, ko p�
 
 - Lai mainītu attēla izmēru, mainiet gan `val_dataloader`, gan `test_dataloader` un norādiet jauno izmēru atslēgā `model.train.imgsz`. Apmācības apstrādi mainiet atsevišķi.
 - Ja sarakstā `custom_hooks` noņemat vai pievienojat `EMAHook`, norādiet atbilstošu `model.train.use_ema` vērtību.
+- `auto_scale_lr.enable: true` pārrēķina `model.train.lr` pēc kopējā paketes izmēra, tāpat kā MMDetection. CY parāda iegūto mācīšanās ātrumu.
 - Kontrolpunkts glabā šos iestatījumus, tāpēc nenododiet tos komandai `cy-predict`.
 
 ## MMDetection konfigurācijas migrēšana

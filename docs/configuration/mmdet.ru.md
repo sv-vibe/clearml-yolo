@@ -78,6 +78,7 @@ CY проверяет настройки до создания задачи Clea
 
 - Чтобы изменить размер изображения, измените `val_dataloader` и `test_dataloader` и укажите новый размер в `model.train.imgsz`. Пайплайн обучения меняется отдельно.
 - Если вы удалили или добавили `EMAHook` в `custom_hooks`, укажите соответствующее значение `model.train.use_ema`.
+- `auto_scale_lr.enable: true` пересчитывает `model.train.lr` по общему batch, как в MMDetection. CY выводит итоговый learning rate.
 - Checkpoint хранит эти настройки, поэтому не передавайте их в `cy-predict`.
 
 ## Перенос конфига MMDetection

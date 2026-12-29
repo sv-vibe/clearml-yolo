@@ -6,7 +6,7 @@ from typing import Any
 
 from loguru import logger
 
-from clearml_yolo.core.models import ModelConfig
+from clearml_yolo.core.models import ModelConfig, Preprocessing
 
 CONFIGS = {
     "rtmdet_tiny": "rtmdet/rtmdet_tiny_8xb32-300e_coco.py",
@@ -39,6 +39,9 @@ SECTIONS = frozenset(
         "sync_bn",
         "find_unused_parameters",
         "model_wrapper_cfg",
+        "compile",
+        "activation_checkpointing",
+        "efficient_conv_bn_eval",
     }
 )
 _DATASET = "the ground_truth table"
@@ -69,7 +72,9 @@ OWNED: dict[str, str] = {
 }
 DATASET_KEYS = frozenset({"ann_file", "data_root", "data_prefix", "metainfo"})
 COCO_CLASSES = 80
+AMP_KEYS = frozenset({"loss_scale", "dtype", "use_fsdp"})
 MISSING = object()
+BACKBONE_WEIGHTS = "model.backbone.init_cfg"
 
 
 def nodes(value: Any) -> Iterator[Any]:
@@ -132,17 +137,75 @@ def input_size(native: Any) -> tuple[str, int | tuple[int, int]]:
     return ("letterbox" if resize.get("keep_ratio") else "stretch"), size
 
 
+def preprocessing(native: Any) -> Preprocessing:
+    """Describe the input of a trained checkpoint."""
+    source = native.model.get("data_preprocessor") or {}
+    if not source.get("mean") or not source.get("std"):
+        raise ValueError("The MMDetection data_preprocessor needs mean and std")
+    resize, size = input_size(native)
+    mean, std = ([float(value) / 255 for value in source[key]] for key in ("mean", "std"))
+    return Preprocessing.model_validate(
+        {
+            "resize": resize,
+            "size": size,
+            "mean": mean,
+            "std": std,
+            "stride": source.get("pad_size_divisor", 32),
+            "color": "RGB" if source.get("bgr_to_rgb") else "BGR",
+        }
+    )
+
+
+def extra_checkpoints(model: Any) -> list[str]:
+    """Find weights that a model part would load by itself, outside CY's asset handling."""
+    return [
+        str(node.get("pretrained") or node.get("checkpoint"))
+        for node in nodes(model)
+        if isinstance(node.get("pretrained") or node.get("checkpoint"), str)
+    ]
+
+
+def _merge(target: dict[str, Any], values: Mapping[str, Any], prefix: str) -> None:
+    for key, value in values.items():
+        path = f"{prefix}{key}"
+        if key not in target:
+            target[key] = value
+        elif isinstance(target[key], dict) and isinstance(value, dict):
+            _merge(target[key], value, f"{path}.")
+        elif target[key] != value:
+            raise ValueError(f"model.cfg_options sets {path} twice")
+
+
+def nested(options: Mapping[str, Any]) -> dict[str, Any]:
+    """Join dotted and nested keys; MMEngine alone would let a later section replace earlier keys."""
+    result: dict[str, Any] = {}
+    for dotted, value in options.items():
+        *parents, name = dotted.split(".")
+        branch: Any = {name: value}
+        for parent in reversed(parents):
+            branch = {parent: branch}
+        _merge(result, branch, "")
+    return result
+
+
 def _reject_owned_names(options: Any) -> None:
     for node in nodes(options):
         for key, value in node.items():
             name = str(key).rpartition(".")[2]
             if name in DATASET_KEYS or (name == "num_classes" and value != COCO_CLASSES):
                 raise ValueError(f"model.cfg_options cannot set {key}; CY takes it from {_DATASET}")
+    if found := extra_checkpoints(options.get("model")):
+        raise ValueError(
+            f"model.cfg_options cannot load {found[0]}; use model.train.backbone_weights or model.train.weights"
+        )
 
 
 def _reject_changes(original: Any, native: Any) -> None:
     for path, setting in OWNED.items():
-        if lookup(original, path) != lookup(native, path):
+        changed = lookup(native, path)
+        if path == BACKBONE_WEIGHTS and changed is MISSING:
+            continue  # A replaced backbone gets its weights from model.train.
+        if lookup(original, path) != changed:
             advice = f"; use {setting}" if setting else "; CY needs the original value"
             raise ValueError(f"model.cfg_options cannot change {path}{advice}")
     for loader in ("train_dataloader", "val_dataloader", "test_dataloader"):
@@ -159,6 +222,8 @@ def _require_visible_values(config: ModelConfig, native: Any) -> None:
         raise ValueError(f"The MMDetection test pipeline uses {expected}; set model.train.imgsz={expected}")
     if config.train.use_ema != has_ema(native):
         raise ValueError(f"Set model.train.use_ema={str(has_ema(native)).lower()} to match custom_hooks")
+    if not config.train.amp and (found := AMP_KEYS & native.optim_wrapper.keys()):
+        raise ValueError(f"optim_wrapper.{min(found)} needs model.train.amp=true")
     if native.val_dataloader.dataset.pipeline != native.test_dataloader.dataset.pipeline:
         logger.warning(
             "Validation and prediction use different MMDetection pipelines (val_dataloader, test_dataloader)"
@@ -170,9 +235,8 @@ def configured(config: ModelConfig) -> Any:
     native = original_config(config.preset)
     if not config.cfg_options:
         return native
-    options = _native_value(config.cfg_options)
-    for key in options:
-        section = key.partition(".")[0]
+    options = nested(_native_value(config.cfg_options))
+    for section in options:
         if section not in SECTIONS:
             hint = "; use train_dataloader.dataset.pipeline" if section == "train_pipeline" else ""
             hint = "; use val_dataloader and test_dataloader" if section == "test_pipeline" else hint
@@ -181,8 +245,12 @@ def configured(config: ModelConfig) -> Any:
     original = native.copy()
     try:
         native.merge_from_dict(options)
-    except (KeyError, TypeError) as error:
+    except (AttributeError, KeyError, TypeError) as error:
         raise ValueError(f"MMDetection cannot apply model.cfg_options: {error}") from error
-    _reject_changes(original, native)
-    _require_visible_values(config, native)
+    try:
+        _reject_changes(original, native)
+        _require_visible_values(config, native)
+        preprocessing(native)
+    except (AttributeError, KeyError, TypeError) as error:
+        raise ValueError(f"model.cfg_options builds an invalid MMDetection config: {error}") from error
     return native

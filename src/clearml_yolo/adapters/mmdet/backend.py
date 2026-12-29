@@ -10,7 +10,7 @@ import importlib.metadata
 import json
 import math
 import os
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -19,7 +19,7 @@ import pandas as pd
 import yaml
 from loguru import logger
 
-from clearml_yolo.adapters.mmdet.options import CONFIGS, configured, input_size
+from clearml_yolo.adapters.mmdet.options import CONFIGS, configured, nodes, preprocessing
 from clearml_yolo.adapters.observability.progress import image_progress
 from clearml_yolo.adapters.runtime.distributed import global_batch_per_rank
 from clearml_yolo.adapters.storage.filesystem import validate_output_tree
@@ -32,7 +32,6 @@ from clearml_yolo.core.models import (
     Device,
     ModelConfig,
     PredictSettings,
-    Preprocessing,
     TrainSettings,
 )
 from clearml_yolo.core.transforms import TransformConfig
@@ -138,11 +137,7 @@ def native_config(
         native.model.backbone.pop("init_cfg", None)
         native.load_from = str(settings.weights)
     elif settings.backbone_weights is not None:
-        if "init_cfg" not in native.model.backbone:
-            native.model.backbone.init_cfg = {"type": "Pretrained"}
-            if config.preset.startswith("rtmdet"):
-                # The published CSPNeXt files store whole classifiers.
-                native.model.backbone.init_cfg.prefix = "backbone."
+        native.model.backbone.setdefault("init_cfg", {"type": "Pretrained"})
         native.model.backbone.init_cfg.checkpoint = str(settings.backbone_weights)
     elif settings.pretrained:
         raise ValueError("Prepare the MMDetection backbone before native construction")
@@ -154,7 +149,7 @@ def native_config(
 
 
 def _warn_schedule(settings: TrainSettings, preset: str, native: Any, *, custom: bool) -> None:
-    floors = [rule.eta_min for rule in native.param_scheduler if "eta_min" in rule]
+    floors = [rule["eta_min"] for rule in nodes(native.get("param_scheduler")) if "eta_min" in rule]
     if floors and settings.lr <= max(floors):
         logger.warning(
             "mmdet/{} ends its original schedule at the fixed learning rate {}, which is not below "
@@ -174,45 +169,106 @@ def _warn_schedule(settings: TrainSettings, preset: str, native: Any, *, custom:
         )
 
 
-def _verify_loaded(model: Any, weights: Path, *, full: bool) -> None:
-    """MMEngine only logs tensors it cannot load, so compare the model with the file.
+def _scaled_learning_rate(native: Any, settings: TrainSettings) -> float:
+    """Return the rate MMEngine starts from; auto_scale_lr changes it by the total batch."""
+    scaling = native.get("auto_scale_lr") or {}
+    if not scaling.get("enable") or settings.batch is None:
+        return settings.lr
+    scaled = settings.lr * settings.batch / float(scaling["base_batch_size"])
+    logger.warning("auto_scale_lr changes model.train.lr from {} to {}", settings.lr, scaled)
+    return scaled
 
-    A full checkpoint may have another number of classes: a head tensor can then differ in shape
-    and keeps its new values, but every tensor name must exist.
-    """
-    import torch
+
+def _stored_tensors(weights: Path) -> dict[str, Any]:
     from mmengine.runner.checkpoint import CheckpointLoader
 
     payload = CheckpointLoader.load_checkpoint(str(weights), map_location="cpu")
-    stored = payload.get("state_dict", payload)
+    # MMEngine uses "state_dict"; Swin and PVT publish their tensors under "model".
+    for key in ("state_dict", "model"):
+        if isinstance(payload.get(key), Mapping):
+            return dict(payload[key])
+    return dict(payload)
+
+
+def _match_prefix(native: Any, weights: Path) -> None:
+    """Read a backbone from a whole model file or from a backbone file, whichever it is."""
+    initial = native.model.backbone.init_cfg
+    initial.pop("prefix", None)
+    if any(name.startswith("backbone.") for name in _stored_tensors(weights)):
+        initial.prefix = "backbone."
+
+
+def _new_tensors(names: list[str], current: dict[str, Any], stored: dict[str, Any]) -> list[str]:
+    """Return tensors whose values are nowhere in the file; a backbone can rename what it loads."""
+    import torch
+
+    by_shape: dict[Any, list[Any]] = {}
+    for value in stored.values():
+        if isinstance(value, torch.Tensor):
+            by_shape.setdefault(value.shape, []).append(value)
+
+    def found(value: Any) -> bool:
+        return any(torch.equal(source.to(value), value) for source in by_shape.get(value.shape, []))
+
+    return [name for name in names if not found(current[name])]
+
+
+def _verify_loaded(model: Any, weights: Path, *, full: bool, custom: bool = False) -> None:
+    """MMEngine only logs tensors it cannot load, so compare the model with the file.
+
+    A full checkpoint may have another number of classes: a head tensor can then differ in shape
+    and keeps its new values, but every tensor name must exist. A ``custom`` model may add layers
+    or rename stored tensors while loading; then the file must still supply some of its values.
+    """
+    import torch
+
+    stored = _stored_tensors(weights)
     if not full:
         stored = {key.removeprefix("backbone."): value for key, value in stored.items()}
-    replaced = []
-    for name, value in (model if full else model.backbone).state_dict().items():
-        if name.endswith("num_batches_tracked"):
-            continue
+    current = {
+        name: value
+        for name, value in (model if full else model.backbone).state_dict().items()
+        if not name.endswith("num_batches_tracked")
+    }
+    replaced, missing = [], []
+    for name, value in current.items():
         source = stored.get(name)
         if full and source is not None and source.shape != value.shape and not name.startswith(("backbone.", "neck.")):
             replaced.append(name)
         elif source is None or source.shape != value.shape or not torch.equal(source.to(value), value):
-            raise RuntimeError(f"The MMDetection weights in {weights} do not fit this preset: {name}")
+            missing.append(name)
+    if missing and custom:
+        new = _new_tensors(missing, current, stored)
+        if len(new) < len(current):
+            replaced, missing = replaced + new, []
+    if missing:
+        raise RuntimeError(f"The MMDetection weights in {weights} do not fit this preset: {missing[0]}")
     if replaced:
-        logger.warning("These layers start from new values because their shape differs in {}: {}", weights, replaced)
+        logger.warning(
+            "{} of {} tensors are not in {} and start from new values: {}",
+            len(replaced),
+            len(current),
+            weights,
+            replaced,
+        )
 
 
 class _OwnerHook:
     """Mixin for an MMEngine hook that reports scalars to the invocation owner."""
 
-    def __init__(self, report: Callable[[str, float, int], None], weights: Path | None, *, full: bool) -> None:
+    def __init__(
+        self, report: Callable[[str, float, int], None], weights: Path | None, *, full: bool, custom: bool = False
+    ) -> None:
         self.report = report
         self.weights = weights
         self.full = full
+        self.custom = custom
         self.metrics: dict[str, float] = {}
 
     def before_train(self, runner: Any) -> None:
         if self.weights is not None:
             model = runner.model.module if hasattr(runner.model, "module") else runner.model
-            _verify_loaded(model, self.weights, full=self.full)
+            _verify_loaded(model, self.weights, full=self.full, custom=self.custom)
 
     def after_train_epoch(self, runner: Any) -> None:
         for name, buffer in runner.message_hub.log_scalars.items():
@@ -237,22 +293,6 @@ class _OwnerHook:
     def _emit(self, runner: Any, name: str, value: float, step: int) -> None:
         if runner.rank == 0:
             self.report(name, value, step)
-
-
-def _preprocessing(native: Any) -> Preprocessing:
-    source = native.model.data_preprocessor
-    resize, size = input_size(native)
-    mean, std = ([float(value) / 255 for value in source[key]] for key in ("mean", "std"))
-    return Preprocessing.model_validate(
-        {
-            "resize": resize,
-            "size": size,
-            "mean": mean,
-            "std": std,
-            "stride": source.get("pad_size_divisor", 32),
-            "color": "RGB" if source.get("bgr_to_rgb") else "BGR",
-        }
-    )
 
 
 def train(
@@ -280,6 +320,11 @@ def train(
         native,
         custom=any(key.partition(".")[0] == "param_scheduler" for key in config.cfg_options),
     )
+    if settings.weights is None and settings.backbone_weights is not None:
+        _match_prefix(native, settings.backbone_weights)
+    # Fail before training rather than after it.
+    described = preprocessing(native)
+    learning_rate = _scaled_learning_rate(native, settings)
     output.mkdir(parents=True, exist_ok=True)
     from mmdet.utils import register_all_modules
     from mmengine import dist
@@ -287,7 +332,12 @@ def train(
     from mmengine.runner import Runner
 
     register_all_modules()
-    hook = type("OwnerHook", (_OwnerHook, Hook), {})(report, initial, full=settings.weights is not None)
+    hook = type("OwnerHook", (_OwnerHook, Hook), {})(
+        report,
+        initial,
+        full=settings.weights is not None,
+        custom=any(key.startswith("model") for key in config.cfg_options),
+    )
     with _native_process(_device(settings.device)):
         runner = Runner.from_cfg(native)
         runner.register_hook(hook, priority="LOWEST")
@@ -303,6 +353,7 @@ def train(
     effective = {
         **settings.model_dump(mode="json"),
         "world_size": world,
+        "scaled_lr": learning_rate,
         "mmdet_config": CONFIGS[config.preset],
         "cfg_options": config.cfg_options,
         # JSON turns the tuples of the native config into plain lists.
@@ -314,7 +365,7 @@ def train(
             backend="mmdet",
             preset=config.preset,
             class_names=names,
-            preprocessing=_preprocessing(native),
+            preprocessing=described,
             dependencies={
                 name: importlib.metadata.version(name)
                 for name in ("torch", "torchvision", "cy-mmdet", "cy-mmcv", "onedl-mmengine", "onedl-mmdetection")
@@ -349,7 +400,7 @@ def _load(descriptor: CheckpointMetadata, weights: Path, settings: PredictSettin
         raise ValueError(f"The checkpoint does not store its MMDetection config and classes: {weights}") from error
     if tuple(names) != descriptor.class_names:
         raise ValueError("The MMDetection checkpoint classes disagree with its descriptor")
-    if _preprocessing(native) != descriptor.preprocessing:
+    if preprocessing(native) != descriptor.preprocessing:
         raise ValueError("The MMDetection checkpoint preprocessing disagrees with its descriptor")
     _apply_limits(native.model, settings, len(names))
     model = init_detector(native, str(weights), device=_device(settings.device))
