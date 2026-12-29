@@ -28,6 +28,7 @@ from clearml_yolo.adapters.integrations.native_ddp import native_ddp_relay
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.filesystem import model_weights_path
 from clearml_yolo.adapters.storage.population import population_counts
+from clearml_yolo.adapters.yolo.analytics import disable_vendor_requests
 from clearml_yolo.adapters.yolo.config import requested_settings, write_native_yaml
 from clearml_yolo.application.contracts import PreparedDataset, TrainResult
 from clearml_yolo.core.transforms import TransformConfig
@@ -51,6 +52,7 @@ def execute_training(
     with trace_operation("native.import.yolo"):
         from ultralytics.models import YOLO
 
+    disable_vendor_requests()
     with trace_operation("training.model.load", context={"path": str(architecture)}):
         model = YOLO(model_weights_path(architecture))
     if model.task != "detect":

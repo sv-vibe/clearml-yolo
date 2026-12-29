@@ -27,7 +27,7 @@ from clearml_yolo.adapters.integrations.native_runtime import (
     native_runtime,
 )
 from clearml_yolo.adapters.storage.filesystem import validate_output_tree
-from clearml_yolo.adapters.yolo.analytics import disable_usage_events
+from clearml_yolo.adapters.yolo.analytics import disable_vendor_requests
 from clearml_yolo.core.transforms import TransformConfig
 
 _fixed_recipe: ContextVar[tuple[int, int] | None] = ContextVar("fixed_training_recipe", default=None)
@@ -87,7 +87,7 @@ class OwnedDetectionTrainer(DetectionTrainer):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         # Fresh DDP interpreters construct this class too, so every process that trains is covered.
-        disable_usage_events()
+        disable_vendor_requests()
         with native_runtime():
             super().__init__(*args, **kwargs)
 

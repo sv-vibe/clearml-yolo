@@ -33,7 +33,11 @@ def test_the_libraries_understand_the_switches(workspace: Path) -> None:
     program = """
 import json, socket, sys
 hosts = []
-sys.addaudithook(lambda event, args: hosts.append(str(args[0])) if event == "socket.getaddrinfo" else None)
+def block(event, args):
+    if event == "socket.getaddrinfo":
+        hosts.append(str(args[0]))
+        raise OSError("tests must not reach the network")
+sys.addaudithook(block)
 from clearml_yolo.adapters.runtime.bootstrap import initialize_runtime_environment
 initialize_runtime_environment()
 import albumentations
@@ -55,11 +59,11 @@ def test_ultralytics_events_are_off_without_touching_settings(monkeypatch: pytes
     from ultralytics.utils import SETTINGS
     from ultralytics.utils.events import events
 
-    from clearml_yolo.adapters.yolo.analytics import disable_usage_events
+    from clearml_yolo.adapters.yolo.analytics import disable_vendor_requests
 
     monkeypatch.setattr(events, "enabled", True)
     before = dict(SETTINGS)
-    disable_usage_events()
+    disable_vendor_requests()
     assert events.enabled is False
     assert dict(SETTINGS) == before
 
@@ -85,3 +89,23 @@ def test_clearml_does_not_request_updates(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr("requests.get", lambda *_args, **_kwargs: pytest.fail("update request"))
     _disable_update_check()
     assert check_updates.CheckPackageUpdates.check_new_package_available(only_once=True) is None
+
+
+def test_training_does_not_ask_for_a_newer_release(monkeypatch: pytest.MonkeyPatch) -> None:
+    from ultralytics.models import YOLO
+    from ultralytics.utils import checks
+
+    from clearml_yolo.adapters.yolo.analytics import disable_vendor_requests
+
+    class StopBeforeTraining(Exception):  # noqa: N818 - control flow of this test
+        pass
+
+    def trainer(*_args: object, **_kwargs: object) -> None:
+        raise StopBeforeTraining
+
+    monkeypatch.setattr(checks, "ONLINE", True)
+    monkeypatch.setattr(checks, "check_pip_update_available", checks.check_pip_update_available)
+    monkeypatch.setattr(checks, "check_latest_pypi_version", lambda *_args: pytest.fail("update request"))
+    disable_vendor_requests()
+    with pytest.raises(StopBeforeTraining):
+        YOLO("yolo11n.yaml").train(data="unused.yaml", trainer=trainer)

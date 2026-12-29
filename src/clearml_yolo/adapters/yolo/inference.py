@@ -20,7 +20,7 @@ from clearml_yolo.adapters.storage.filesystem import (
     validate_output_tree,
     write_path,
 )
-from clearml_yolo.adapters.yolo.analytics import disable_usage_events
+from clearml_yolo.adapters.yolo.analytics import disable_vendor_requests
 from clearml_yolo.adapters.yolo.config import execution_settings, requested_settings
 from clearml_yolo.application.contracts import (
     ImageNameMode as ImageNameMode,  # noqa: PLC0414 - typed adapter interface
@@ -194,7 +194,7 @@ def predict_on_images(
     with trace_operation("yolo.model.load", context={"path": str(weights)}):
         from ultralytics.models import YOLO
 
-        disable_usage_events()
+        disable_vendor_requests()
         model = YOLO(str(model_weights_path(weights)))
     if model.task != "detect":
         raise ValueError(f"Prediction requires a detection model; loaded task={model.task!r}")

@@ -50,7 +50,7 @@ Pagaidu failiem izmantojiet `CY_RUNTIME_TEMP_ROOT` (pēc noklusējuma `CY_HOME/.
 
 ## Analītika
 
-CY komandas izslēdz lietošanas statistikas vākšanu un atjauninājumu pārbaudi bibliotēkās Ultralytics, ClearML, FiftyOne, Hugging Face Hub un Albumentations. Jūsu ClearML serveris joprojām saņem uzdevumus, un lejupielādes darbojas. CY nemaina šo bibliotēku iestatījumu failus, tāpēc ārpus CY tās ievēro savus iestatījumus. Lai arī tur izslēgtu Ultralytics notikumus, izpildiet `yolo settings sync=False`.
+CY komandas izslēdz lietošanas statistikas vākšanu un atjauninājumu pārbaudi bibliotēkās Ultralytics, ClearML, FiftyOne, Hugging Face Hub, ONNX Runtime un Albumentations. Jūsu ClearML serveris joprojām saņem uzdevumus, un lejupielādes darbojas. CY nemaina šo bibliotēku iestatījumu failus, tāpēc ārpus CY tās ievēro savus iestatījumus. Lai arī tur izslēgtu Ultralytics notikumus, izpildiet `yolo settings sync=False`.
 
 ## Piekļuves dati
 

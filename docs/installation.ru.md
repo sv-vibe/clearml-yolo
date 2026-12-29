@@ -117,7 +117,7 @@ WARNING | Git working tree could not be verified for launch directory '/workspac
 
 ## Аналитика
 
-Команды CY отключают сбор статистики использования и проверку обновлений в Ultralytics, ClearML, FiftyOne, Hugging Face Hub и Albumentations. Ваш сервер ClearML по-прежнему получает задачи, загрузка файлов работает. CY не меняет файлы настроек этих библиотек, поэтому вне CY они следуют собственным настройкам. Чтобы отключить события Ultralytics и там, выполните `yolo settings sync=False`.
+Команды CY отключают сбор статистики использования и проверку обновлений в Ultralytics, ClearML, FiftyOne, Hugging Face Hub, ONNX Runtime и Albumentations. Ваш сервер ClearML по-прежнему получает задачи, загрузка файлов работает. CY не меняет файлы настроек этих библиотек, поэтому вне CY они следуют собственным настройкам. Чтобы отключить события Ultralytics и там, выполните `yolo settings sync=False`.
 
 ## Учётные данные
 

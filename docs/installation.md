@@ -50,7 +50,7 @@ Use `CY_RUNTIME_TEMP_ROOT` for temporary files (default `CY_HOME/.tmp`) and `CY_
 
 ## Analytics
 
-CY commands turn off usage analytics and update checks in Ultralytics, ClearML, FiftyOne, Hugging Face Hub and Albumentations. Your ClearML server still receives your tasks, and downloads still work. CY does not change the settings files of these libraries, so running them outside CY follows their own settings. To turn off Ultralytics events there too, run `yolo settings sync=False`.
+CY commands turn off usage analytics and update checks in Ultralytics, ClearML, FiftyOne, Hugging Face Hub, ONNX Runtime and Albumentations. Your ClearML server still receives your tasks, and downloads still work. CY does not change the settings files of these libraries, so running them outside CY follows their own settings. To turn off Ultralytics events there too, run `yolo settings sync=False`.
 
 ## Credentials
 

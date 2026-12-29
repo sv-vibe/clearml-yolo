@@ -426,6 +426,7 @@ ignore_imports =
     clearml_yolo.adapters.integrations.native_runtime -> clearml_yolo.adapters.runtime.bootstrap
     clearml_yolo.adapters.integrations.training -> clearml_yolo.adapters.clearml.native
     clearml_yolo.adapters.integrations.training -> clearml_yolo.adapters.clearml.session
+    clearml_yolo.adapters.integrations.training -> clearml_yolo.adapters.yolo.analytics
     clearml_yolo.adapters.integrations.training -> clearml_yolo.adapters.yolo.config
     clearml_yolo.adapters.integrations.detectors -> clearml_yolo.adapters.assets.execution
     clearml_yolo.adapters.integrations.native_backend -> clearml_yolo.adapters.fcos.backend
