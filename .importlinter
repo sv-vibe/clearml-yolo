@@ -105,6 +105,7 @@ ignore_imports =
     clearml_yolo.adapters.yolo.benchmark -> torch
     clearml_yolo.adapters.yolo.benchmark -> ultralytics
     clearml_yolo.adapters.yolo.benchmark -> tensorrt
+    clearml_yolo.adapters.yolo.analytics -> ultralytics
     clearml_yolo.adapters.yolo.assets -> ultralytics
     clearml_yolo.adapters.yolo.augmentation -> ultralytics
     clearml_yolo.adapters.yolo.ground_truth -> ultralytics
@@ -402,6 +403,7 @@ ignore_imports =
     clearml_yolo.adapters.yolo.batch_probe -> clearml_yolo.adapters.augmentation.probe
     clearml_yolo.adapters.clearml.report -> clearml_yolo.adapters.evaluation.summaries
     clearml_yolo.adapters.clearml.models -> clearml_yolo.adapters.reporting.workbook_identity
+    clearml_yolo.adapters.integrations.native_trainer -> clearml_yolo.adapters.yolo.analytics
     clearml_yolo.adapters.integrations.native_trainer -> clearml_yolo.adapters.yolo.augmentation
     clearml_yolo.adapters.integrations.detectors -> clearml_yolo.adapters.clearml.detectors
     clearml_yolo.adapters.integrations.detectors -> clearml_yolo.adapters.clearml.session

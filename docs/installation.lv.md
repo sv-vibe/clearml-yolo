@@ -48,6 +48,10 @@ WARNING | Git working tree could not be verified for launch directory '/workspac
 
 Pagaidu failiem izmantojiet `CY_RUNTIME_TEMP_ROOT` (pēc noklusējuma `CY_HOME/.tmp`), bet izpildes gaitas JSON failam — `CY_PROGRESS_FILE`. Abiem jāatrodas zem `CY_HOME`. Iestatiet `LOGURU_LEVEL=INFO`, lai samazinātu izvadi, vai `TRACE`, lai izpētītu aizķeršanos. Pilnai kļūdu izsekošanai izmantojiet `HYDRA_FULL_ERROR=1`.
 
+## Analītika
+
+CY komandas izslēdz lietošanas statistikas vākšanu un atjauninājumu pārbaudi bibliotēkās Ultralytics, ClearML, FiftyOne, Hugging Face Hub un Albumentations. Jūsu ClearML serveris joprojām saņem uzdevumus, un lejupielādes darbojas. CY nemaina šo bibliotēku iestatījumu failus, tāpēc ārpus CY tās ievēro savus iestatījumus. Lai arī tur izslēgtu Ultralytics notikumus, izpildiet `yolo settings sync=False`.
+
 ## Piekļuves dati
 
 /clearml.conf` (`CLEARML_CONFIG_FILE`) or supply `CLEARML_API_HOST`, `CLEARML_API_ACCESS_KEY` and `CLEARML_API_SECRET_KEY` through the environment. FiftyOne reads `FIFTYONE_DATABASE_URI`. Keep secrets out of project YAML.

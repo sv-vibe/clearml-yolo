@@ -115,6 +115,10 @@ WARNING | Git working tree could not be verified for launch directory '/workspac
 
 Переменные `CY_RUNTIME_ARENA`, `CY_CAPTURE_STDERR_TTY`, `CY_SCALAR_JOURNAL`, `CY_CLEARML_OWNER_PID`, `CY_CLEARML_OWNER_TASK_ID`, `CY_EXECUTION_CHANNEL_FD`, `CY_EXECUTION_OWNER_PID`, `CY_MODEL_PROCESS_OWNER`, `CY_DIRECT_MODEL_PROCESS_OWNER`, `CY_TRAINING_WORKER_OWNER`, `CY_BATCH_CASE_OWNER` и `CY_FIFTYONE_START_GATE` CY выставляет сам для своих дочерних процессов. Не задавайте их вручную. Стандартные переменные распределённого запуска (`WORLD_SIZE`, `RANK`, `LOCAL_RANK`) и `CUDA_VISIBLE_DEVICES` читаются как обычно для PyTorch.
 
+## Аналитика
+
+Команды CY отключают сбор статистики использования и проверку обновлений в Ultralytics, ClearML, FiftyOne, Hugging Face Hub и Albumentations. Ваш сервер ClearML по-прежнему получает задачи, загрузка файлов работает. CY не меняет файлы настроек этих библиотек, поэтому вне CY они следуют собственным настройкам. Чтобы отключить события Ultralytics и там, выполните `yolo settings sync=False`.
+
 ## Учётные данные
 
 CY не хранит учётные данные в своей конфигурации. Он передаёт их получение библиотекам.
