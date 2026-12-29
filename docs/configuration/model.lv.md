@@ -25,6 +25,7 @@ cy-train --cfg job model=rfdetr/nano
 | `backend` | `ultralytics` |
 | `preset` | `default` |
 | `source_dir` | `null` |
+| `cfg_options` | `{}` |
 | `train` | ↓ |
 | `predict` | ↓ |
 

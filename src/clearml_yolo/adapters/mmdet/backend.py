@@ -19,6 +19,7 @@ import pandas as pd
 import yaml
 from loguru import logger
 
+from clearml_yolo.adapters.mmdet.options import CONFIGS, configured, input_size
 from clearml_yolo.adapters.observability.progress import image_progress
 from clearml_yolo.adapters.runtime.distributed import global_batch_per_rank
 from clearml_yolo.adapters.storage.filesystem import validate_output_tree
@@ -26,7 +27,6 @@ from clearml_yolo.application.contracts import PREDICTION_COLUMNS, PreparedDatas
 from clearml_yolo.application.training_workers import BatchProbeRequest, ProbeRankResult
 from clearml_yolo.core.models import (
     MMDET_RECIPES,
-    PRESETS,
     BackendTrainResult,
     CheckpointMetadata,
     Device,
@@ -37,16 +37,6 @@ from clearml_yolo.core.models import (
 )
 from clearml_yolo.core.transforms import TransformConfig
 
-CONFIGS = {
-    "rtmdet_tiny": "rtmdet/rtmdet_tiny_8xb32-300e_coco.py",
-    "rtmdet_s": "rtmdet/rtmdet_s_8xb32-300e_coco.py",
-    "rtmdet_m": "rtmdet/rtmdet_m_8xb32-300e_coco.py",
-    "rtmdet_l": "rtmdet/rtmdet_l_8xb32-300e_coco.py",
-    "dino_r50": "dino/dino-4scale_r50_8xb2-12e_coco.py",
-    "faster_rcnn_r50": "faster_rcnn/faster-rcnn_r50_fpn_1x_coco.py",
-    "cascade_rcnn_r50": "cascade_rcnn/cascade-rcnn_r50_fpn_1x_coco.py",
-    "retinanet_r50": "retinanet/retinanet_r50_fpn_1x_coco.py",
-}
 _BEST = "coco/bbox_mAP"
 _ANNOTATIONS = "_annotations.coco.json"
 
@@ -123,11 +113,11 @@ def native_config(
     config: ModelConfig, train: Path, val: Path, names: tuple[str, ...], output: Path, *, world_size: int = 1
 ) -> Any:
     """Load the original config and bind only the dataset, the output and the visible settings."""
-    from cy_mmdet.config import bind_dataset, config_path
-    from mmengine.config import Config
+    from cy_mmdet.config import bind_dataset
 
     settings = config.train
-    native = Config.fromfile(config_path(CONFIGS[config.preset]))
+    native = configured(config)
+    _apply_limits(native.model, config.predict, len(names))
     bind_dataset(native, train, val, list(names))
     native.work_dir = str(output)
     native.launcher = "pytorch" if world_size > 1 else "none"
@@ -143,11 +133,16 @@ def native_config(
     if settings.amp:
         # The same change as the --amp option of MMDetection's own training script.
         native.optim_wrapper.type = "AmpOptimWrapper"
-        native.optim_wrapper.loss_scale = "dynamic"
+        native.optim_wrapper.setdefault("loss_scale", "dynamic")
     if settings.weights is not None:
         native.model.backbone.pop("init_cfg", None)
         native.load_from = str(settings.weights)
     elif settings.backbone_weights is not None:
+        if "init_cfg" not in native.model.backbone:
+            native.model.backbone.init_cfg = {"type": "Pretrained"}
+            if config.preset.startswith("rtmdet"):
+                # The published CSPNeXt files store whole classifiers.
+                native.model.backbone.init_cfg.prefix = "backbone."
         native.model.backbone.init_cfg.checkpoint = str(settings.backbone_weights)
     elif settings.pretrained:
         raise ValueError("Prepare the MMDetection backbone before native construction")
@@ -158,7 +153,7 @@ def native_config(
     return native
 
 
-def _warn_schedule(settings: TrainSettings, preset: str, native: Any) -> None:
+def _warn_schedule(settings: TrainSettings, preset: str, native: Any, *, custom: bool) -> None:
     floors = [rule.eta_min for rule in native.param_scheduler if "eta_min" in rule]
     if floors and settings.lr <= max(floors):
         logger.warning(
@@ -169,7 +164,7 @@ def _warn_schedule(settings: TrainSettings, preset: str, native: Any) -> None:
             settings.lr,
         )
     original = MMDET_RECIPES[preset]["train"]["epochs"]
-    if settings.epochs != original:
+    if settings.epochs != original and not custom:
         logger.warning(
             "mmdet/{} keeps the learning rate schedule of its original {} epochs; model.train.epochs={} only "
             "changes when training stops",
@@ -244,13 +239,14 @@ class _OwnerHook:
             self.report(name, value, step)
 
 
-def _preprocessing(native: Any, preset: str) -> Preprocessing:
+def _preprocessing(native: Any) -> Preprocessing:
     source = native.model.data_preprocessor
+    resize, size = input_size(native)
     mean, std = ([float(value) / 255 for value in source[key]] for key in ("mean", "std"))
     return Preprocessing.model_validate(
         {
-            "resize": "letterbox" if preset.startswith("rtmdet") else "shortest_edge",
-            "size": PRESETS["mmdet"][preset],
+            "resize": resize,
+            "size": size,
             "mean": mean,
             "std": std,
             "stride": source.get("pad_size_divisor", 32),
@@ -278,7 +274,12 @@ def train(
     train_file, val_file, names = _dataset(prepared)
     world = int(os.environ.get("WORLD_SIZE", "1"))
     native = native_config(config, train_file, val_file, names, output, world_size=world)
-    _warn_schedule(settings, config.preset, native)
+    _warn_schedule(
+        settings,
+        config.preset,
+        native,
+        custom=any(key.partition(".")[0] == "param_scheduler" for key in config.cfg_options),
+    )
     output.mkdir(parents=True, exist_ok=True)
     from mmdet.utils import register_all_modules
     from mmengine import dist
@@ -303,6 +304,7 @@ def train(
         **settings.model_dump(mode="json"),
         "world_size": world,
         "mmdet_config": CONFIGS[config.preset],
+        "cfg_options": config.cfg_options,
         # JSON turns the tuples of the native config into plain lists.
         "mmdet": json.loads(json.dumps(native.to_dict())),
     }
@@ -312,7 +314,7 @@ def train(
             backend="mmdet",
             preset=config.preset,
             class_names=names,
-            preprocessing=_preprocessing(native, config.preset),
+            preprocessing=_preprocessing(native),
             dependencies={
                 name: importlib.metadata.version(name)
                 for name in ("torch", "torchvision", "cy-mmdet", "cy-mmcv", "onedl-mmengine", "onedl-mmdetection")
@@ -347,7 +349,7 @@ def _load(descriptor: CheckpointMetadata, weights: Path, settings: PredictSettin
         raise ValueError(f"The checkpoint does not store its MMDetection config and classes: {weights}") from error
     if tuple(names) != descriptor.class_names:
         raise ValueError("The MMDetection checkpoint classes disagree with its descriptor")
-    if _preprocessing(native, descriptor.preset) != descriptor.preprocessing:
+    if _preprocessing(native) != descriptor.preprocessing:
         raise ValueError("The MMDetection checkpoint preprocessing disagrees with its descriptor")
     _apply_limits(native.model, settings, len(names))
     model = init_detector(native, str(weights), device=_device(settings.device))
@@ -370,7 +372,7 @@ def predict(
     size = descriptor.preprocessing.size
     if settings.imgsz not in {None, size}:
         # The recipe rejects this; only a comparison shares its resolution with another family.
-        logger.warning("mmdet/{} is scored at its original imgsz={}, not {}", descriptor.preset, size, settings.imgsz)
+        logger.warning("mmdet/{} is scored at its trained imgsz={}, not {}", descriptor.preset, size, settings.imgsz)
     if settings.half:
         raise ValueError("MMDetection presets do not support half")
     rows: list[list[Any]] = []
@@ -402,7 +404,7 @@ def predict(
     frame = pd.DataFrame(rows, columns=PREDICTION_COLUMNS)
     frame.attrs.update(
         image_paths=list(image_paths),
-        normalized_imgsz=[size, size],
+        normalized_imgsz=[size, size] if isinstance(size, int) else list(size),
         effective_args=settings.model_dump(mode="json")
         | {"backend": config.backend, "preset": descriptor.preset, "imgsz": size, "model": str(weights)}
         | ({"nms": False, "iou": None} if descriptor.preset == "dino_r50" else {}),

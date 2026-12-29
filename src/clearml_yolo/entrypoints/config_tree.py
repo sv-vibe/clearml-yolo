@@ -42,6 +42,7 @@ def _main() -> None:
                 command=arguments.command,
                 model=arguments.model,
                 overwrite=arguments.force,
+                mmdet_config=arguments.from_mmdet,
             )
     except (OSError, ValueError) as error:
         from clearml_yolo.adapters.observability.diagnostics import (

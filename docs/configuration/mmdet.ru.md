@@ -48,6 +48,49 @@ cy-predict model=mmdet/rtmdet_s weights="$TRAIN_TASK_ID" ground_truth=data/groun
 - `half` при предсказании и `iou` для `dino_r50`;
 - `amp=true` для `faster_rcnn_r50` и `cascade_rcnn_r50`. MMDetection считает площадь рамок в FP16, и для рамок крупнее примерно 256×256 пикселей возникает переполнение. Такие рамки обучаются не на том уровне признаков.
 
+## Другие настройки MMDetection
+
+`model.cfg_options` принимает любую настройку исходного конфига, как `--cfg-options` в MMDetection. Ключи можно писать через точку или вложенно. В командной строке перед новым ключом добавьте `+`. Кортеж записывайте текстом, например `"(960, 960)"`. Индекс списка выбирает один шаг пайплайна, а `_delete_: true` заменяет весь раздел.
+
+```bash
+cy-train model=mmdet/dino_r50 +model.cfg_options.optim_wrapper.clip_grad.max_norm=1 ground_truth=data/ground_truth.csv
+```
+
+```yaml
+# model/mmdet/rtmdet_s.yaml
+cfg_options:
+  model.bbox_head.loss_bbox.loss_weight: 3.0
+  train_dataloader.dataset.pipeline.6.prob: 0.3
+```
+
+CY проверяет настройки до создания задачи ClearML. Настройки, которыми управляет сам CY, отклоняются, а сообщение называет нужный ключ CY:
+
+| Настройка MMDetection | Что использовать в CY |
+| --- | --- |
+| Файлы аннотаций, каталоги изображений, имена и число классов | `ground_truth` |
+| `train_cfg.max_epochs` | `model.train.epochs` |
+| Batch и workers загрузчиков обучения и валидации | `model.train.batch`, `model.train.workers` |
+| `optim_wrapper`: `lr`, `weight_decay`, AMP, `accumulative_counts` | `model.train.lr`, `weight_decay`, `amp`, `grad_accum_steps` |
+| `load_from`, `backbone.init_cfg` | `model.train.weights`, `pretrained`, `backbone_weights` |
+| `model.test_cfg`: порог уверенности, IoU для NMS, число рамок | `model.predict.conf`, `iou`, `max_det` |
+| `randomness` | `model.train.seed` |
+| `work_dir`, `resume`, `visualizer`, evaluators, правило выбора лучшего checkpoint, обучение по итерациям, `custom_imports` | недоступно |
+
+- Чтобы изменить размер изображения, измените `val_dataloader` и `test_dataloader` и укажите новый размер в `model.train.imgsz`. Пайплайн обучения меняется отдельно.
+- Если вы удалили или добавили `EMAHook` в `custom_hooks`, укажите соответствующее значение `model.train.use_ema`.
+- Checkpoint хранит эти настройки, поэтому не передавайте их в `cy-predict`.
+
+## Перенос конфига MMDetection
+
+```bash
+cy-init-config --command cy-train --from-mmdet my_config.py configs
+cy-train --config-dir configs --config-name cy-train ground_truth=data/ground_truth.csv
+```
+
+CY загружает ваш конфиг MMDetection 3.x, выбирает ближайший пресет и записывает отличия в `configs/model/mmdet/<preset>.yaml`. Затем CY собирает конфиг из этого файла заново и останавливается, если какой-либо раздел отличается от вашего. Чтобы выбрать пресет самостоятельно, добавьте `--model mmdet/<preset>`. При загрузке выполняется Python-код конфига, поэтому переносите только файлы, которым доверяете.
+
+Прочитайте предупреждения. Датасет не переносится, потому что CY обучает по своему CSV. Если конфиг загружает веса по URL, скачайте файл и укажите путь. Для Faster R-CNN и Cascade R-CNN CY выключает AMP. Конфиги со своими Python-модулями, масками сегментации, обучением по итерациям или другим типом детектора не поддерживаются.
+
 ## Сравнение моделей
 
 `cy-compare` оценивает checkpoint MMDetection в его исходном разрешении, даже если у другой модели другой `imgsz`. Значение `iou` в сравнении общее. DEIMv2 и RF-DETR принимают только `0.7`, поэтому при сравнении с моделью MMDetection укажите `model.predict.iou=0.7`.

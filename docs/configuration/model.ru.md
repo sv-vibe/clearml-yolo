@@ -33,6 +33,7 @@ cy-train --cfg job model=rfdetr/nano
 | `backend` | `ultralytics` | Семейство: `ultralytics`, `deimv2`, `rfdetr`, `fasterrcnn`, `fcos`, `mmdet`. Задаётся выбором `model=...`. |
 | `preset` | `default` | Архитектура внутри семейства, из таблицы ниже. Определяет `model.train.imgsz` по умолчанию. Для `ultralytics` единственный preset — `default`. |
 | `source_dir` | `null` | Только DEIMv2: каталог с исходниками DEIMv2 нужной ревизии. `null` — CY сам скачивает и распаковывает утверждённую ревизию. Для других семейств удалите ключ целиком, даже если он равен `null`. |
+| `cfg_options` | `{}` | Настройки исходного конфига MMDetection. Только для `mmdet`, см. [mmdet](mmdet.ru.md). |
 | `train` | см. ниже | Параметры обучения, таблица `model.train`. |
 | `predict` | см. ниже | Параметры предсказания, таблица `model.predict`. |
 

@@ -131,6 +131,9 @@ ignore_imports =
     clearml_yolo.adapters.mmdet.backend -> torch
     clearml_yolo.adapters.mmdet.backend -> cv2
     clearml_yolo.adapters.mmdet.backend -> cy_mmdet
+    clearml_yolo.adapters.mmdet.options -> cy_mmdet
+    clearml_yolo.adapters.mmdet.options -> mmengine
+    clearml_yolo.adapters.mmdet.migration -> mmengine
     clearml_yolo.adapters.mmdet.backend -> mmcv
     clearml_yolo.adapters.mmdet.backend -> mmdet
     clearml_yolo.adapters.mmdet.backend -> mmengine

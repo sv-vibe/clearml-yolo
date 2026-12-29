@@ -48,6 +48,49 @@ CY rejects a setting that the original config cannot express instead of changing
 - `half` for prediction and `iou` for `dino_r50`;
 - `amp=true` for `faster_rcnn_r50` and `cascade_rcnn_r50`. MMDetection computes box areas in FP16, which overflows for boxes larger than about 256×256 pixels. Those boxes then train on the wrong feature level.
 
+## Other MMDetection options
+
+`model.cfg_options` accepts any setting of the original config, like `--cfg-options` in MMDetection. Use dotted or nested keys. On the command line, add `+` before a new key. Write a tuple as text, for example `"(960, 960)"`. A list index selects one pipeline step, and `_delete_: true` replaces a whole section.
+
+```bash
+cy-train model=mmdet/dino_r50 +model.cfg_options.optim_wrapper.clip_grad.max_norm=1 ground_truth=data/ground_truth.csv
+```
+
+```yaml
+# model/mmdet/rtmdet_s.yaml
+cfg_options:
+  model.bbox_head.loss_bbox.loss_weight: 3.0
+  train_dataloader.dataset.pipeline.6.prob: 0.3
+```
+
+CY checks the options before it creates the ClearML task. It rejects the settings it controls and names the CY setting to use:
+
+| MMDetection setting | Use in CY |
+| --- | --- |
+| Annotation files, image folders, class names and count | `ground_truth` |
+| `train_cfg.max_epochs` | `model.train.epochs` |
+| Batch size and workers of the training and validation loaders | `model.train.batch`, `model.train.workers` |
+| `optim_wrapper`: `lr`, `weight_decay`, AMP, `accumulative_counts` | `model.train.lr`, `weight_decay`, `amp`, `grad_accum_steps` |
+| `load_from`, `backbone.init_cfg` | `model.train.weights`, `pretrained`, `backbone_weights` |
+| `model.test_cfg`: score threshold, NMS IoU, number of boxes | `model.predict.conf`, `iou`, `max_det` |
+| `randomness` | `model.train.seed` |
+| `work_dir`, `resume`, `visualizer`, evaluators, best-checkpoint rule, iteration-based training, `custom_imports` | not available |
+
+- To change the image size, change both `val_dataloader` and `test_dataloader`, and set `model.train.imgsz` to the new size. Change the training pipeline separately.
+- If you remove or add `EMAHook` in `custom_hooks`, set `model.train.use_ema` to match.
+- The checkpoint stores the options, so do not pass them to `cy-predict`.
+
+## Migrate an MMDetection config
+
+```bash
+cy-init-config --command cy-train --from-mmdet my_config.py configs
+cy-train --config-dir configs --config-name cy-train ground_truth=data/ground_truth.csv
+```
+
+CY loads your MMDetection 3.x config, chooses the closest preset and writes the differences to `configs/model/mmdet/<preset>.yaml`. It then rebuilds the config from that file and stops if a section differs from yours. To choose the preset yourself, add `--model mmdet/<preset>`. Loading a config runs its Python code, so migrate only files you trust.
+
+Read the warnings. The dataset is not migrated, because CY trains from its own CSV. If your config downloads weights from a URL, download the file and set the path. CY turns AMP off for Faster R-CNN and Cascade R-CNN. Configs with custom Python modules, segmentation masks, iteration-based training or another detector type are not supported.
+
 ## Comparing models
 
 `cy-compare` scores an MMDetection checkpoint at its original resolution, even if the other model uses another `imgsz`. A comparison shares one `iou`. DEIMv2 and RF-DETR accept only `0.7`, so set `model.predict.iou=0.7` when you compare them with an MMDetection model.

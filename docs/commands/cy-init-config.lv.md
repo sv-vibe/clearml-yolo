@@ -34,12 +34,18 @@ Citam modelim ar `--model` norādiet [iestatījumu kopu](../configuration/model.
 cy-init-config --force configs
 ```
 
+Lai migrētu savu MMDetection konfigurāciju, izmantojiet `--from-mmdet`. Skatiet [MMDetection iestatījumu kopas](../configuration/mmdet.lv.md).
+
+```bash
+cy-init-config --command cy-train --from-mmdet my_config.py configs-mmdet
+```
+
 ## Sintakse un argumenti
 
 ```text
 cy-init-config [-h]
                [--command {cy,cy-train,cy-predict,cy-val,cy-metrics,cy-report,cy-compare,cy-ground-truth,cy-export}]
-               [--force] [--model MODEL]
+               [--force] [--model MODEL] [--from-mmdet CONFIG]
                directory
 ```
 

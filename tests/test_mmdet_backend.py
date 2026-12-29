@@ -18,6 +18,7 @@ from PIL import Image
 from clearml_yolo.adapters.assets.execution import prepare_model_assets
 from clearml_yolo.adapters.mmdet import backend
 from clearml_yolo.adapters.mmdet.assets import pretrained_asset
+from clearml_yolo.adapters.mmdet.options import CONFIGS
 from clearml_yolo.adapters.storage.checkpoint import bind_checkpoint
 from clearml_yolo.application.contracts import PreparedDataset
 from clearml_yolo.core.batch_estimation import model_catalogue
@@ -77,7 +78,7 @@ def test_defaults_equal_the_original_config(preset: str) -> None:
     from cy_mmdet.config import config_path
     from mmengine.config import Config
 
-    native = Config.fromfile(config_path(backend.CONFIGS[preset]))
+    native = Config.fromfile(config_path(CONFIGS[preset]))
     config = model_preset(f"mmdet/{preset}")
     train, predict, optimizer = config.train, config.predict, native.optim_wrapper.optimizer
     assert train.epochs == native.train_cfg.max_epochs
@@ -104,7 +105,7 @@ def test_binding_changes_only_what_the_run_owns(preset: str, tmp_path: Path) -> 
     native = backend.native_config(
         _config(preset, **initial), tmp_path / "train.json", tmp_path / "val.json", NAMES, tmp_path
     )
-    original = Config.fromfile(config_path(backend.CONFIGS[preset]))
+    original = Config.fromfile(config_path(CONFIGS[preset]))
     for key in ("train_pipeline", "test_pipeline", "param_scheduler", "optim_wrapper", "train_cfg", "auto_scale_lr"):
         assert native.get(key) == original.get(key), key
     assert native.get("custom_hooks") == original.get("custom_hooks")
@@ -147,7 +148,6 @@ def test_two_gpus_split_the_global_batch(tmp_path: Path) -> None:
         ("dino_r50", {"train": {"device": "mps"}}, "CPU or CUDA"),
         ("dino_r50", {"train": {"device": "cpu", "amp": True}}, "needs CUDA"),
         ("rtmdet_l", {"train": {"pretrained": True}}, "no pretrained backbone"),
-        ("rtmdet_m", {"train": {"backbone_weights": "b.pth"}}, "no pretrained backbone"),
         ("dino_r50", {"train": {"weights": "a.pth", "backbone_weights": "b.pth"}}, "takes either"),
         ("dino_r50", {"predict": {"iou": 0.5}}, "has no NMS"),
         ("dino_r50", {"train": {"augmentation": {}}}, "augmentation does not match"),

@@ -508,6 +508,20 @@ class ModelConfig(BaseModel):
             "classification": "input",
         },
     )
+    cfg_options: dict[str, JsonValue] = Field(
+        default_factory=dict,
+        description=(
+            "Изменения исходного конфига MMDetection в формате его --cfg-options. Только для mmdet; "
+            "настройки, которыми управляет CY, отклоняются."
+        ),
+        examples=[{"model": {"neck": {"num_outs": 5}}}],
+        json_schema_extra={
+            "shapes": "dict[str, JsonValue]",
+            "applicability": "ModelConfig",
+            "source": "clearml_yolo.core.models.ModelConfig.cfg_options",
+            "classification": "input",
+        },
+    )
     train: TrainSettings = Field(
         default_factory=TrainSettings,
         description=(
@@ -582,6 +596,8 @@ class ModelConfig(BaseModel):
                     raise ValueError("RF-DETR resolution must be square and divisible by 32")
         if self.source_dir is not None and self.backend != "deimv2":
             raise ValueError("source_dir is only supported for DEIMv2")
+        if self.cfg_options and self.backend != "mmdet":
+            raise ValueError("cfg_options is only supported for MMDetection")
         if self.backend == "mmdet":
             self._require_native_mmdet()
             self._require_native_mmdet_weights()
@@ -589,13 +605,15 @@ class ModelConfig(BaseModel):
 
     def _require_native_mmdet(self) -> None:
         """Reject settings that the original MMDetection config has no equivalent for."""
-        train, size = self.train, PRESETS["mmdet"][self.preset]
+        # Options can change these two; the adapter then compares them with the built config.
+        train = self.train
+        size = train.imgsz if self.cfg_options else PRESETS["mmdet"][self.preset]
         selection = f"mmdet/{self.preset}"
         if train.imgsz != size or self.predict.imgsz not in {None, size}:
             raise ValueError(f"{selection} supports only its original resolution, imgsz={size}")
         if train.batch is None:
             raise ValueError(f"{selection} has no batch estimates; set model.train.batch explicitly")
-        if train.use_ema != MMDET_RECIPES[self.preset]["train"]["use_ema"]:
+        if not self.cfg_options and train.use_ema != MMDET_RECIPES[self.preset]["train"]["use_ema"]:
             raise ValueError(f"{selection} supports only its original use_ema={str(not train.use_ema).lower()}")
         if train.amp and self.preset in {"faster_rcnn_r50", "cascade_rcnn_r50"}:
             # MMDetection picks the pyramid level from the box area in FP16, which overflows at 65504.
@@ -615,15 +633,14 @@ class ModelConfig(BaseModel):
         train, selection = self.train, f"mmdet/{self.preset}"
         if train.weights is not None and train.backbone_weights is not None:
             raise ValueError(f"{selection} takes either model.train.weights or model.train.backbone_weights")
-        if self.preset in {"rtmdet_m", "rtmdet_l"} and (
-            train.backbone_weights is not None or (train.pretrained and train.weights is None)
-        ):
+        initial = train.weights or train.backbone_weights
+        if self.preset in {"rtmdet_m", "rtmdet_l"} and train.pretrained and initial is None:
             raise ValueError(
                 f"The original {selection} config has no pretrained backbone; "
-                "set model.train.pretrained=false or model.train.weights"
+                "set model.train.pretrained=false or provide weights"
             )
-        initial = train.weights or train.backbone_weights
-        if not train.pretrained and initial is None and not self.preset.startswith("rtmdet"):
+        frozen = not self.preset.startswith("rtmdet") and not self.cfg_options
+        if not train.pretrained and initial is None and frozen:
             raise ValueError(
                 f"{selection} freezes the first backbone layers and all BatchNorm statistics, so it cannot train "
                 "from random weights; keep model.train.pretrained=true or set weights"
@@ -633,14 +650,14 @@ class ModelConfig(BaseModel):
 def inactive_model_paths(backend: str) -> tuple[str, ...]:
     """Paths owned by the internal runtime record but absent from this public recipe."""
     if backend == "ultralytics":
-        return ("source_dir", "train", "predict")
+        return ("source_dir", "cfg_options", "train", "predict")
     if backend == "deimv2":
-        return ("train.grad_accum_steps", "predict.iou", "predict.half")
+        return ("cfg_options", "train.grad_accum_steps", "predict.iou", "predict.half")
     if backend == "rfdetr":
-        return ("source_dir", "train.backbone_weights", "predict.iou", "predict.half")
+        return ("source_dir", "cfg_options", "train.backbone_weights", "predict.iou", "predict.half")
     if backend == "mmdet":
         return ("source_dir", "predict.half")
-    return ("source_dir",)
+    return ("source_dir", "cfg_options")
 
 
 def model_preset(selection: str) -> ModelConfig:

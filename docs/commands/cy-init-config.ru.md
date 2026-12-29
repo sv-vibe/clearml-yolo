@@ -34,12 +34,18 @@ cy-init-config --force configs
 
 Перезаписывает уже созданные файлы примеров.
 
+Чтобы перенести свой конфиг MMDetection, используйте `--from-mmdet`. См. [Пресеты MMDetection](../configuration/mmdet.ru.md).
+
+```bash
+cy-init-config --command cy-train --from-mmdet my_config.py configs-mmdet
+```
+
 ## Синтаксис и аргументы
 
 ```text
 cy-init-config [-h]
                [--command {cy,cy-train,cy-predict,cy-val,cy-metrics,cy-report,cy-compare,cy-ground-truth,cy-export}]
-               [--force] [--model MODEL]
+               [--force] [--model MODEL] [--from-mmdet CONFIG]
                directory
 ```
 
@@ -49,6 +55,7 @@ cy-init-config [-h]
 | `--command` | `cy` | Команда, для которой создаётся дерево: `cy`, `cy-train`, `cy-predict`, `cy-val`, `cy-metrics`, `cy-report`, `cy-compare`, `cy-ground-truth`, `cy-export`. |
 | `--model` | `ultralytics`; для `cy-export` — `fasterrcnn/resnet50_fpn` | Модель вида `backend/preset` (см. [Модель](../configuration/model.ru.md)). Другая модель, кроме `ultralytics`, допустима только для команд, которые запускают модель: `cy`, `cy-train`, `cy-predict`, `cy-val`, `cy-compare`, `cy-export`. Для `cy-export` — только пресеты Faster R-CNN. |
 | `--force` | выключен | Разрешает заменить существующие файлы примеров. |
+| `--from-mmdet CONFIG` | — | Переносит конфиг MMDetection 3.x; только с `--command cy` или `cy-train`. |
 | `-h`, `--help` | — | Показать справку и выйти. |
 
 ## Как это работает

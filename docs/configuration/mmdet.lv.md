@@ -48,6 +48,49 @@ Ja oriģinālā konfigurācija nevar izteikt iestatījumu, CY to noraida, nevis 
 - `half` prognozēšanai un `iou` modelim `dino_r50`;
 - `amp=true` modeļiem `faster_rcnn_r50` un `cascade_rcnn_r50`. MMDetection aprēķina rāmju laukumu FP16 formātā, un rāmjiem, kas lielāki par aptuveni 256×256 pikseļiem, rodas pārpilde. Šādi rāmji tiek apmācīti nepareizā pazīmju līmenī.
 
+## Citi MMDetection iestatījumi
+
+`model.cfg_options` pieņem jebkuru oriģinālās konfigurācijas iestatījumu, tāpat kā `--cfg-options` MMDetection vidē. Atslēgas var rakstīt ar punktiem vai ligzdoti. Komandrindā pirms jaunas atslēgas pievienojiet `+`. Kortežu rakstiet kā tekstu, piemēram, `"(960, 960)"`. Saraksta indekss izvēlas vienu apstrādes soli, bet `_delete_: true` aizstāj visu sadaļu.
+
+```bash
+cy-train model=mmdet/dino_r50 +model.cfg_options.optim_wrapper.clip_grad.max_norm=1 ground_truth=data/ground_truth.csv
+```
+
+```yaml
+# model/mmdet/rtmdet_s.yaml
+cfg_options:
+  model.bbox_head.loss_bbox.loss_weight: 3.0
+  train_dataloader.dataset.pipeline.6.prob: 0.3
+```
+
+CY pārbauda iestatījumus pirms ClearML uzdevuma izveides. Iestatījumus, ko pārvalda CY, tas noraida un norāda izmantojamo CY atslēgu:
+
+| MMDetection iestatījums | Ko izmantot CY |
+| --- | --- |
+| Anotāciju faili, attēlu mapes, klašu nosaukumi un skaits | `ground_truth` |
+| `train_cfg.max_epochs` | `model.train.epochs` |
+| Apmācības un validācijas ielādētāju paketes izmērs un procesu skaits | `model.train.batch`, `model.train.workers` |
+| `optim_wrapper`: `lr`, `weight_decay`, AMP, `accumulative_counts` | `model.train.lr`, `weight_decay`, `amp`, `grad_accum_steps` |
+| `load_from`, `backbone.init_cfg` | `model.train.weights`, `pretrained`, `backbone_weights` |
+| `model.test_cfg`: ticamības slieksnis, NMS IoU, rāmju skaits | `model.predict.conf`, `iou`, `max_det` |
+| `randomness` | `model.train.seed` |
+| `work_dir`, `resume`, `visualizer`, novērtētāji, labākā kontrolpunkta kārtula, apmācība pēc iterācijām, `custom_imports` | nav pieejams |
+
+- Lai mainītu attēla izmēru, mainiet gan `val_dataloader`, gan `test_dataloader` un norādiet jauno izmēru atslēgā `model.train.imgsz`. Apmācības apstrādi mainiet atsevišķi.
+- Ja sarakstā `custom_hooks` noņemat vai pievienojat `EMAHook`, norādiet atbilstošu `model.train.use_ema` vērtību.
+- Kontrolpunkts glabā šos iestatījumus, tāpēc nenododiet tos komandai `cy-predict`.
+
+## MMDetection konfigurācijas migrēšana
+
+```bash
+cy-init-config --command cy-train --from-mmdet my_config.py configs
+cy-train --config-dir configs --config-name cy-train ground_truth=data/ground_truth.csv
+```
+
+CY ielādē jūsu MMDetection 3.x konfigurāciju, izvēlas tuvāko iestatījumu kopu un ieraksta atšķirības failā `configs/model/mmdet/<preset>.yaml`. Pēc tam CY no šī faila atkārtoti izveido konfigurāciju un aptur darbu, ja kāda sadaļa atšķiras no jūsējās. Lai kopu izvēlētos pats, pievienojiet `--model mmdet/<preset>`. Ielādes laikā tiek izpildīts konfigurācijas Python kods, tāpēc migrējiet tikai uzticamus failus.
+
+Izlasiet brīdinājumus. Datu kopa netiek migrēta, jo CY apmāca no sava CSV faila. Ja konfigurācija lejupielādē svarus no URL, lejupielādējiet failu un norādiet ceļu. Faster R-CNN un Cascade R-CNN modeļiem CY izslēdz AMP. Konfigurācijas ar saviem Python moduļiem, segmentācijas maskām, apmācību pēc iterācijām vai citu detektora tipu netiek atbalstītas.
+
 ## Modeļu salīdzināšana
 
 `cy-compare` novērtē MMDetection kontrolpunktu tā oriģinālajā izšķirtspējā, pat ja otram modelim ir cits `imgsz`. Salīdzinājumā `iou` ir kopīgs. DEIMv2 un RF-DETR pieņem tikai `0.7`, tāpēc, salīdzinot tos ar MMDetection modeli, norādiet `model.predict.iou=0.7`.

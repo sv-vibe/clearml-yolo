@@ -34,12 +34,18 @@ For another model, pass a [preset](../configuration/model.md) such as `deimv2/s`
 cy-init-config --force configs
 ```
 
+To convert your own MMDetection config, use `--from-mmdet`. See [MMDetection presets](../configuration/mmdet.md).
+
+```bash
+cy-init-config --command cy-train --from-mmdet my_config.py configs-mmdet
+```
+
 ## Syntax and arguments
 
 ```text
 cy-init-config [-h]
                [--command {cy,cy-train,cy-predict,cy-val,cy-metrics,cy-report,cy-compare,cy-ground-truth,cy-export}]
-               [--force] [--model MODEL]
+               [--force] [--model MODEL] [--from-mmdet CONFIG]
                directory
 ```
 
