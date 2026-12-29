@@ -9,6 +9,7 @@ from typing import Any, cast
 
 from clearml_yolo.adapters.augmentation.probe import SyntheticAugmentation
 from clearml_yolo.adapters.runtime.gpu_memory import GPUMemory
+from clearml_yolo.adapters.yolo.analytics import disable_vendor_requests
 from clearml_yolo.adapters.yolo.config import batch_probe_settings
 from clearml_yolo.application.training_workers import BatchProbeRequest, ProbeRankResult
 
@@ -83,6 +84,8 @@ def _amp_decision(model: Any, device: Any, world_size: int, requested: bool | st
     from ultralytics.utils import callbacks
     from ultralytics.utils.checks import check_amp
 
+    # The AMP check runs a prediction, which would send an event.
+    disable_vendor_requests()
     if world_size > 1 and (not dist.is_initialized() or dist.get_world_size() != world_size):
         raise RuntimeError("YOLO AMP selection requires the initialized worker process group")
     rank = dist.get_rank() if world_size > 1 else 0

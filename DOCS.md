@@ -154,6 +154,7 @@ Batch profiles bind code identity to the installed `cy-training-pipelines` versi
 ## Diagnostics
 
 - Every Hydra command redirects fds 1/2 to append-only `<arena>/logs/stdout.log`, `stderr.log`, `scalars.jsonl`; a mirror renders readable identifiers; a publisher sends console/scalars about every 2 s (8 s barrier).
+- Commands that load ML libraries set `FIFTYONE_DO_NOT_TRACK=true`, `HF_HUB_DISABLE_TELEMETRY=1`, `NO_ALBUMENTATIONS_UPDATE=1` and `ORT_DISABLE_TELEMETRY=1` unless already set, disable the Ultralytics event sender and update check in every process that trains, predicts or probes, and skip the ClearML SDK update request. Library settings files are not changed.
 - `LOGURU_LEVEL=TRACE` adds `START`/`DONE`/`FAILED`/`INTERRUPTED` records and a watchdog (`TRACE ACTIVE` 30 s, `TRACE STACK snapshot` 60 s) on stderr. `CY_PROGRESS_FILE` (inside `CY_HOME`) holds `progress`, `iteration`, `task_url`.
 
 ## Filesystem and cache deduplication

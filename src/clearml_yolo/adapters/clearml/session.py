@@ -628,6 +628,17 @@ def _release_failure_monitor(state: _InvocationState) -> None:
             raise TaskFinalizationError("ClearML owner status monitor did not confirm release")
 
 
+def _disable_update_check() -> None:
+    """Keep Task.init from reporting SDK versions to ClearML's update server; it has no setting."""
+    try:
+        from clearml.utilities.check_updates import CheckPackageUpdates
+    except ImportError:
+        # Another SDK release may move this private module; that must not stop the run.
+        logger.warning("Cannot disable the ClearML SDK update check in this SDK version")
+        return
+    CheckPackageUpdates._package_version_checked = True  # noqa: SLF001 - the SDK's own once-only guard
+
+
 @contextmanager
 def _capture_sdk_startup(sdk_logger: Any) -> Generator[None, None, None]:
     """Route owned SDK announcements through the required captured-byte publisher.
@@ -717,6 +728,7 @@ def invocation(
             _INCOMPLETE_OWNER.pid = os.getpid()
             _INCOMPLETE_OWNER.task = None
             _INCOMPLETE_OWNER.close_attempted = False
+            _disable_update_check()
             task: Any = Task.init(
                 project_name=config.project_name,
                 task_name=resolve_task_name(config, stage),

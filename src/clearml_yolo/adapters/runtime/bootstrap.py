@@ -23,6 +23,13 @@ from types import FrameType
 
 _LOCK = threading.RLock()
 _ARENA_ENV = "CY_RUNTIME_ARENA"
+# The libraries' own switches against usage analytics and update checks. Child processes inherit them.
+ANALYTICS_SWITCHES = {
+    "FIFTYONE_DO_NOT_TRACK": "true",
+    "HF_HUB_DISABLE_TELEMETRY": "1",
+    "NO_ALBUMENTATIONS_UPDATE": "1",
+    "ORT_DISABLE_TELEMETRY": "1",
+}
 
 
 @dataclass
@@ -52,13 +59,18 @@ def _temporary_root(root: Path) -> Path:
 
 
 def initialize_runtime_environment() -> Path:
-    """Freeze CY_HOME and create project scratch without configuring libraries."""
+    """Freeze CY_HOME, create project scratch and switch off library analytics.
+
+    No other library setting changes, and a value the user has set is kept.
+    """
     with _LOCK:
         root = Path(os.environ.get("CY_HOME") or Path.cwd()).expanduser().resolve()
         temporary = _temporary_root(root)
         root.mkdir(parents=True, exist_ok=True)
         temporary.mkdir(parents=True, exist_ok=True)
         os.environ["CY_HOME"] = str(root)
+        for name, value in ANALYTICS_SWITCHES.items():
+            os.environ.setdefault(name, value)
         return root
 
 

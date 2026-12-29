@@ -48,6 +48,10 @@ WARNING | Git working tree could not be verified for launch directory '/workspac
 
 Use `CY_RUNTIME_TEMP_ROOT` for temporary files (default `CY_HOME/.tmp`) and `CY_PROGRESS_FILE` for JSON progress. Both must stay under `CY_HOME`. Set `LOGURU_LEVEL=INFO` to reduce output or `TRACE` to investigate stalls. Set `HYDRA_FULL_ERROR=1` for full tracebacks.
 
+## Analytics
+
+CY commands turn off usage analytics and update checks in Ultralytics, ClearML, FiftyOne, Hugging Face Hub, ONNX Runtime and Albumentations. Your ClearML server still receives your tasks, and downloads still work. CY does not change the settings files of these libraries, so running them outside CY follows their own settings. To turn off Ultralytics events there too, run `yolo settings sync=False`.
+
 ## Credentials
 
 Configure the ClearML SDK in `

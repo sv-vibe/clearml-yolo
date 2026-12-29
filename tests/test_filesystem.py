@@ -143,13 +143,17 @@ def test_initialization_freezes_project_root_without_library_configuration(
     script = """
 import json, os
 from pathlib import Path
+from clearml_yolo.adapters.runtime.bootstrap import ANALYTICS_SWITCHES
 from clearml_yolo.adapters.storage.filesystem import initialize_filesystem
+for name in ANALYTICS_SWITCHES:
+    os.environ.pop(name, None)
 before = dict(os.environ)
 initialize_filesystem()
 os.chdir(Path.cwd().parent)
 from clearml_yolo.adapters.storage.filesystem import cy_home, runs_root, temporary_root
 assert all(os.environ.get(name) == value for name, value in before.items() if name != 'CY_HOME')
-assert all(name in before for name in os.environ if not name.startswith('CY_'))
+added = {name for name in os.environ if name not in before and not name.startswith('CY_')}
+assert added == set(ANALYTICS_SWITCHES)
 print(json.dumps([str(cy_home()), str(runs_root()), str(temporary_root())]))
 """
     result = subprocess.run(  # noqa: S603 - fixed script with task-owned paths
