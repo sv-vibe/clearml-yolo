@@ -245,7 +245,8 @@ class DetectorRunner:
         size = recorded if isinstance(recorded, int) else list(recorded)
         return ScoredResolution(
             trained_at=size,
-            scored_at=size if imgsz is None else imgsz,
+            # MMDetection checkpoints are always scored at their original resolution.
+            scored_at=size if imgsz is None or descriptor.backend == "mmdet" else imgsz,
         )
 
     def write_native_yaml(self, path: Path, settings: dict[str, Any], stage: Stage) -> Path:

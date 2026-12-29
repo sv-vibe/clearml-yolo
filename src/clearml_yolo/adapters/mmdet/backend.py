@@ -87,11 +87,14 @@ def _native_process(device: str) -> Generator[None, None, None]:
     selected, threads = native_device.DEVICE, cv2.getNumThreads()
     start_method = torch.multiprocessing.get_start_method(allow_none=True)
     native_device.DEVICE = device.partition(":")[0]
+    current = torch.cuda.current_device() if device != "cpu" else None
     if device != "cpu":
         torch.cuda.set_device(device)
     try:
         yield
     finally:
+        if current is not None:
+            torch.cuda.set_device(current)
         native_device.DEVICE = selected
         cv2.setNumThreads(threads)
         torch.multiprocessing.set_start_method(start_method, force=True)
@@ -155,7 +158,16 @@ def native_config(
     return native
 
 
-def _warn_schedule(settings: TrainSettings, preset: str) -> None:
+def _warn_schedule(settings: TrainSettings, preset: str, native: Any) -> None:
+    floors = [rule.eta_min for rule in native.param_scheduler if "eta_min" in rule]
+    if floors and settings.lr <= max(floors):
+        logger.warning(
+            "mmdet/{} ends its original schedule at the fixed learning rate {}, which is not below "
+            "model.train.lr={}; the learning rate will not decay",
+            preset,
+            max(floors),
+            settings.lr,
+        )
     original = MMDET_RECIPES[preset]["train"]["epochs"]
     if settings.epochs != original:
         logger.warning(
@@ -167,33 +179,45 @@ def _warn_schedule(settings: TrainSettings, preset: str) -> None:
         )
 
 
-def _verify_backbone(model: Any, weights: Path) -> None:
-    """MMEngine only logs tensors it cannot load, so compare the backbone with the file."""
+def _verify_loaded(model: Any, weights: Path, *, full: bool) -> None:
+    """MMEngine only logs tensors it cannot load, so compare the model with the file.
+
+    A full checkpoint may have another number of classes: a head tensor can then differ in shape
+    and keeps its new values, but every tensor name must exist.
+    """
     import torch
     from mmengine.runner.checkpoint import CheckpointLoader
 
     payload = CheckpointLoader.load_checkpoint(str(weights), map_location="cpu")
-    stored = {key.removeprefix("backbone."): value for key, value in payload.get("state_dict", payload).items()}
-    for name, value in model.backbone.state_dict().items():
+    stored = payload.get("state_dict", payload)
+    if not full:
+        stored = {key.removeprefix("backbone."): value for key, value in stored.items()}
+    replaced = []
+    for name, value in (model if full else model.backbone).state_dict().items():
         if name.endswith("num_batches_tracked"):
             continue
         source = stored.get(name)
-        if source is None or source.shape != value.shape or not torch.equal(source.to(value), value):
-            raise RuntimeError(f"The MMDetection backbone was not loaded from {weights}: {name}")
+        if full and source is not None and source.shape != value.shape and not name.startswith(("backbone.", "neck.")):
+            replaced.append(name)
+        elif source is None or source.shape != value.shape or not torch.equal(source.to(value), value):
+            raise RuntimeError(f"The MMDetection weights in {weights} do not fit this preset: {name}")
+    if replaced:
+        logger.warning("These layers start from new values because their shape differs in {}: {}", weights, replaced)
 
 
 class _OwnerHook:
     """Mixin for an MMEngine hook that reports scalars to the invocation owner."""
 
-    def __init__(self, report: Callable[[str, float, int], None], weights: Path | None) -> None:
+    def __init__(self, report: Callable[[str, float, int], None], weights: Path | None, *, full: bool) -> None:
         self.report = report
         self.weights = weights
+        self.full = full
         self.metrics: dict[str, float] = {}
 
     def before_train(self, runner: Any) -> None:
         if self.weights is not None:
             model = runner.model.module if hasattr(runner.model, "module") else runner.model
-            _verify_backbone(model, self.weights)
+            _verify_loaded(model, self.weights, full=self.full)
 
     def after_train_epoch(self, runner: Any) -> None:
         for name, buffer in runner.message_hub.log_scalars.items():
@@ -205,13 +229,15 @@ class _OwnerHook:
 
     def after_val_epoch(self, runner: Any, metrics: dict[str, Any] | None = None) -> None:
         # The runner has already counted the finished training epoch.
-        values = {f"val/{name.rpartition('/')[2]}": float(value) for name, value in (metrics or {}).items()}
+        # COCO evaluation returns -1 for a metric without objects, for example small ones.
+        values = {
+            f"val/{name.rpartition('/')[2]}": float(value) for name, value in (metrics or {}).items() if value >= 0
+        }
         for name, value in values.items():
-            if math.isfinite(value):
-                self._emit(runner, name, value, runner.epoch - 1)
+            self._emit(runner, name, value, runner.epoch - 1)
         best = "val/" + _BEST.rpartition("/")[2]
         if values.get(best, -math.inf) > self.metrics.get(best, -math.inf):
-            self.metrics = {name: value for name, value in values.items() if math.isfinite(value)}
+            self.metrics = values
 
     def _emit(self, runner: Any, name: str, value: float, step: int) -> None:
         if runner.rank == 0:
@@ -252,7 +278,7 @@ def train(
     train_file, val_file, names = _dataset(prepared)
     world = int(os.environ.get("WORLD_SIZE", "1"))
     native = native_config(config, train_file, val_file, names, output, world_size=world)
-    _warn_schedule(settings, config.preset)
+    _warn_schedule(settings, config.preset, native)
     output.mkdir(parents=True, exist_ok=True)
     from mmdet.utils import register_all_modules
     from mmengine import dist
@@ -260,7 +286,7 @@ def train(
     from mmengine.runner import Runner
 
     register_all_modules()
-    hook = type("OwnerHook", (_OwnerHook, Hook), {})(report, initial)
+    hook = type("OwnerHook", (_OwnerHook, Hook), {})(report, initial, full=settings.weights is not None)
     with _native_process(_device(settings.device)):
         runner = Runner.from_cfg(native)
         runner.register_hook(hook, priority="LOWEST")
@@ -298,10 +324,12 @@ def train(
     )
 
 
-def _apply_limits(test_cfg: Any, settings: PredictSettings) -> None:
+def _apply_limits(model: Any, settings: PredictSettings, classes: int) -> None:
     """Set the original post-processing limits; two-stage models keep them in ``rcnn``."""
-    target = test_cfg.get("rcnn", test_cfg)
-    target.max_per_img = settings.max_det
+    target = model.test_cfg.get("rcnn", model.test_cfg)
+    # DINO selects the best of its queries for each class and cannot return more.
+    queries = model.get("num_queries")
+    target.max_per_img = min(settings.max_det, queries * classes) if queries else settings.max_det
     if "score_thr" in target:
         target.score_thr = settings.conf
     if "nms" in target:
@@ -321,7 +349,7 @@ def _load(descriptor: CheckpointMetadata, weights: Path, settings: PredictSettin
         raise ValueError("The MMDetection checkpoint classes disagree with its descriptor")
     if _preprocessing(native, descriptor.preset) != descriptor.preprocessing:
         raise ValueError("The MMDetection checkpoint preprocessing disagrees with its descriptor")
-    _apply_limits(native.model.test_cfg, settings)
+    _apply_limits(native.model, settings, len(names))
     model = init_detector(native, str(weights), device=_device(settings.device))
     # MMEngine only logs tensors it cannot load.
     stored = CheckpointLoader.load_checkpoint(str(weights), map_location="cpu")["state_dict"]
@@ -340,10 +368,9 @@ def predict(
 ) -> pd.DataFrame:
     _require_sdk()
     size = descriptor.preprocessing.size
-    # The same rules as the recipe, for settings that a comparison supplies.
-    ModelConfig.model_validate(
-        {"backend": "mmdet", "preset": descriptor.preset, "predict": settings.model_dump(mode="json")}
-    )
+    if settings.imgsz not in {None, size}:
+        # The recipe rejects this; only a comparison shares its resolution with another family.
+        logger.warning("mmdet/{} is scored at its original imgsz={}, not {}", descriptor.preset, size, settings.imgsz)
     if settings.half:
         raise ValueError("MMDetection presets do not support half")
     rows: list[list[Any]] = []
@@ -377,7 +404,8 @@ def predict(
         image_paths=list(image_paths),
         normalized_imgsz=[size, size],
         effective_args=settings.model_dump(mode="json")
-        | {"backend": config.backend, "preset": descriptor.preset, "imgsz": size, "model": str(weights)},
+        | {"backend": config.backend, "preset": descriptor.preset, "imgsz": size, "model": str(weights)}
+        | ({"nms": False, "iou": None} if descriptor.preset == "dino_r50" else {}),
     )
     return frame
 

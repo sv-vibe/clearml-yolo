@@ -584,6 +584,7 @@ class ModelConfig(BaseModel):
             raise ValueError("source_dir is only supported for DEIMv2")
         if self.backend == "mmdet":
             self._require_native_mmdet()
+            self._require_native_mmdet_weights()
         return self
 
     def _require_native_mmdet(self) -> None:
@@ -602,6 +603,16 @@ class ModelConfig(BaseModel):
                 f"{selection} does not support amp=true: MMDetection then trains boxes larger than about "
                 "256x256 pixels on the wrong feature level"
             )
+        if "mps" in (train.device, self.predict.device):
+            raise ValueError(f"{selection} runs on CPU or CUDA")
+        if train.amp and train.device == "cpu":
+            raise ValueError(f"{selection} needs CUDA for amp=true")
+        if self.preset == "dino_r50" and self.predict.iou != _NMS_FREE_IOU:
+            raise ValueError(f"{selection} has no NMS; leave model.predict.iou at {_NMS_FREE_IOU}")
+
+    def _require_native_mmdet_weights(self) -> None:
+        """Accept only the starting weights that the original config can train from."""
+        train, selection = self.train, f"mmdet/{self.preset}"
         if train.weights is not None and train.backbone_weights is not None:
             raise ValueError(f"{selection} takes either model.train.weights or model.train.backbone_weights")
         if self.preset in {"rtmdet_m", "rtmdet_l"} and (
@@ -611,8 +622,12 @@ class ModelConfig(BaseModel):
                 f"The original {selection} config has no pretrained backbone; "
                 "set model.train.pretrained=false or model.train.weights"
             )
-        if self.preset == "dino_r50" and self.predict.iou != _NMS_FREE_IOU:
-            raise ValueError(f"{selection} has no NMS; leave model.predict.iou at {_NMS_FREE_IOU}")
+        initial = train.weights or train.backbone_weights
+        if not train.pretrained and initial is None and not self.preset.startswith("rtmdet"):
+            raise ValueError(
+                f"{selection} freezes the first backbone layers and all BatchNorm statistics, so it cannot train "
+                "from random weights; keep model.train.pretrained=true or set weights"
+            )
 
 
 def inactive_model_paths(backend: str) -> tuple[str, ...]:

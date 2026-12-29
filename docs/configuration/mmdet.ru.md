@@ -28,6 +28,7 @@ cy-predict model=mmdet/rtmdet_s weights="$TRAIN_TASK_ID" ground_truth=data/groun
 ## Перед обучением
 
 - **Learning rate:** исходные значения рассчитаны на восемь GPU. CY их не пересчитывает, как и MMDetection по умолчанию. Для одного GPU с исходным batch начните с одной восьмой: `model.train.lr=0.0025` для `faster_rcnn_r50`.
+  У RTMDet расписание всегда заканчивается на 0.0002, поэтому меньшее начальное значение не снижается. CY предупреждает об этом.
 - **Несколько GPU:** `model.train.batch` — общий размер для всех GPU. Для двух GPU и `rtmdet_s` укажите `model.train.batch=64`.
 - **Эпохи:** `model.train.epochs` меняет только момент остановки. Расписание сохраняет исходные эпохи, поэтому короткий запуск закончится до снижения learning rate. CY выводит предупреждение.
 - **Warm-up:** learning rate растёт первые 500 итераций, а у RTMDet — 1000. У DINO warm-up нет. На маленьком датасете несколько эпох могут закончиться ещё во время warm-up.
@@ -42,9 +43,16 @@ cy-predict model=mmdet/rtmdet_s weights="$TRAIN_TASK_ID" ground_truth=data/groun
 
 - другие значения `imgsz` или `use_ema`;
 - `transforms=albumentations`;
+- `pretrained=false` без весов для пресетов с ResNet-50, потому что они замораживают первые слои backbone;
 - `batch=null` и `cy-batch-estimate`;
 - `half` при предсказании и `iou` для `dino_r50`;
 - `amp=true` для `faster_rcnn_r50` и `cascade_rcnn_r50`. MMDetection считает площадь рамок в FP16, и для рамок крупнее примерно 256×256 пикселей возникает переполнение. Такие рамки обучаются не на том уровне признаков.
+
+## Сравнение моделей
+
+`cy-compare` оценивает checkpoint MMDetection в его исходном разрешении, даже если у другой модели другой `imgsz`. Значение `iou` в сравнении общее. DEIMv2 и RF-DETR принимают только `0.7`, поэтому при сравнении с моделью MMDetection укажите `model.predict.iou=0.7`.
+
+## Ошибки
 
 ```text
 ValueError: MMDetection presets need an optional extra. Install cy-training-pipelines[mmdet].

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from hypothesis import given
@@ -142,6 +143,9 @@ def test_two_gpus_split_the_global_batch(tmp_path: Path) -> None:
         ("rtmdet_tiny", {"train": {"use_ema": False}}, "original use_ema=true"),
         ("retinanet_r50", {"train": {"use_ema": True}}, "original use_ema=false"),
         ("cascade_rcnn_r50", {"train": {"amp": True}}, "wrong feature level"),
+        ("dino_r50", {"train": {"pretrained": False}}, "cannot train from random weights"),
+        ("dino_r50", {"train": {"device": "mps"}}, "CPU or CUDA"),
+        ("dino_r50", {"train": {"device": "cpu", "amp": True}}, "needs CUDA"),
         ("rtmdet_l", {"train": {"pretrained": True}}, "no pretrained backbone"),
         ("rtmdet_m", {"train": {"backbone_weights": "b.pth"}}, "no pretrained backbone"),
         ("dino_r50", {"train": {"weights": "a.pth", "backbone_weights": "b.pth"}}, "takes either"),
@@ -232,7 +236,7 @@ def test_a_nonfinite_loss_stops_training() -> None:
         message_hub=SimpleNamespace(log_scalars={"train/loss": buffer}), train_dataloader=[0], epoch=3, rank=0
     )
     with pytest.raises(FloatingPointError, match="epoch 3"):
-        backend._OwnerHook(lambda *_: None, None).after_train_epoch(runner)
+        backend._OwnerHook(lambda *_: None, None, full=False).after_train_epoch(runner)
 
 
 def test_train_bind_and_predict_on_cpu(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -266,6 +270,11 @@ def test_train_bind_and_predict_on_cpu(tmp_path: Path, monkeypatch: pytest.Monke
         return backend.predict(config, descriptor, result.weights, images, settings)
 
     single = predictions(1)
+    # A comparison may share the resolution of another family.
+    shared = config.predict.model_copy(update={"device": "cpu", "imgsz": 960, "max_det": 5, "conf": 0.0})
+    compared = backend.predict(config, descriptor, result.weights, images, shared)
+    pd.testing.assert_frame_equal(compared, single)
+    assert compared.attrs["normalized_imgsz"] == [640, 640]
     assert single.attrs["image_paths"] == images
     assert set(single["image_name"]) == set(images)
     assert single.groupby("image_name").size().max() <= 5
@@ -277,14 +286,37 @@ def test_train_bind_and_predict_on_cpu(tmp_path: Path, monkeypatch: pytest.Monke
         backend.predict(config, other, result.weights, images, config.predict)
 
 
-def test_a_backbone_that_does_not_fit_is_not_silently_skipped(tmp_path: Path) -> None:
+def test_weights_that_do_not_fit_are_rejected(tmp_path: Path) -> None:
+    pytest.importorskip("mmengine")
     import torch
 
-    model = SimpleNamespace(backbone=torch.nn.Linear(2, 2))
+    def model(classes: int, *, width: int = 2) -> Any:
+        return torch.nn.ModuleDict({"backbone": torch.nn.Linear(width, 2), "head": torch.nn.Linear(2, classes)})
+
+    source = model(3)
     path = tmp_path / "weights.pth"
-    torch.save({"state_dict": {f"backbone.{key}": value for key, value in model.backbone.state_dict().items()}}, path)
-    pytest.importorskip("mmengine")
-    backend._verify_backbone(model, path)
-    model.backbone = torch.nn.Linear(3, 2)
-    with pytest.raises(RuntimeError, match="was not loaded"):
-        backend._verify_backbone(model, path)
+    torch.save({"state_dict": source.state_dict()}, path)
+    target = model(5)
+    target["backbone"].load_state_dict(source["backbone"].state_dict())
+    backend._verify_loaded(target, path, full=True)
+    backend._verify_loaded(source, path, full=False)
+    with pytest.raises(RuntimeError, match=r"do not fit this preset: backbone\.weight"):
+        backend._verify_loaded(model(3, width=4), path, full=True)
+    target["encoder"] = torch.nn.Linear(2, 2)
+    with pytest.raises(RuntimeError, match=r"do not fit this preset: encoder\.weight"):
+        backend._verify_loaded(target, path, full=True)
+
+
+def test_dino_never_asks_for_more_boxes_than_it_has() -> None:
+    model = OmegaConf.create({"num_queries": 900, "test_cfg": {"max_per_img": 300}})
+    settings = model_preset("mmdet/dino_r50").predict.model_copy(update={"max_det": 1000, "iou": 0.5})
+    backend._apply_limits(model, settings, 1)
+    assert model.test_cfg.max_per_img == 900
+
+
+def test_metrics_without_objects_are_not_reported() -> None:
+    reported: list[str] = []
+    hook = backend._OwnerHook(lambda name, _value, _step: reported.append(name), None, full=False)
+    hook.after_val_epoch(SimpleNamespace(rank=0, epoch=1), {"coco/bbox_mAP": 0.0, "coco/bbox_mAP_s": -1.0})
+    assert reported == ["val/bbox_mAP"]
+    assert hook.metrics == {"val/bbox_mAP": 0.0}

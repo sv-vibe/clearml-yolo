@@ -28,6 +28,7 @@ For the 800 presets, the short side is 800 and the long side is at most 1333.
 ## Before you train
 
 - **Learning rate:** the original values are for eight GPUs. CY does not scale them, and neither does MMDetection by default. On one GPU with the original batch, start with one eighth: `model.train.lr=0.0025` for `faster_rcnn_r50`.
+  RTMDet always ends at 0.0002, so a lower starting value does not decay. CY warns about this.
 - **Several GPUs:** `model.train.batch` is the total for all GPUs. For two GPUs and `rtmdet_s`, set `model.train.batch=64`.
 - **Epochs:** `model.train.epochs` only changes when training stops. The schedule keeps its original epochs, so a short run ends before the learning rate drops. CY prints a warning.
 - **Warm-up:** the learning rate grows during the first 500 iterations, or 1000 for RTMDet. DINO has no warm-up. On a small dataset, a few epochs may end inside the warm-up.
@@ -42,9 +43,16 @@ CY rejects a setting that the original config cannot express instead of changing
 
 - another `imgsz` or `use_ema`;
 - `transforms=albumentations`;
+- `pretrained=false` without weights for the ResNet-50 presets, because they freeze the first backbone layers;
 - `batch=null` and `cy-batch-estimate`;
 - `half` for prediction and `iou` for `dino_r50`;
 - `amp=true` for `faster_rcnn_r50` and `cascade_rcnn_r50`. MMDetection computes box areas in FP16, which overflows for boxes larger than about 256×256 pixels. Those boxes then train on the wrong feature level.
+
+## Comparing models
+
+`cy-compare` scores an MMDetection checkpoint at its original resolution, even if the other model uses another `imgsz`. A comparison shares one `iou`. DEIMv2 and RF-DETR accept only `0.7`, so set `model.predict.iou=0.7` when you compare them with an MMDetection model.
+
+## Errors
 
 ```text
 ValueError: MMDetection presets need an optional extra. Install cy-training-pipelines[mmdet].

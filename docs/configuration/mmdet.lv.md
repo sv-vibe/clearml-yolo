@@ -28,6 +28,7 @@ Kopām ar izmēru 800 īsākā mala ir 800, bet garākā nepārsniedz 1333.
 ## Pirms apmācības
 
 - **Mācīšanās ātrums:** oriģinālās vērtības paredzētas astoņiem GPU. CY tās nepārrēķina, un pēc noklusējuma to nedara arī MMDetection. Vienam GPU ar oriģinālo paketes izmēru sāciet ar vienu astotdaļu: `model.train.lr=0.0025` modelim `faster_rcnn_r50`.
+  RTMDet grafiks vienmēr beidzas ar 0.0002, tāpēc mazāka sākuma vērtība nesamazinās. CY par to brīdina.
 - **Vairāki GPU:** `model.train.batch` ir kopējais izmērs visiem GPU. Diviem GPU un `rtmdet_s` norādiet `model.train.batch=64`.
 - **Epohas:** `model.train.epochs` maina tikai apmācības beigu brīdi. Grafiks saglabā oriģinālās epohas, tāpēc īss palaidiens beidzas, pirms mācīšanās ātrums samazinās. CY parāda brīdinājumu.
 - **Iesildīšana:** mācīšanās ātrums pieaug pirmajās 500 iterācijās, bet RTMDet — pirmajās 1000. DINO iesildīšanas nav. Mazai datu kopai dažas epohas var beigties vēl iesildīšanas laikā.
@@ -42,9 +43,16 @@ Ja oriģinālā konfigurācija nevar izteikt iestatījumu, CY to noraida, nevis 
 
 - citas `imgsz` vai `use_ema` vērtības;
 - `transforms=albumentations`;
+- `pretrained=false` bez svariem ResNet-50 iestatījumu kopām, jo tās iesaldē pirmos mugurkaula tīkla slāņus;
 - `batch=null` un `cy-batch-estimate`;
 - `half` prognozēšanai un `iou` modelim `dino_r50`;
 - `amp=true` modeļiem `faster_rcnn_r50` un `cascade_rcnn_r50`. MMDetection aprēķina rāmju laukumu FP16 formātā, un rāmjiem, kas lielāki par aptuveni 256×256 pikseļiem, rodas pārpilde. Šādi rāmji tiek apmācīti nepareizā pazīmju līmenī.
+
+## Modeļu salīdzināšana
+
+`cy-compare` novērtē MMDetection kontrolpunktu tā oriģinālajā izšķirtspējā, pat ja otram modelim ir cits `imgsz`. Salīdzinājumā `iou` ir kopīgs. DEIMv2 un RF-DETR pieņem tikai `0.7`, tāpēc, salīdzinot tos ar MMDetection modeli, norādiet `model.predict.iou=0.7`.
+
+## Kļūdas
 
 ```text
 ValueError: MMDetection presets need an optional extra. Install cy-training-pipelines[mmdet].
