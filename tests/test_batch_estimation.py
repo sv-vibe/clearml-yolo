@@ -123,7 +123,7 @@ def _case(search: BatchSearch) -> EstimateCase:
     )
 
 
-def test_catalogue_has_standard_yolo_and_every_native_preset() -> None:
+def test_catalogue_has_standard_yolo_and_every_measurable_preset() -> None:
     variants = model_catalogue()
     yolo = [variant for variant in variants if variant.backend == "ultralytics"]
     assert len(yolo) == 44
@@ -136,7 +136,10 @@ def test_catalogue_has_standard_yolo_and_every_native_preset() -> None:
         "yolo26x.pt",
     }
     assert {variant.selection for variant in variants if variant.backend != "ultralytics"} == {
-        f"{backend}/{preset}" for backend, presets in PRESETS.items() if backend != "ultralytics" for preset in presets
+        f"{backend}/{preset}"
+        for backend, presets in PRESETS.items()
+        if backend not in {"ultralytics", "mmdet"}
+        for preset in presets
     }
     assert select_models(("yolo11n",)) == select_models(("ultralytics/yolo11n",))
     assert select_models(None) == variants

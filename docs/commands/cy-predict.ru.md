@@ -63,7 +63,7 @@ cy-predict [--config-dir configs] [ключ=значение ...]
 4. Имя без разделителя (например `yolo11n.pt`) передаётся Ultralytics, который ищет или скачивает веса сам.
 5. Значение, похожее на путь (абсолютное, начинающееся с `~` или `.` либо содержащее разделитель), которое не является существующим файлом, останавливает команду с ошибкой `FileNotFoundError` (см. [частые ошибки](#частые-ошибки)).
 
-Checkpoint семейств DEIMv2, RF-DETR, Faster R-CNN и FCOS хранит описание модели ([checkpoint descriptor](../../GLOSSARY.ru.md)): семейство, preset, классы и предобработку. При `model=` такого семейства checkpoint обязан содержать описание модели, и оно должно совпадать с выбранными семейством и preset (см. [группа `model`](../configuration/model.ru.md)). При `model=ultralytics` checkpoint без такого описания обрабатывается Ultralytics.
+Checkpoint семейств DEIMv2, RF-DETR, Faster R-CNN, FCOS и MMDetection хранит описание модели ([checkpoint descriptor](../../GLOSSARY.ru.md)): семейство, preset, классы и предобработку. При `model=` такого семейства checkpoint обязан содержать описание модели, и оно должно совпадать с выбранными семейством и preset (см. [группа `model`](../configuration/model.ru.md)). При `model=ultralytics` checkpoint без такого описания обрабатывается Ultralytics.
 
 ### `model_label`
 
@@ -74,7 +74,7 @@ Checkpoint семейств DEIMv2, RF-DETR, Faster R-CNN и FCOS хранит �
 ### Параметры предсказания по семействам
 
 - Ultralytics YOLO (`model=ultralytics`): параметры берутся из `ultralytics_predict`. Изменённые ключи `model.predict` отклоняются до запуска. `ultralytics_predict.source` задавать нельзя: список изображений строит сама команда из разметки. `imgsz` должен быть задан (иначе `Set imgsz explicitly in ultralytics_predict`); по умолчанию он наследуется из `ultralytics.imgsz`.
-- DEIMv2, RF-DETR, Faster R-CNN, FCOS: параметры берутся из `model.predict` (`device`, `batch`, `imgsz`, `conf`, `iou`, `max_det`, `half`). Изменённые ключи `ultralytics_predict` и `ultralytics` отклоняются до запуска. Если `model.predict.imgsz` равен `null`, используется разрешение, записанное в checkpoint.
+- DEIMv2, RF-DETR, Faster R-CNN, FCOS, MMDetection: параметры берутся из `model.predict` (`device`, `batch`, `imgsz`, `conf`, `iou`, `max_det`, `half`). Изменённые ключи `ultralytics_predict` и `ultralytics` отклоняются до запуска. Если `model.predict.imgsz` равен `null`, используется разрешение, записанное в checkpoint.
 
 Ключи `ultralytics_predict.project` и `ultralytics_predict.name` по умолчанию указывают на `<каталог CSV>/native/predict`.
 

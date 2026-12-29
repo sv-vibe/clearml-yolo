@@ -14,7 +14,7 @@ ValueError: Unsupported wrapper settings: ['foo']
 
 ## Configuration groups
 
-[model](model.md) · [ultralytics](ultralytics.md) · [ultralytics_predict](ultralytics-predict.md) · [transforms](transforms.md) · [evaluation](evaluation.md) · [clearml](clearml.md) · [fiftyone](fiftyone.md)
+[model](model.md) · [MMDetection](mmdet.md) · [ultralytics](ultralytics.md) · [ultralytics_predict](ultralytics-predict.md) · [transforms](transforms.md) · [evaluation](evaluation.md) · [clearml](clearml.md) · [fiftyone](fiftyone.md)
 
 Choose a model family first. Remove inactive keys even when they match the defaults of a different backend.
 

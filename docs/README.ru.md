@@ -31,6 +31,7 @@
 | --- | --- |
 | [Конфигурация](configuration/README.ru.md) | Как команды Hydra собирают конфигурацию (configuration): override, свои YAML-файлы, просмотр через `--cfg`, multirun, каталоги Hydra ([Hydra output directory](../GLOSSARY.ru.md)), отклонённые ключи очереди и ключи каждого backend |
 | [`model`](configuration/model.ru.md) | Как выбрать семейство моделей ([detector family](../GLOSSARY.ru.md)), preset и параметры обучения и предсказания |
+| [MMDetection](configuration/mmdet.ru.md) | Как обучать модели по исходным конфигам MMDetection и какие у них ограничения |
 | [`ultralytics`](configuration/ultralytics.ru.md) | Какие нативные параметры обучения Ultralytics YOLO есть и что CY в них меняет |
 | [`ultralytics_predict`](configuration/ultralytics-predict.ru.md) | Какие нативные параметры предсказания Ultralytics YOLO есть и что CY в них меняет |
 | [`transforms`](configuration/transforms.ru.md) | Как выбрать аугментацию (augmentation) при обучении, включая свой файл пайплайна ([augmentation pipeline file](../GLOSSARY.ru.md)) Albumentations |

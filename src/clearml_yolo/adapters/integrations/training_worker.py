@@ -24,7 +24,7 @@ def _execute(
         raise ValueError("YOLO uses its own native distributed trainer")
     train = native_backend(config.backend).train
     config.train.device = rank
-    with native_rank(initialize=config.backend != "rfdetr"):
+    with native_rank(initialize=config.backend not in {"rfdetr", "mmdet"}):
         return train(config, request.prepared, request.output, report, transforms=request.transforms)
 
 

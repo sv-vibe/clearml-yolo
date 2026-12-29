@@ -21,6 +21,7 @@
   "docs/configuration/clearml.md",
   "docs/configuration/evaluation.md",
   "docs/configuration/fiftyone.md",
+  "docs/configuration/mmdet.md",
   "docs/configuration/model.md",
   "docs/configuration/transforms.md",
   "docs/configuration/ultralytics-predict.md",

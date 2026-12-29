@@ -32,6 +32,7 @@ Use the 15 commands below to run CY from the command line. See the [glossary](..
 | --- | --- |
 | [Configuration](configuration/README.md) | Hydra: overrides, YAML, `--cfg`, multirun, output directories, rejected queue keys and backend settings. |
 | [`model`](configuration/model.md) | Choose a detector family, preset, training and prediction settings. |
+| [MMDetection](configuration/mmdet.md) | Train with original MMDetection configs and check their limits. |
 | [`ultralytics`](configuration/ultralytics.md) | Review the Ultralytics YOLO training parameters and CY adjustments. |
 | [`ultralytics_predict`](configuration/ultralytics-predict.md) | Review the Ultralytics YOLO prediction parameters and CY adjustments. |
 | [`transforms`](configuration/transforms.md) | Select training augmentations or supply an Albumentations pipeline file. |

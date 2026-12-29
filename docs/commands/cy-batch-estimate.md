@@ -4,6 +4,8 @@
 
 Measure the largest training batch that fits on one GPU for each model and image size. Run this once per image size on the training host. When the batch setting is `null`, training reads the [batch size table](../formats/batch-table.md). Use `--list` to see which combinations the table covers, even on a host without a GPU.
 
+[MMDetection presets](../configuration/mmdet.md) are not measured.
+
 ## Examples
 
 ```bash

@@ -14,7 +14,7 @@ ValueError: Unsupported wrapper settings: ['foo']
 
 ## Konfigurācijas grupas
 
-[model](model.lv.md) · [ultralytics](ultralytics.lv.md) · [ultralytics_predict](ultralytics-predict.lv.md) · [transforms](transforms.lv.md) · [evaluation](evaluation.lv.md) · [clearml](clearml.lv.md) · [fiftyone](fiftyone.lv.md)
+[model](model.lv.md) · [MMDetection](mmdet.lv.md) · [ultralytics](ultralytics.lv.md) · [ultralytics_predict](ultralytics-predict.lv.md) · [transforms](transforms.lv.md) · [evaluation](evaluation.lv.md) · [clearml](clearml.lv.md) · [fiftyone](fiftyone.lv.md)
 
 Vispirms izvēlieties modeļu saimi. Noņemiet neaktīvās atslēgas arī tad, ja to vērtības atbilst citas izpildvides noklusējumiem.
 

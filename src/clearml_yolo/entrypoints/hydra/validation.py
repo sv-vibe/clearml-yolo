@@ -436,6 +436,8 @@ def _direct_values(values: dict[str, Any], function: Callable[..., Any]) -> dict
     # A removed fiftyone group takes the signature default; an explicit null is a mistake.
     _reject_null_fiftyone(values.get("fiftyone", {}))
     model = ModelConfig.model_validate(values["model"]) if "model" in values else None
+    if model is not None and model.backend == "mmdet" and find_spec("cy_mmdet") is None:
+        raise ValueError("MMDetection presets need an optional extra. Install cy-training-pipelines[mmdet].")
     if model is not None and model.backend != "ultralytics" and function.__name__ != "export_model":
         # _execute_direct runs a detector's model groups and its COCO dataset.
         values = values | detector_native_groups(model)

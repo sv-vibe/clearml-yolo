@@ -38,7 +38,7 @@ Izmantojiet modeļa [noklusējuma apmācības formātu](../formats/datasets.lv.m
 
 ## Rezultāts
 
-Labākā kontrolpunkta ceļu meklējiet žurnālā. YOLO saglabā `weights/best.pt`, DEIMv2 izmanto `best_stg2.pth` vai tā trūkuma gadījumā `best_stg1.pth`, RF-DETR izmanto `checkpoint_best_total.pth`, Faster R-CNN un FCOS izmanto `best.pth`.
+Labākā kontrolpunkta ceļu meklējiet žurnālā. YOLO saglabā `weights/best.pt`, DEIMv2 izmanto `best_stg2.pth` vai tā trūkuma gadījumā `best_stg1.pth`, RF-DETR izmanto `checkpoint_best_total.pth`, Faster R-CNN un FCOS izmanto `best.pth`, bet MMDetection izmanto `best_coco_bbox_mAP_epoch_<N>.pth`.
 
 ## Biežākās kļūdas
 

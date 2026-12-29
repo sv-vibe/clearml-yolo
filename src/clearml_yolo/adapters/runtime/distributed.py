@@ -33,7 +33,7 @@ def global_batch_per_rank(batch: int | None, world_size: int) -> int:
 
 @contextmanager
 def native_rank(*, initialize: bool) -> Generator[None, None, None]:
-    """Set CUDA device before model construction; Lightning owns its own group setup."""
+    """Set CUDA device before model construction; Lightning and MMEngine own their group setup."""
     import torch
     import torch.distributed as dist
 

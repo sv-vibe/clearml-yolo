@@ -32,6 +32,7 @@ CY komandrindas saskarnē ir 15 komandas. Terminu skaidrojumus skatiet [vārdnī
 | --- | --- |
 | [Konfigurācija](configuration/README.lv.md) | Hydra iestatījumu pārrakstīšana, YAML, `--cfg`, vairāki palaidieni, izvades mapes, neatļautās rindas atslēgas un izpildvides iestatījumi. |
 | [`model`](configuration/model.lv.md) | Izvēlieties detektoru saimi, priekšiestatījumu, apmācības un prognozēšanas parametrus. |
+| [MMDetection](configuration/mmdet.lv.md) | Apmāciet modeļus ar oriģinālajām MMDetection konfigurācijām un pārbaudiet to ierobežojumus. |
 | [`ultralytics`](configuration/ultralytics.lv.md) | Pārbaudiet Ultralytics YOLO apmācības parametrus un CY veiktās izmaiņas. |
 | [`ultralytics_predict`](configuration/ultralytics-predict.lv.md) | Pārbaudiet Ultralytics YOLO prognozēšanas parametrus un CY veiktās izmaiņas. |
 | [`transforms`](configuration/transforms.lv.md) | Izvēlieties apmācības datu paplašināšanas metodes vai norādiet Albumentations apstrādes failu. |

@@ -69,7 +69,7 @@ source .venv/bin/activate
 .venv/bin/cy-dedup --help
 ```
 
-Команды CY во время работы ничего не устанавливают. Установите драйвер NVIDIA отдельно. Для сборки и проверки движка в [`cy-export`](commands/cy-export.ru.md) установите пакет с дополнительными зависимостями `cy-training-pipelines[tensorrt]`.
+Команды CY во время работы ничего не устанавливают. Установите драйвер NVIDIA отдельно. Для сборки и проверки движка в [`cy-export`](commands/cy-export.ru.md) установите пакет с дополнительными зависимостями `cy-training-pipelines[tensorrt]`. Для [пресетов MMDetection](configuration/mmdet.ru.md) установите `cy-training-pipelines[mmdet]`.
 
 На Linux CY следит за процессами обучения и других тяжёлых этапов ([stage](../GLOSSARY.ru.md)) через pidfd, поэтому ядро и сборка Python должны поддерживать `os.pidfd_open`, `signal.pidfd_send_signal` и `os.waitid` с `P_PIDFD`. Без этого этап останавливается до начала работы:
 

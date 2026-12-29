@@ -1,0 +1,4 @@
+# @package model
+defaults:
+- /_cy_schemas/model/mmdet/dino_r50@_here_
+- _self_

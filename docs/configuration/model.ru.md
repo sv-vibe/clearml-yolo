@@ -30,7 +30,7 @@ cy-train --cfg job model=rfdetr/nano
 
 | Ключ | По умолчанию | Описание |
 | --- | --- | --- |
-| `backend` | `ultralytics` | Семейство: `ultralytics`, `deimv2`, `rfdetr`, `fasterrcnn`, `fcos`. Задаётся выбором `model=...`. |
+| `backend` | `ultralytics` | Семейство: `ultralytics`, `deimv2`, `rfdetr`, `fasterrcnn`, `fcos`, `mmdet`. Задаётся выбором `model=...`. |
 | `preset` | `default` | Архитектура внутри семейства, из таблицы ниже. Определяет `model.train.imgsz` по умолчанию. Для `ultralytics` единственный preset — `default`. |
 | `source_dir` | `null` | Только DEIMv2: каталог с исходниками DEIMv2 нужной ревизии. `null` — CY сам скачивает и распаковывает утверждённую ревизию. Для других семейств удалите ключ целиком, даже если он равен `null`. |
 | `train` | см. ниже | Параметры обучения, таблица `model.train`. |
@@ -62,6 +62,13 @@ cy-train --cfg job model=rfdetr/nano
 | `fcos/swin_tiny` | 800 | FCOS, backbone Swin-Tiny |
 | `fcos/dinov2_small` | 800 | FCOS, backbone DINOv2-Small |
 | `fcos/dinov3_small` | 800 | FCOS, backbone DINOv3-Small |
+| `mmdet/rtmdet_{tiny,s,m,l}` | 640 | RTMDet, backbone CSPNeXt |
+| `mmdet/dino_r50` | 800 | DINO, backbone ResNet-50 |
+| `mmdet/faster_rcnn_r50` | 800 | Faster R-CNN из MMDetection, backbone ResNet-50 FPN |
+| `mmdet/cascade_rcnn_r50` | 800 | Cascade R-CNN, backbone ResNet-50 FPN |
+| `mmdet/retinanet_r50` | 800 | RetinaNet, backbone ResNet-50 FPN |
+
+У пресетов MMDetection свои значения по умолчанию и ограничения. См. [Пресеты MMDetection](mmdet.ru.md).
 
 ## Лицензии весов
 

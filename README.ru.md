@@ -2,7 +2,7 @@
 
 [English](./README.md) · **Русский** · [Latviešu](./README.lv.md)
 
-clearml-yolo (CY) — набор консольных команд для обучения (training) детекторов объектов, предсказаний (predictions), метрик, сравнения (comparison) моделей, отчётов (report) и экспорта (export). Каждый запуск команды Hydra выполняется в задаче ClearML (task); команды `cy`, `cy-predict` и `cy-metrics` также публикуют разметку ([ground truth](GLOSSARY.ru.md#ground-truth)) и предсказания в FiftyOne, а ошибка FiftyOne не влияет на код завершения (см. [Публикация в ClearML и FiftyOne](docs/publication.ru.md)). Поддерживаются семейства моделей ([detector family](GLOSSARY.ru.md#detector-family)) Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN и FCOS.
+clearml-yolo (CY) — набор консольных команд для обучения (training) детекторов объектов, предсказаний (predictions), метрик, сравнения (comparison) моделей, отчётов (report) и экспорта (export). Каждый запуск команды Hydra выполняется в задаче ClearML (task); команды `cy`, `cy-predict` и `cy-metrics` также публикуют разметку ([ground truth](GLOSSARY.ru.md#ground-truth)) и предсказания в FiftyOne, а ошибка FiftyOne не влияет на код завершения (см. [Публикация в ClearML и FiftyOne](docs/publication.ru.md)). Поддерживаются семейства моделей ([detector family](GLOSSARY.ru.md#detector-family)) Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN, FCOS и, с дополнительными зависимостями, [MMDetection](docs/configuration/mmdet.ru.md).
 
 ## Команды
 

@@ -6,7 +6,7 @@
 
 | Группа | Страница |
 | --- | --- |
-| `model` | [model.md](model.ru.md) |
+| `model` | [model.md](model.ru.md), [mmdet.md](mmdet.ru.md) |
 | `ultralytics` | [ultralytics.md](ultralytics.ru.md) |
 | `ultralytics_predict` | [ultralytics-predict.md](ultralytics-predict.ru.md) |
 | `transforms` | [transforms.md](transforms.ru.md) |
@@ -45,7 +45,7 @@ ValueError: Unsupported wrapper settings: ['foo']
 
 ## Выбор варианта группы
 
-Группа `model` выбирается целиком: `model=<backend>/<preset>` для `rfdetr`, `deimv2`, `fasterrcnn` и `fcos`, `model=ultralytics` для Ultralytics (это вариант по умолчанию).
+Группа `model` выбирается целиком: `model=<backend>/<preset>` для `rfdetr`, `deimv2`, `fasterrcnn`, `fcos` и `mmdet`, `model=ultralytics` для Ultralytics (это вариант по умолчанию).
 
 ```bash
 cy-train model=rfdetr/small ground_truth=data/ground_truth.csv
@@ -60,7 +60,7 @@ cy-train model=rfdetr/small ground_truth=data/ground_truth.csv
 | Backend | Обучение | Предсказание |
 | --- | --- | --- |
 | `ultralytics` | `ultralytics.*` | `ultralytics_predict.*` |
-| `rfdetr`, `deimv2`, `fasterrcnn`, `fcos` | `model.train.*` | `model.predict.*` |
+| `rfdetr`, `deimv2`, `fasterrcnn`, `fcos`, `mmdet` | `model.train.*` | `model.predict.*` |
 
 Наличие «чужой» группы вызывает ошибку, даже если она пуста или содержит значения по умолчанию:
 

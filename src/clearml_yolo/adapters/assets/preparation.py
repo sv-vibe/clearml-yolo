@@ -63,6 +63,8 @@ def _request(variant: ModelVariant) -> AssetSpec:
         return deim_backbone_asset(variant.preset)
     if variant.backend == "rfdetr":
         return rfdetr_asset(variant.preset)
+    if variant.backend == "mmdet":
+        raise ValueError("MMDetection backbones are resolved when training starts")
     return torchvision_asset(variant.preset, backend=variant.backend)
 
 

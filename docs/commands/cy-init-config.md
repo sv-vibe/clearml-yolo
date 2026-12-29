@@ -89,7 +89,7 @@ cy-init-config: error: Cannot initialize configuration directory configs: ValueE
 ```
 
 ```text
-cy-init-config: error: Cannot initialize configuration directory configs: ValueError: Unknown model 'nope/x'; choose from ultralytics, deimv2/s, deimv2/m, deimv2/l, deimv2/x, rfdetr/nano, rfdetr/small, rfdetr/medium, rfdetr/large, fasterrcnn/resnet50_fpn, fasterrcnn/resnet101_fpn, fasterrcnn/convnext_tiny, fasterrcnn/swin_tiny, fasterrcnn/dinov2_small, fasterrcnn/dinov3_small, fcos/resnet50_fpn, fcos/resnet101_fpn, fcos/convnext_tiny, fcos/swin_tiny, fcos/dinov2_small, fcos/dinov3_small
+cy-init-config: error: Cannot initialize configuration directory configs: ValueError: Unknown model 'nope/x'; choose from ultralytics, deimv2/s, deimv2/m, deimv2/l, deimv2/x, rfdetr/nano, rfdetr/small, rfdetr/medium, rfdetr/large, fasterrcnn/resnet50_fpn, fasterrcnn/resnet101_fpn, fasterrcnn/convnext_tiny, fasterrcnn/swin_tiny, fasterrcnn/dinov2_small, fasterrcnn/dinov3_small, fcos/resnet50_fpn, fcos/resnet101_fpn, fcos/convnext_tiny, fcos/swin_tiny, fcos/dinov2_small, fcos/dinov3_small, mmdet/rtmdet_tiny, mmdet/rtmdet_s, mmdet/rtmdet_m, mmdet/rtmdet_l, mmdet/dino_r50, mmdet/faster_rcnn_r50, mmdet/cascade_rcnn_r50, mmdet/retinanet_r50
 ```
 
 ```text

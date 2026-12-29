@@ -53,4 +53,8 @@ def native_backend(name: str) -> NativeBackend:
         from clearml_yolo.adapters.fcos import backend as fcos
 
         return fcos
+    if name == "mmdet":
+        from clearml_yolo.adapters.mmdet import backend as mmdet
+
+        return mmdet
     raise ValueError(f"Unsupported described detector: {name}")
