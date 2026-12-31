@@ -43,6 +43,16 @@ PRESETS: dict[str, dict[str, int]] = {
 }
 
 
+def validate_dfine_size(preset: str, value: ImageSize) -> tuple[int, int]:
+    """Require enough encoder locations for the 300 decoder queries of every preset."""
+    height, width = (value, value) if isinstance(value, int) else value
+    # Preset n has no stride-8 level, so 128 would leave it only 80 locations.
+    minimum = 256 if preset == "n" else 128
+    if min(height, width) < minimum or height % 32 or width % 32:
+        raise ValueError(f"D-FINE {preset} dimensions must be divisible by 32 and at least {minimum}")
+    return height, width
+
+
 class DeimAugmentationOverrides(BaseModel):
     """Visible native controls replaced by the shared training pipeline."""
 
@@ -310,7 +320,7 @@ class TrainSettings(BaseModel):
     backbone_weights: Path | None = Field(
         default=None,
         description=(
-            "Локальные веса backbone для DEIMv2, Faster R-CNN или FCOS. RF-DETR "
+            "Локальные веса backbone для DEIMv2, D-FINE, Faster R-CNN или FCOS. RF-DETR "
             "не поддерживает отдельные backbone_weights."
         ),
         examples=["weights/backbone.pth"],
@@ -336,7 +346,7 @@ class TrainSettings(BaseModel):
     )
     grad_accum_steps: Annotated[int, Field(strict=True, gt=0)] = Field(
         default=1,
-        description=("Положительное число шагов накопления градиента. DEIMv2 поддерживает только 1."),
+        description=("Положительное число шагов накопления градиента. DEIMv2 и D-FINE поддерживают только 1."),
         examples=[1],
         json_schema_extra={
             "shapes": "Annotated[int, Field(strict=True, gt=0)]",
@@ -577,9 +587,24 @@ class ModelConfig(BaseModel):
             for size in (self.train.imgsz, self.predict.imgsz):
                 if size is not None and (not isinstance(size, int) or size % 32):
                     raise ValueError("RF-DETR resolution must be square and divisible by 32")
+        if self.backend == "dfine":
+            self._validate_dfine()
         if self.source_dir is not None and self.backend not in {"deimv2", "dfine"}:
             raise ValueError("source_dir is only supported for DEIMv2 and D-FINE")
         return self
+
+    def _validate_dfine(self) -> None:
+        height, width = validate_dfine_size(self.preset, self.train.imgsz)
+        if height != width:
+            raise ValueError("D-FINE training requires a square imgsz")
+        if self.predict.imgsz is not None:
+            validate_dfine_size(self.preset, self.predict.imgsz)
+        initialized = self.train.pretrained or self.train.weights or self.train.backbone_weights
+        if self.preset in {"l", "x"} and not initialized:
+            raise ValueError(
+                "D-FINE l and x keep their backbone stem and normalization frozen, so they cannot train "
+                "from random initialization; keep pretrained=true or set weights or backbone_weights"
+            )
 
 
 def inactive_model_paths(backend: str) -> tuple[str, ...]:

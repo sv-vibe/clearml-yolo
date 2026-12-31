@@ -111,9 +111,10 @@ cy-train model=dfine/s model.train.weights=weights/dfine_s_coco.pth ground_truth
 The checkpoint must match the preset. Only the class heads may differ.
 
 - `lr` sets the rate of the head. The backbone rate keeps the original ratio of the preset: 0.5 for `n` and `s`, 0.1 for `m`, 0.05 for `l`, 0.01 for `x`. Original head rates are 0.0008 for `n` (batch 128), 0.0002 for `s` and `m`, 0.00025 for `l` and `x` (batch 32).
+- `l` and `x` keep the backbone stem and normalization frozen, so they reject `pretrained=false` without `weights` or `backbone_weights`.
 - Learning rate warmup lasts 500 steps. Very short runs end before the model learns.
 - Strong augmentation and multiscale training stop at epoch 148 for `n`, 120 for `s` and `m`, 72 for `l` and `x`. Shorter runs keep them until the end.
-- `imgsz` must be divisible by 32 and at least 128, and square for training. Prediction accepts another size than training.
+- `imgsz` must be divisible by 32 and at least 128 (256 for `n`), and square for training. Prediction accepts another size than training.
 - Images are scaled to 0–1 without mean and standard deviation. To compare an official checkpoint without a descriptor, set `preprocessing` to `{resize: stretch, size: 640, mean: [0, 0, 0], std: [1, 1, 1]}`.
 - `cy-download-weights` does not include D-FINE. CY downloads its source and backbone at the first run. For offline hosts copy them to the paths in the error message.
 

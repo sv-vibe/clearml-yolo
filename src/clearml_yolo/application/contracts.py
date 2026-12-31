@@ -423,7 +423,8 @@ class ModelRef(BaseModel):
     source_dir: Path | None = Field(
         default=None,
         description=(
-            "Путь к исходникам DEIMv2 для сырых checkpoint; требует backend и preset, для остальных семейств запрещён."
+            "Путь к исходникам DEIMv2 или D-FINE для сырых checkpoint; требует backend и preset, "
+            "для остальных семейств запрещён."
         ),
         examples=["vendor/DEIMv2"],
         json_schema_extra={

@@ -111,9 +111,10 @@ cy-train model=dfine/s model.train.weights=weights/dfine_s_coco.pth ground_truth
 Kontrolpunktam jāatbilst izvēlētajam variantam. Atšķirties drīkst tikai klašu slāņi.
 
 - `lr` nosaka detektora galvas mācīšanās ātrumu. Pamattīkla ātrums saglabā varianta sākotnējo attiecību: 0.5 variantiem `n` un `s`, 0.1 variantam `m`, 0.05 variantam `l`, 0.01 variantam `x`. Sākotnējie galvas ātrumi ir 0.0008 variantam `n` (pakete 128), 0.0002 variantiem `s` un `m`, 0.00025 variantiem `l` un `x` (pakete 32).
+- Variantiem `l` un `x` pamattīkla pirmie slāņi un normalizācija ir iesaldēti, tāpēc `pretrained=false` bez `weights` vai `backbone_weights` tiek noraidīts.
 - Mācīšanās ātruma iesilde ilgst 500 soļus. Ļoti īsa apmācība beidzas, pirms modelis kaut ko iemācās.
 - Spēcīgā augmentācija un vairāku izmēru apmācība beidzas 148. epohā variantam `n`, 120. epohā variantiem `s` un `m`, 72. epohā variantiem `l` un `x`. Īsākā apmācībā tās darbojas līdz beigām.
-- `imgsz` jādalās ar 32 un jābūt vismaz 128, bet apmācībā attēlam jābūt kvadrātveida. Prognozēšanai var izvēlēties citu izmēru nekā apmācībai.
+- `imgsz` jādalās ar 32 un jābūt vismaz 128 (variantam `n` vismaz 256), bet apmācībā attēlam jābūt kvadrātveida. Prognozēšanai var izvēlēties citu izmēru nekā apmācībai.
 - Attēlus mērogo uz 0–1 bez vidējās vērtības un standartnovirzes. Lai salīdzinātu oficiālo kontrolpunktu bez apraksta, iestatiet `preprocessing` uz `{resize: stretch, size: 640, mean: [0, 0, 0], std: [1, 1, 1]}`.
 - `cy-download-weights` neietver D-FINE. CY lejupielādē pirmkodu un pamattīklu pirmajā palaišanā. Datorā bez interneta kopējiet failus uz kļūdas ziņojumā norādītajiem ceļiem.
 

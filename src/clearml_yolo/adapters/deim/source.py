@@ -122,6 +122,16 @@ def validate_checkout(source: Path, kind: SourceKind = "deim-source") -> None:
         raise ValueError(f"{tree.label} source {tree.package}/configs contain untracked files")
 
 
+def _forget_previous_configuration(core: Any) -> None:
+    """Empty the mutable default into which upstream ``load_config`` merges every file.
+
+    Without this, keys that the next preset omits keep the previous preset's values for
+    the life of the process, which silently builds another architecture.
+    """
+    (accumulated,) = core.load_config.__defaults__
+    accumulated.clear()
+
+
 def load_source(source: Path | None, kind: SourceKind = "deim-source") -> tuple[Any, Any]:
     if source is None:
         from clearml_yolo.adapters.assets.sources import prepare_source
@@ -139,7 +149,9 @@ def load_source(source: Path | None, kind: SourceKind = "deim-source") -> tuple[
     namespace = f"_clearml_yolo_{tree.backend}_" + hashlib.sha256(str(source).encode()).hexdigest()[:16]
     if namespace not in sys.modules:
         _load_package(namespace, source / tree.package, kind, verified=source == managed)
-    return importlib.import_module(f"{namespace}.core"), importlib.import_module(f"{namespace}.solver")  # noqa: TID251 - verified DEIM runtime namespace
+    core = importlib.import_module(f"{namespace}.core")  # noqa: TID251 - verified DEIM runtime namespace
+    _forget_previous_configuration(core)
+    return core, importlib.import_module(f"{namespace}.solver")  # noqa: TID251 - verified DEIM runtime namespace
 
 
 class _VerifiedSourceLoader(importlib.machinery.SourceFileLoader):

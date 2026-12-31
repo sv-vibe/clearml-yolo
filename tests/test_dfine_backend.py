@@ -49,6 +49,42 @@ def test_dfine_backbones_are_checksum_pinned(preset: str, name: str) -> None:
     assert spec.override == "model.train.backbone_weights"
 
 
+def test_presets_loaded_in_sequence_do_not_inherit_keys() -> None:
+    from clearml_yolo.adapters.deim.source import _forget_previous_configuration
+
+    # The accumulating default is the upstream signature that both sources share.
+    def load_config(update: dict[str, int], cfg: dict[str, int] = {}) -> dict[str, int]:  # noqa: B006
+        cfg.update(update)
+        return cfg
+
+    core = SimpleNamespace(load_config=load_config)
+    assert dict(load_config({"decoder": 512})) == {"decoder": 512}
+    _forget_previous_configuration(core)
+    assert dict(load_config({"encoder": 1})) == {"encoder": 1}
+
+
+@pytest.mark.parametrize(
+    ("preset", "values", "message"),
+    [
+        ("n", {"train": {"imgsz": 128}}, "at least 256"),
+        ("n", {"predict": {"imgsz": [256, 224]}}, "at least 256"),
+        ("s", {"train": {"imgsz": 500}}, "divisible by 32"),
+        ("s", {"train": {"imgsz": [640, 480]}}, "square"),
+        ("l", {"train": {"pretrained": False}}, "random initialization"),
+    ],
+)
+def test_dfine_rejects_unusable_settings_in_configuration(preset: str, values: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        ModelConfig.model_validate({"backend": "dfine", "preset": preset, **values})
+
+
+def test_dfine_accepts_supported_sizes_and_initialization() -> None:
+    ModelConfig.model_validate({"backend": "dfine", "preset": "s", "train": {"imgsz": 128, "pretrained": False}})
+    ModelConfig.model_validate({"backend": "dfine", "preset": "n", "predict": {"imgsz": [256, 640]}})
+    weights = {"pretrained": False, "backbone_weights": "backbone.pth"}
+    ModelConfig.model_validate({"backend": "dfine", "preset": "x", "train": weights})
+
+
 def test_unrelated_backend_has_no_solver_family() -> None:
     assert solver_family("deimv2") is DEIMV2
     with pytest.raises(ValueError, match="rfdetr"):

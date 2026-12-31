@@ -37,6 +37,7 @@ from clearml_yolo.core.models import (
     ModelConfig,
     PredictSettings,
     Preprocessing,
+    validate_dfine_size,
 )
 from clearml_yolo.core.transforms import TransformConfig
 
@@ -48,11 +49,17 @@ _SIZE_BUFFERS = frozenset({"decoder.anchors", "decoder.valid_mask"})
 _CLASS_TENSORS = ("decoder.denoising_class_embed.", "decoder.enc_score_head.", "decoder.dec_score_head.")
 
 
-def _size(value: ImageSize, label: str = "DEIMv2") -> tuple[int, int]:
+def _size(value: ImageSize) -> tuple[int, int]:
     height, width = (value, value) if isinstance(value, int) else value
     if min(height, width) < _MINIMUM_SIZE or height % 32 or width % 32:
-        raise ValueError(f"{label} dimensions must be divisible by 32 and at least 128")
+        raise ValueError("DEIMv2 dimensions must be divisible by 32 and at least 128")
     return height, width
+
+
+def _model_size(config: ModelConfig, value: ImageSize, preset: str | None = None) -> tuple[int, int]:
+    if config.backend == "dfine":
+        return validate_dfine_size(preset or config.preset, value)
+    return _size(value)
 
 
 def _device(value: Device, label: str = "DEIMv2") -> str:
@@ -130,7 +137,7 @@ def _prepare_loaders(
     transforms: TransformConfig | None = None,
 ) -> None:
     family = solver_family(config.backend)
-    height, width = _size(config.train.imgsz, family.label)
+    height, width = _model_size(config, config.train.imgsz)
     if height != width:
         raise ValueError(f"{family.label} native multiscale training requires a square imgsz")
     for split, folder_name in (("train", "train"), ("val", "valid")):
@@ -368,7 +375,7 @@ def training_configuration(config: ModelConfig, names: tuple[str, ...], output: 
     family = solver_family(config.backend)
     _validate_training(config)
     training_world(config)
-    size = _size(config.train.imgsz, family.label)
+    size = _model_size(config, config.train.imgsz)
     device = _device(config.train.device, family.label)
     cfg = _config(config, names, size)
     _, solver_module = load_source(config.source_dir, family.source)
@@ -567,7 +574,7 @@ def predict(
         )
     if settings.iou != _DEFAULT_IOU or settings.half:
         raise ValueError(f"{family.label} nondefault iou and half controls are unsupported")
-    size = _size(settings.imgsz or preprocessing.size, family.label)
+    size = _model_size(config, settings.imgsz or preprocessing.size, descriptor.preset)
     rows: list[dict[str, Any]] = []
     if image_paths:
         if not weights.is_file():
