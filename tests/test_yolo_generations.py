@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from clearml_yolo.adapters.assets.bundles import load_manifest
-from clearml_yolo.adapters.integrations.training import execute_training
+from clearml_yolo.adapters.integrations.training import _reject_unsupported_auxiliaries, execute_training
 from clearml_yolo.adapters.storage.batch_sizes import BatchSizeStore
 from clearml_yolo.adapters.yolo.config import (
     PREDICT_KEYS,
@@ -105,6 +105,20 @@ def test_training_rejects_a_renamed_auxiliary_checkpoint(tmp_path: Path, key: st
     )
     with pytest.raises(ValueError, match=REJECTED):
         execute_training(None, "yolo11n.yaml", settings, prepared)
+
+
+def test_training_rejects_an_auxiliary_checkpoint_from_the_native_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ultralytics.utils import SETTINGS
+
+    (tmp_path / "cache").mkdir()
+    _checkpoint(tmp_path / "cache" / "teacher.pt", "yolov8n.yaml", recorded=False)
+    monkeypatch.setitem(SETTINGS, "weights_dir", str(tmp_path / "cache"))
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match=REJECTED):
+        _reject_unsupported_auxiliaries({"pretrained": "teacher.pt", "distill_model": None})
+    _reject_unsupported_auxiliaries({"pretrained": True, "distill_model": None})
 
 
 @pytest.mark.parametrize("architecture", ["yolov10n", "yolov10x", "yolo11n", "yolo12n", "yolo26n"])

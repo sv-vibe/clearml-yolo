@@ -13,7 +13,7 @@ _UNSUPPORTED = re.compile(r"yolov[1-9](?!\d)", re.IGNORECASE)
 
 # Feature blocks of YOLOv3, v5, v8 and v9. YOLOv10 reuses C2f, so a block introduced by a
 # supported generation takes precedence.
-_EARLIER_BLOCKS = frozenset({"Bottleneck", "C3", "C2f", "RepNCSPELAN4", "ELAN1"})
+_EARLIER_BLOCKS = frozenset({"Bottleneck", "C3", "C3Ghost", "C2f", "RepNCSPELAN4", "ELAN1"})
 _SUPPORTED_BLOCKS = frozenset({"SCDown", "PSA", "C2fCIB", "v10Detect", "C3k2", "C2PSA", "A2C2f"})
 
 

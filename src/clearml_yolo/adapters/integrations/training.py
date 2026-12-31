@@ -34,14 +34,13 @@ from clearml_yolo.core.transforms import TransformConfig
 
 
 def _reject_unsupported_auxiliaries(settings: dict[str, Any]) -> None:
-    """Check local checkpoints that the native trainer loads itself; settings checked library names."""
+    """Check the checkpoints that the native trainer loads itself, resolved the way it resolves them."""
     from ultralytics.models import YOLO
 
     for key in ("pretrained", "distill_model"):
         selected = settings.get(key)
-        path = model_weights_path(selected) if isinstance(selected, (str, Path)) else None
-        if isinstance(path, Path):
-            reject_unsupported_architecture(YOLO(path), path)
+        if isinstance(selected, (str, Path)) and Path(selected).suffix == ".pt":
+            reject_unsupported_architecture(YOLO(model_weights_path(selected)), selected)
 
 
 def execute_training(
