@@ -49,18 +49,42 @@ def test_dfine_backbones_are_checksum_pinned(preset: str, name: str) -> None:
     assert spec.override == "model.train.backbone_weights"
 
 
-def test_presets_loaded_in_sequence_do_not_inherit_keys() -> None:
-    from clearml_yolo.adapters.deim.source import _forget_previous_configuration
+def test_loading_a_source_forgets_the_previous_preset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from clearml_yolo.adapters.deim import source
 
-    # The accumulating default is the upstream signature that both sources share.
-    def load_config(update: dict[str, int], cfg: dict[str, int] = {}) -> dict[str, int]:  # noqa: B006
-        cfg.update(update)
-        return cfg
+    for name, content in {
+        "": "",
+        # Upstream accumulates every preset in this default for the life of the process.
+        "core": "def load_config(update, cfg=dict()):\n    cfg.update(update)\n    return cfg\n",
+        "solver": "",
+    }.items():
+        package = tmp_path / "src" / name
+        package.mkdir(exist_ok=True)
+        (package / "__init__.py").write_text(content)
+    monkeypatch.setattr(source, "validate_checkout", lambda *_: None)
+    core, _ = source.load_source(tmp_path, "dfine-source")
+    assert core.load_config({"decoder": 512}) == {"decoder": 512}
+    again, _ = source.load_source(tmp_path, "dfine-source")
+    assert again is core
+    assert again.load_config({"encoder": 1}) == {"encoder": 1}
 
-    core = SimpleNamespace(load_config=load_config)
-    assert dict(load_config({"decoder": 512})) == {"decoder": 512}
-    _forget_previous_configuration(core)
-    assert dict(load_config({"encoder": 1})) == {"encoder": 1}
+
+def test_raw_comparison_reference_rejects_unusable_size() -> None:
+    from clearml_yolo.application.contracts import ModelRef
+
+    values = {
+        "source": "local",
+        "weights": "n.pth",
+        "label": "n",
+        "backend": "dfine",
+        "preset": "n",
+        "class_names": ["a"],
+        "thresholds": {"a": 0.5},
+    }
+    native = {"resize": "stretch", "mean": [0, 0, 0], "std": [1, 1, 1]}
+    ModelRef.model_validate(values | {"preprocessing": native | {"size": 640}})
+    with pytest.raises(ValueError, match="at least 256"):
+        ModelRef.model_validate(values | {"preprocessing": native | {"size": 128}})
 
 
 @pytest.mark.parametrize(
