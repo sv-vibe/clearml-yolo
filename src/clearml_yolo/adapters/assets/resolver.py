@@ -15,7 +15,7 @@ from clearml_yolo.adapters.assets.http import download as _download
 from clearml_yolo.adapters.assets.storage import native_asset_path, promote_asset
 from clearml_yolo.adapters.assets.validation import validate_asset
 from clearml_yolo.adapters.storage.filesystem import cy_home, write_path
-from clearml_yolo.core.assets import AssetSpec, ResolvedAsset
+from clearml_yolo.core.assets import SOURCE_TREES, AssetSpec, ResolvedAsset
 
 __all__ = [
     "AssetResolutionError",
@@ -39,8 +39,8 @@ class AssetResolutionError(RuntimeError):
 
 def managed_asset_destination(spec: AssetSpec) -> Path:
     root = cy_home() / ".cache" / "clearml-yolo"
-    if spec.kind == "deim-source":
-        return write_path(root / "sources" / "DEIMv2" / spec.filename)
+    if spec.kind != "weights":
+        return write_path(root / "sources" / SOURCE_TREES[spec.kind].directory / spec.filename)
     return write_path(root / "models" / spec.backend / spec.preset / spec.identity / spec.filename)
 
 
@@ -81,7 +81,7 @@ def source_proxy_url(url: str, revision: str, root: str | None) -> str | None:
 def source_urls(spec: AssetSpec) -> tuple[str, ...]:
     proxy = (
         source_proxy_url(spec.canonical_url, spec.revision or "", os.environ.get("GH"))
-        if spec.kind == "deim-source"
+        if spec.kind != "weights"
         else release_proxy_url(spec.canonical_url, os.environ.get("GHR"))
     )
     return (proxy, spec.canonical_url) if proxy and proxy != spec.canonical_url else (spec.canonical_url,)
@@ -160,9 +160,9 @@ def _retrieve(spec: AssetSpec, destination: Path) -> ResolvedAsset:
 
 def _failure(spec: AssetSpec, destination: Path, reason: str) -> str:
     access = f"\n  Access: {spec.access_requirement}" if spec.access_requirement else ""
-    if spec.kind == "deim-source":
+    if spec.kind != "weights":
         access += "\n  Offline archive: leave model.source_dir=null to verify and extract it on rerun."
-    override_path = destination.with_suffix("").with_suffix("") if spec.kind == "deim-source" else destination
+    override_path = destination.with_suffix("").with_suffix("") if spec.kind != "weights" else destination
     return (
         f"Missing {spec.backend}/{spec.preset} asset {spec.filename}:\n"
         f"  Original URL: {asset_source_url(spec.canonical_url)}\n"

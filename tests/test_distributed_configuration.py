@@ -9,7 +9,9 @@ from hydra_zen import store
 import clearml_yolo.entrypoints.hydra.configs  # noqa: F401 - register product configurations
 
 
-@pytest.mark.parametrize("selection", ["deimv2/s", "rfdetr/nano", "fasterrcnn/resnet50_fpn", "fcos/resnet50_fpn"])
+@pytest.mark.parametrize(
+    "selection", ["deimv2/s", "dfine/s", "rfdetr/nano", "fasterrcnn/resnet50_fpn", "fcos/resnet50_fpn"]
+)
 def test_native_public_command_composes_without_execution(selection: str) -> None:
     store.add_to_hydra_store(overwrite_ok=True)
     with initialize_config_module(config_module="hydra_zen.wrapper", version_base="1.3"):

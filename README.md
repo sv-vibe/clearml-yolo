@@ -2,7 +2,7 @@
 
 **English** · [Русский](./README.ru.md) · [Latviešu](./README.lv.md)
 
-Use clearml-yolo (CY) to train object detectors, generate predictions, compute metrics, compare models, create reports and export models. Supported [detector families](GLOSSARY.md#detector-family) include Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN and FCOS.
+Use clearml-yolo (CY) to train object detectors, generate predictions, compute metrics, compare models, create reports and export models. Supported [detector families](GLOSSARY.md#detector-family) include Ultralytics YOLO, DEIMv2, D-FINE, RF-DETR, Faster R-CNN and FCOS.
 
 Each Hydra command runs in a ClearML task. The `cy`, `cy-predict` and `cy-metrics` commands also publish [ground truth](GLOSSARY.md#ground-truth) and predictions to FiftyOne. A FiftyOne failure does not affect the exit code. See [Publishing to ClearML and FiftyOne](docs/publication.md).
 
@@ -56,7 +56,7 @@ These commands create a local configuration tree, convert YOLO annotations into 
 
 ## Weight licenses
 
-The authors’ licenses apply to pretrained weights. Ultralytics YOLO uses AGPL-3.0, DEIMv2 permits noncommercial use only, and DINOv3 has a separate Meta agreement. See [Weight licenses](docs/configuration/model.md).
+The authors’ licenses apply to pretrained weights. Ultralytics YOLO uses AGPL-3.0, DEIMv2 permits noncommercial use only, D-FINE uses Apache-2.0, and DINOv3 has a separate Meta agreement. See [Weight licenses](docs/configuration/model.md).
 
 **Built with DINOv3.**
 

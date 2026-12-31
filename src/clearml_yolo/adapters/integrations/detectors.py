@@ -27,6 +27,7 @@ from clearml_yolo.application.contracts import (
     VocabularyReport,
 )
 from clearml_yolo.application.ports import ModelRunner, Stage, TaskHandle
+from clearml_yolo.core.assets import SOURCE_BACKENDS
 from clearml_yolo.core.models import (
     CheckpointDescriptor,
     ModelConfig,
@@ -278,12 +279,14 @@ class DetectorRunner:
             reference.source_dir
             if reference is not None and reference.source_dir is not None
             else self.config.source_dir
+            if self.config.backend == descriptor.backend
+            else None
         )
         config = ModelConfig.model_validate(
             {
                 "backend": descriptor.backend,
                 "preset": descriptor.preset,
-                "source_dir": source if descriptor.backend == "deimv2" else None,
+                "source_dir": source if descriptor.backend in SOURCE_BACKENDS else None,
             }
         )
         config, assets = prepare_model_assets(config, training=False)

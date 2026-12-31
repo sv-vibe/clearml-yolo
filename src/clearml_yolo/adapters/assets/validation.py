@@ -40,8 +40,8 @@ def validate_asset(path: Path, spec: AssetSpec, *, verified_digest: str | None =
                 actual = hashlib.file_digest(stream, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
         if not actual.startswith(spec.checksum.lower()):
             raise ValueError(f"Asset {spec.checksum_algorithm} checksum mismatch")
-    if spec.kind == "deim-source":
-        validate_archive(path)
+    if spec.kind != "weights":
+        validate_archive(path, spec.kind)
     elif spec.filename.endswith(".safetensors"):
         _safetensors(path)
     elif zipfile.is_zipfile(path):

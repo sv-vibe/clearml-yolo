@@ -58,7 +58,7 @@ export CLEARML_API_HOST=https://clearml.example.com
 
 ## Weight mirrors
 
-Use `GHR` for GitHub release assets, `GH` for DEIMv2 sources and `HF_ENDPOINT` for Hugging Face. Use `
+Use `GHR` for GitHub release assets, `GH` for DEIMv2 and D-FINE sources and `HF_ENDPOINT` for Hugging Face. Use `
 
 ```bash
 export GHR=https://artifactory.example/artifactory/github-files

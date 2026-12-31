@@ -31,7 +31,7 @@ Allow up to one hour per archive download attempt.
 cy-download-weights [-h]
 ```
 
-The asset list follows `cy-batch-estimate --list` except for `deimv2/l` and `deimv2/x`. CY also prepares DEIMv2 sources. It converts a relative Ultralytics `weights_dir` setting to an absolute path and reuses verified cache files.
+The asset list follows `cy-batch-estimate --list` except for `deimv2/l`, `deimv2/x` and `dfine/*`. CY downloads D-FINE files when a run first needs them. CY also prepares DEIMv2 sources. It converts a relative Ultralytics `weights_dir` setting to an absolute path and reuses verified cache files.
 
 ## Output
 

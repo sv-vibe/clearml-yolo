@@ -109,7 +109,7 @@ def test_deim_train_applies_native_recipe_before_solver_construction(
         return SimpleNamespace(fit=lambda: (output / "best_stg1.pth").write_bytes(b"best"))
 
     solver = SimpleNamespace(__package__="private.engine.solver", TASKS={"detection": make_solver})
-    monkeypatch.setattr(backend, "load_source", lambda _path: (SimpleNamespace(YAMLConfig=yaml_config), solver))
+    monkeypatch.setattr(backend, "load_source", lambda *_: (SimpleNamespace(YAMLConfig=yaml_config), solver))
     monkeypatch.setattr(backend, "native_coco_modules", nullcontext)
     monkeypatch.setattr(backend, "_native_writer", backend._OwnerWriter)
     native_misc = ModuleType("private.engine.misc.dist_utils")

@@ -77,7 +77,7 @@ names:
 | `ndjson` | Устаревшее значение для YOLO. CY выводит предупреждение, использует `flat` и не создаёт `dataset.ndjson`. Удалите ключ из конфигурации или задайте `dataset_format=flat` |
 | `coco` | Каталоги `train/`, `valid/` (для split `val`), `test/` с нумерованными изображениями и `_annotations.coco.json` в каждом, плюс `data.yaml` |
 
-Для [семейства моделей](../configuration/model.ru.md) `ultralytics` используйте `flat`. Значение `coco` вызывает ошибку `Ultralytics training requires dataset_format=flat`. Для DEIMv2, RF-DETR, Faster R-CNN и FCOS опустите ключ или задайте `dataset_format=coco`: оба варианта сохраняют `coco` в конфигурации запуска. Другое значение, в том числе `flat` и `ndjson`, вызывает ошибку вида `dataset_format must be coco for rfdetr/small`. `cy-train` и `cy` проверяют значение до создания задачи ClearML (task), `cy` — и при `skip_train=true`.
+Для [семейства моделей](../configuration/model.ru.md) `ultralytics` используйте `flat`. Значение `coco` вызывает ошибку `Ultralytics training requires dataset_format=flat`. Для DEIMv2, D-FINE, RF-DETR, Faster R-CNN и FCOS опустите ключ или задайте `dataset_format=coco`: оба варианта сохраняют `coco` в конфигурации запуска. Другое значение, в том числе `flat` и `ndjson`, вызывает ошибку вида `dataset_format must be coco for rfdetr/small`. `cy-train` и `cy` проверяют значение до создания задачи ClearML (task), `cy` — и при `skip_train=true`.
 
 В формате `flat` имена файлов без расширения должны быть уникальны в пределах split без учёта регистра. При совпадении CY сообщает `YOLO label stem collision in split 'train': 'a.jpg' and 'A.png' share stem 'a'`. Переименуйте один из файлов.
 

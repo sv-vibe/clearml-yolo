@@ -134,7 +134,7 @@ cy-init-config: error: Cannot initialize configuration directory configs: ValueE
 Для `cy-export` укажите preset `fasterrcnn/...` или не указывайте `--model`.
 
 ```text
-cy-init-config: error: Cannot initialize configuration directory configs: ValueError: Unknown model 'nope/x'; choose from ultralytics, deimv2/s, deimv2/m, deimv2/l, deimv2/x, rfdetr/nano, rfdetr/small, rfdetr/medium, rfdetr/large, fasterrcnn/resnet50_fpn, fasterrcnn/resnet101_fpn, fasterrcnn/convnext_tiny, fasterrcnn/swin_tiny, fasterrcnn/dinov2_small, fasterrcnn/dinov3_small, fcos/resnet50_fpn, fcos/resnet101_fpn, fcos/convnext_tiny, fcos/swin_tiny, fcos/dinov2_small, fcos/dinov3_small
+cy-init-config: error: Cannot initialize configuration directory configs: ValueError: Unknown model 'nope/x'; choose from ultralytics, deimv2/s, deimv2/m, deimv2/l, deimv2/x, dfine/n, dfine/s, dfine/m, dfine/l, dfine/x, rfdetr/nano, rfdetr/small, rfdetr/medium, rfdetr/large, fasterrcnn/resnet50_fpn, fasterrcnn/resnet101_fpn, fasterrcnn/convnext_tiny, fasterrcnn/swin_tiny, fasterrcnn/dinov2_small, fasterrcnn/dinov3_small, fcos/resnet50_fpn, fcos/resnet101_fpn, fcos/convnext_tiny, fcos/swin_tiny, fcos/dinov2_small, fcos/dinov3_small
 ```
 
 Неизвестная модель. Сообщение перечисляет все допустимые значения `--model`. Описание моделей — на странице [Модель](../configuration/model.ru.md).

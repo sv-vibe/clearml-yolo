@@ -45,7 +45,7 @@ ValueError: Unsupported wrapper settings: ['foo']
 
 ## Выбор варианта группы
 
-Группа `model` выбирается целиком: `model=<backend>/<preset>` для `rfdetr`, `deimv2`, `fasterrcnn` и `fcos`, `model=ultralytics` для Ultralytics (это вариант по умолчанию).
+Группа `model` выбирается целиком: `model=<backend>/<preset>` для `rfdetr`, `deimv2`, `dfine`, `fasterrcnn` и `fcos`, `model=ultralytics` для Ultralytics (это вариант по умолчанию).
 
 ```bash
 cy-train model=rfdetr/small ground_truth=data/ground_truth.csv
@@ -60,7 +60,7 @@ cy-train model=rfdetr/small ground_truth=data/ground_truth.csv
 | Backend | Обучение | Предсказание |
 | --- | --- | --- |
 | `ultralytics` | `ultralytics.*` | `ultralytics_predict.*` |
-| `rfdetr`, `deimv2`, `fasterrcnn`, `fcos` | `model.train.*` | `model.predict.*` |
+| `rfdetr`, `deimv2`, `dfine`, `fasterrcnn`, `fcos` | `model.train.*` | `model.predict.*` |
 
 Наличие «чужой» группы вызывает ошибку, даже если она пуста или содержит значения по умолчанию:
 
@@ -132,7 +132,7 @@ cy-train -m ground_truth=data/ground_truth.csv ultralytics.epochs=50,100
 ```
 
 - Значения через запятую без `-m` (или без `hydra.mode=MULTIRUN`) отклоняются: `Use -m or hydra.mode=MULTIRUN to expand a Hydra sweep`.
-- До запуска первого задания CY проверяет настройки команды, конфигурацию модели и пути записи для каждого задания. Можно, например, задать `model.train.epochs=50` для всего sweep по DEIMv2 и FCOS. Параметр `model.source_dir=null` допустим только у DEIMv2. Для `model=deimv2/s,fcos/resnet50_fpn` такой override останавливает весь sweep с сообщением `model=fcos/resnet50_fpn: Could not override 'model.source_dir'.` Уберите поле из общего набора или передайте его в отдельном запуске DEIMv2.
+- До запуска первого задания CY проверяет настройки команды, конфигурацию модели и пути записи для каждого задания. Можно, например, задать `model.train.epochs=50` для всего sweep по DEIMv2 и FCOS. Параметр `model.source_dir=null` допустим только у DEIMv2 и D-FINE. Для `model=deimv2/s,fcos/resnet50_fpn` такой override останавливает весь sweep с сообщением `model=fcos/resnet50_fpn: Could not override 'model.source_dir'.` Уберите поле из общего набора или передайте его в отдельном запуске DEIMv2.
 - В `hydra.sweeper.params` можно сохранить параметры sweep. Override того же ключа в командной строке имеет приоритет. Ссылки на `${model.backend}` и `${hydra:job.num}` в настройках задания разрешаются для его модели и номера.
 - Задания выполняются последовательно. Поддерживаются только стандартные `BasicSweeper` и `BasicLauncher` Hydra; другой sweeper или launcher даёт `cy supports sequential BasicSweeper/BasicLauncher sweeps; use cy-queue for concurrent execution`.
 - Пустой sweep отклоняется: `Hydra sweep must produce at least one job`.

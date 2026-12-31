@@ -13,6 +13,7 @@ from clearml_yolo.core.models import ModelConfig, model_preset
     ("selection", "backend", "preset", "size"),
     [
         ("deimv2/s", "deimv2", "s", 640),
+        ("dfine/n", "dfine", "n", 640),
         ("rfdetr/nano", "rfdetr", "nano", 384),
         ("rfdetr/large", "rfdetr", "large", 704),
         ("fasterrcnn/dinov2_small", "fasterrcnn", "dinov2_small", 800),

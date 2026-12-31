@@ -38,7 +38,7 @@ Use the [default training format](../formats/datasets.md) for your model, `flat`
 
 ## Output
 
-Check the log for the best checkpoint. YOLO writes `weights/best.pt`, DEIMv2 uses `best_stg2.pth` or falls back to `best_stg1.pth`, RF-DETR uses `checkpoint_best_total.pth`, and Faster R-CNN and FCOS use `best.pth`.
+Check the log for the best checkpoint. YOLO writes `weights/best.pt`, DEIMv2 and D-FINE use `best_stg2.pth` or fall back to `best_stg1.pth`, RF-DETR uses `checkpoint_best_total.pth`, and Faster R-CNN and FCOS use `best.pth`.
 
 ## Common errors
 

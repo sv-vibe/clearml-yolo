@@ -414,7 +414,7 @@ def _reload_checkpoint(request: dict[str, Any], weights: Path, image_path: str) 
     descriptor = read_checkpoint_descriptor(weights)
     assert descriptor is not None, "Native detector checkpoint lost its descriptor"
     settings = PredictSettings(device=request["device"])
-    if config.backend == "deimv2":
+    if config.backend in {"deimv2", "dfine"}:
         from clearml_yolo.adapters.deim.backend import predict
     elif config.backend == "rfdetr":
         from clearml_yolo.adapters.rfdetr.backend import predict

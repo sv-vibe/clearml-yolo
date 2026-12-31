@@ -2,7 +2,7 @@
 
 [English](./README.md) · **Русский** · [Latviešu](./README.lv.md)
 
-clearml-yolo (CY) — набор консольных команд для обучения (training) детекторов объектов, предсказаний (predictions), метрик, сравнения (comparison) моделей, отчётов (report) и экспорта (export). Каждый запуск команды Hydra выполняется в задаче ClearML (task); команды `cy`, `cy-predict` и `cy-metrics` также публикуют разметку ([ground truth](GLOSSARY.ru.md#ground-truth)) и предсказания в FiftyOne, а ошибка FiftyOne не влияет на код завершения (см. [Публикация в ClearML и FiftyOne](docs/publication.ru.md)). Поддерживаются семейства моделей ([detector family](GLOSSARY.ru.md#detector-family)) Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN и FCOS.
+clearml-yolo (CY) — набор консольных команд для обучения (training) детекторов объектов, предсказаний (predictions), метрик, сравнения (comparison) моделей, отчётов (report) и экспорта (export). Каждый запуск команды Hydra выполняется в задаче ClearML (task); команды `cy`, `cy-predict` и `cy-metrics` также публикуют разметку ([ground truth](GLOSSARY.ru.md#ground-truth)) и предсказания в FiftyOne, а ошибка FiftyOne не влияет на код завершения (см. [Публикация в ClearML и FiftyOne](docs/publication.ru.md)). Поддерживаются семейства моделей ([detector family](GLOSSARY.ru.md#detector-family)) Ultralytics YOLO, DEIMv2, D-FINE, RF-DETR, Faster R-CNN и FCOS.
 
 ## Команды
 
@@ -54,7 +54,7 @@ cy --config-dir configs --config-name cy ground_truth=data/ground_truth.csv clea
 
 ## Лицензии весов
 
-Предобученные веса распространяются под лицензиями своих авторов: Ultralytics YOLO — AGPL-3.0, DEIMv2 — только некоммерческое использование, DINOv3 — отдельное соглашение Meta. Подробнее — в разделе [Лицензии весов](docs/configuration/model.ru.md#лицензии-весов).
+Предобученные веса распространяются под лицензиями своих авторов: Ultralytics YOLO — AGPL-3.0, DEIMv2 — только некоммерческое использование, D-FINE — Apache-2.0, DINOv3 — отдельное соглашение Meta. Подробнее — в разделе [Лицензии весов](docs/configuration/model.ru.md#лицензии-весов).
 
 **Built with DINOv3.**
 

@@ -58,6 +58,8 @@ def test_custom_profile_is_visible_and_freezes_file(selection: str, tmp_path: Pa
         assert config.model.train.augmentation.multi_scale == "off"
     elif selection.startswith("deim"):
         assert config.model.train.augmentation.mixup_prob == 0
+    elif selection.startswith("dfine"):
+        assert config.model.train.augmentation == {"base_size_repeat": None, "ops": []}
     else:
         assert config.model.train.augmentation == {}
     validate_wrapper_keys(config, train)

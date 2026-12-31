@@ -189,7 +189,7 @@ def test_source_provenance_uses_extracted_manifest_not_archive_digest(
     )
     monkeypatch.setattr(catalogue.module, "existing_source", lambda spec: manifest_record if extracted else None)
 
-    def extract(record: ResolvedAsset) -> Path:
+    def extract(record: ResolvedAsset, _kind: str) -> Path:
         extracted.append(record.path)
         return manifest_record.path
 
@@ -440,7 +440,7 @@ def test_bulk_catalogue_prepares_shared_dinov3_and_excludes_large_deim(
         ),
     )
 
-    def extract(record: ResolvedAsset) -> Path:
+    def extract(record: ResolvedAsset, _kind: str) -> Path:
         extracted.append(record.path)
         return record.path.with_suffix("")
 
@@ -452,6 +452,7 @@ def test_bulk_catalogue_prepares_shared_dinov3_and_excludes_large_deim(
     assert sum(asset.path.name == "dinov3_small.pth" for asset in result.assets) == 1
     assert "l.pt" not in catalogue.attempts
     assert "x.pt" not in catalogue.attempts
+    assert not any(name.startswith("PPHGNetV2") for name in catalogue.attempts)
     assert catalogue.attempts.count("source.tar.gz") == 1
     assert len(extracted) == 1
     assert len(catalogue.attempts) == 34

@@ -34,6 +34,11 @@ cy-train --cfg job model=rfdetr/nano
 | `deimv2/m` | 640 |
 | `deimv2/l` | 640 |
 | `deimv2/x` | 640 |
+| `dfine/n` | 640 |
+| `dfine/s` | 640 |
+| `dfine/m` | 640 |
+| `dfine/l` | 640 |
+| `dfine/x` | 640 |
 | `rfdetr/nano` | 384 |
 | `rfdetr/small` | 512 |
 | `rfdetr/medium` | 576 |
@@ -94,6 +99,23 @@ ValueError: ultralytics.epochs is inactive for fcos/swin_tiny; use model.train i
 | `iou` | `0.7` |
 | `max_det` | `300` |
 | `half` | `false` |
+
+### D-FINE
+
+`dfine/{n,s,m,l,x}` apmāca oriģinālo [D-FINE](https://github.com/Peterande/D-FINE) ar tā konfigurācijām un apmācības kodu. Koda licence ir Apache-2.0. CY neizmanto DEIMv2 iekļauto D-FINE kopiju, jo DEIMv2 licence atļauj tikai nekomerciālu lietošanu. Pēc noklusējuma apmācība sākas ar ImageNet HGNetv2 pamattīklu. Lai pielāgotu oficiālo COCO vai Objects365 kontrolpunktu, lejupielādējiet to un norādiet ceļu.
+
+```bash
+cy-train model=dfine/s model.train.weights=weights/dfine_s_coco.pth ground_truth=data/ground_truth.csv
+```
+
+Kontrolpunktam jāatbilst izvēlētajam variantam. Atšķirties drīkst tikai klašu slāņi.
+
+- `lr` nosaka detektora galvas mācīšanās ātrumu. Pamattīkla ātrums saglabā varianta sākotnējo attiecību: 0.5 variantiem `n` un `s`, 0.1 variantam `m`, 0.05 variantam `l`, 0.01 variantam `x`. Sākotnējie galvas ātrumi ir 0.0008 variantam `n` (pakete 128), 0.0002 variantiem `s` un `m`, 0.00025 variantiem `l` un `x` (pakete 32).
+- Mācīšanās ātruma iesilde ilgst 500 soļus. Ļoti īsa apmācība beidzas, pirms modelis kaut ko iemācās.
+- Spēcīgā augmentācija un vairāku izmēru apmācība beidzas 148. epohā variantam `n`, 120. epohā variantiem `s` un `m`, 72. epohā variantiem `l` un `x`. Īsākā apmācībā tās darbojas līdz beigām.
+- `imgsz` jādalās ar 32 un jābūt vismaz 128, bet apmācībā attēlam jābūt kvadrātveida. Prognozēšanai var izvēlēties citu izmēru nekā apmācībai.
+- Attēlus mērogo uz 0–1 bez vidējās vērtības un standartnovirzes. Lai salīdzinātu oficiālo kontrolpunktu bez apraksta, iestatiet `preprocessing` uz `{resize: stretch, size: 640, mean: [0, 0, 0], std: [1, 1, 1]}`.
+- `cy-download-weights` neietver D-FINE. CY lejupielādē pirmkodu un pamattīklu pirmajā palaišanā. Datorā bez interneta kopējiet failus uz kļūdas ziņojumā norādītajiem ceļiem.
 
 Pirms svaru izmantošanas pārbaudiet to licences. Ja trūkst failu, sagatavojiet tos ar [cy-download-weights](../commands/cy-download-weights.lv.md).
 

@@ -29,8 +29,8 @@ def source_files(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
         "LICENSE.md": b"license\n",
     }
     manifest = {key: hashlib.sha256(value).hexdigest() for key, value in values.items()}
-    monkeypatch.setattr(archive, "source_manifest", lambda: manifest)
-    monkeypatch.setattr(sources, "source_manifest", lambda: manifest)
+    monkeypatch.setattr(archive, "source_manifest", lambda *_: manifest)
+    monkeypatch.setattr(sources, "source_manifest", lambda *_: manifest)
     return values
 
 

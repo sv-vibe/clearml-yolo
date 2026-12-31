@@ -58,6 +58,8 @@ def _prepared_default(config: ModelConfig, *, training: bool) -> tuple[ModelConf
     [
         ("yolo11n", 641, 672),
         ("deimv2/s", 960, 1184),
+        ("dfine/n", 960, 960),
+        ("dfine/s", 960, 1184),
         ("rfdetr/small", 960, 1120),
         ("fasterrcnn/resnet50_fpn", 801, 832),
         ("fcos/resnet50_fpn", 801, 832),
@@ -102,7 +104,7 @@ def test_multiscale_profile_covers_actual_native_exclusive_upper_bound(
 
 @pytest.mark.parametrize(
     "selection",
-    ["deimv2/s", "rfdetr/small", "fasterrcnn/resnet50_fpn", "fcos/resnet50_fpn"],
+    ["deimv2/s", "dfine/s", "rfdetr/small", "fasterrcnn/resnet50_fpn", "fcos/resnet50_fpn"],
 )
 def test_resolved_default_assets_and_execution_controls_preserve_compatibility(
     monkeypatch: pytest.MonkeyPatch, selection: str
@@ -175,7 +177,7 @@ def test_no_cuda_and_unresolved_transforms_fail_before_asset_preparation(tmp_pat
         profiles.training_profile(model, 960, sample_devices(), transforms=transforms)
 
 
-@pytest.mark.parametrize("selection", ["yolo26n", "deimv2/s", "rfdetr/nano", "fcos/resnet50_fpn"])
+@pytest.mark.parametrize("selection", ["yolo26n", "deimv2/s", "dfine/s", "rfdetr/nano", "fcos/resnet50_fpn"])
 def test_custom_profile_binds_content_and_custom_shape_policy(selection: str) -> None:
     import albumentations as alb
 

@@ -39,6 +39,7 @@
 | --- | --- |
 | `models/<backend>/<preset>/...` | Скачанные веса моделей |
 | `sources/DEIMv2/` | Исходники DEIMv2 |
+| `sources/D-FINE/` | Исходники D-FINE |
 | `weight-bundles/<sha256>.tar` | Архивы весов из GitHub release проекта (`cy-download-weights`) |
 | `datasets/` | Рабочие копии датасетов ([prepared dataset copy](../GLOSSARY.ru.md)), если `dataset_cache_dir` не задан |
 | `preparation/` | Отметки и блокировки подготовки весов |

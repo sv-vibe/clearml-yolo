@@ -11,18 +11,18 @@ models pass through unchanged.
 
 from clearml_yolo.adapters.assets.resolver import resolve_assets
 from clearml_yolo.adapters.assets.sources import existing_source, extract_resolved_source
-from clearml_yolo.adapters.deim.assets import backbone_asset, source_asset
+from clearml_yolo.adapters.deim.assets import backbone_asset, dfine_backbone_asset, source_asset
 from clearml_yolo.adapters.deim.hf_weights import resolve_backbone
 from clearml_yolo.adapters.deim.source import validate_checkout
 from clearml_yolo.adapters.fasterrcnn.assets import pretrained_asset as fasterrcnn_asset
 from clearml_yolo.adapters.rfdetr.assets import pretrained_asset as rfdetr_asset
-from clearml_yolo.core.assets import AssetSpec, ResolvedAsset
+from clearml_yolo.core.assets import SOURCE_BACKENDS, AssetSpec, ResolvedAsset
 from clearml_yolo.core.models import ModelConfig
 
 
 def _validate_explicit(config: ModelConfig, training: bool) -> None:
     if config.source_dir is not None:
-        validate_checkout(config.source_dir)
+        validate_checkout(config.source_dir, SOURCE_BACKENDS[config.backend])
     if training:
         for weights in (config.train.weights, config.train.backbone_weights):
             if weights is not None and not weights.expanduser().is_file():
@@ -31,8 +31,8 @@ def _validate_explicit(config: ModelConfig, training: bool) -> None:
 
 def _requests(config: ModelConfig, training: bool) -> tuple[AssetSpec, ...]:
     assets: list[AssetSpec] = []
-    if config.backend == "deimv2" and config.source_dir is None:
-        assets.append(source_asset())
+    if config.backend in SOURCE_BACKENDS and config.source_dir is None:
+        assets.append(source_asset(SOURCE_BACKENDS[config.backend]))
     if not training or not config.train.pretrained or config.train.weights is not None:
         return tuple(assets)
     if config.backend == "rfdetr":
@@ -42,11 +42,12 @@ def _requests(config: ModelConfig, training: bool) -> tuple[AssetSpec, ...]:
     elif config.train.backbone_weights is None:
         if config.backend == "deimv2" and config.preset in {"l", "x"}:
             return tuple(assets)
-        assets.append(
-            backbone_asset(config.preset)
-            if config.backend == "deimv2"
-            else fasterrcnn_asset(config.preset, backend="fcos" if config.backend == "fcos" else "fasterrcnn")
-        )
+        if config.backend == "deimv2":
+            assets.append(backbone_asset(config.preset))
+        elif config.backend == "dfine":
+            assets.append(dfine_backbone_asset(config.preset))
+        else:
+            assets.append(fasterrcnn_asset(config.preset, backend="fcos" if config.backend == "fcos" else "fasterrcnn"))
     return tuple(assets)
 
 
@@ -75,7 +76,7 @@ def prepare_model_assets(
     existing: list[ResolvedAsset] = []
     pending: list[AssetSpec] = []
     for spec in specs:
-        cached = existing_source(spec) if spec.kind == "deim-source" else None
+        cached = existing_source(spec) if spec.kind != "weights" else None
         if cached is None:
             pending.append(spec)
         else:
@@ -84,7 +85,7 @@ def prepare_model_assets(
     model = _execution_copy(config, training)
     for record in records:
         if record.override == "model.source_dir":
-            model.source_dir = extract_resolved_source(record)
+            model.source_dir = extract_resolved_source(record, SOURCE_BACKENDS[config.backend])
         elif record.override == "model.train.weights":
             model.train.weights = record.path
         elif record.override == "model.train.backbone_weights":
