@@ -98,7 +98,8 @@ def model_catalogue() -> tuple[ModelVariant, ...]:
             }
         )
         for backend, presets in PRESETS.items()
-        if backend != "ultralytics"
+        # MMDetection recipes keep their original batch and have no capacity probe.
+        if backend not in {"ultralytics", "mmdet"}
         for preset in presets
     )
     return tuple(variants)

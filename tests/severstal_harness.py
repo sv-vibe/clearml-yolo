@@ -422,6 +422,8 @@ def _reload_checkpoint(request: dict[str, Any], weights: Path, image_path: str) 
         from clearml_yolo.adapters.fasterrcnn.backend import predict
     elif config.backend == "fcos":
         from clearml_yolo.adapters.fcos.backend import predict
+    elif config.backend == "mmdet":
+        from clearml_yolo.adapters.mmdet.backend import predict
     else:
         assert_never(config.backend)
     predictions = predict(config, descriptor, weights, [image_path], settings)

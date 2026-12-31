@@ -72,10 +72,11 @@ cy-train [--config-dir configs] [--cfg job] [-m] key=value ...
 | DEIMv2 | `best_stg2.pth`, а если его нет — `best_stg1.pth` |
 | RF-DETR | `checkpoint_best_total.pth` |
 | Faster R-CNN, FCOS | `best.pth` |
+| MMDetection | `best_coco_bbox_mAP_epoch_<N>.pth` |
 
 Без `ultralytics.project` и `ultralytics.name` для YOLO это `runs/my-project/my-run%2Ftrain-<task-id>/detect/my-run%2Ftrain/weights/best.pt` (задача называется `my-run/train`, `/` в путях записывается как `%2F`). Если обучение не оставило этого файла, команда завершается ошибкой.
 
-В checkpoint DEIMv2, RF-DETR, Faster R-CNN и FCOS CY встраивает описание модели ([checkpoint descriptor](../../GLOSSARY.ru.md)): семейство, preset, классы и параметры предобработки. Рядом CY пишет `<имя checkpoint>.model.json` с тем же описанием и SHA-256 файла. Если этот файл лежит рядом, он должен совпадать с checkpoint, иначе команда, которая читает веса, останавливается: `Checkpoint hash disagrees with its stored descriptor`. Изменив checkpoint, удалите старый `.model.json`.
+В checkpoint DEIMv2, RF-DETR, Faster R-CNN, FCOS и MMDetection CY встраивает описание модели ([checkpoint descriptor](../../GLOSSARY.ru.md)): семейство, preset, классы и параметры предобработки. Рядом CY пишет `<имя checkpoint>.model.json` с тем же описанием и SHA-256 файла. Если этот файл лежит рядом, он должен совпадать с checkpoint, иначе команда, которая читает веса, останавливается: `Checkpoint hash disagrees with its stored descriptor`. Изменив checkpoint, удалите старый `.model.json`.
 
 Что публикуется в ClearML, описано в [Публикации](../publication.ru.md).
 

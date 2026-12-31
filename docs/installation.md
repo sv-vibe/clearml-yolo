@@ -2,7 +2,7 @@
 
 **English** · [Русский](./installation.ru.md) · [Latviešu](./installation.lv.md)
 
-Use Python `>=3.12.13,<3.14` and install the NVIDIA driver separately. The `cy-training-pipelines` package provides all 15 [commands](README.md). For TensorRT builds and verification install `cy-training-pipelines[tensorrt]`.
+Use Python `>=3.12.13,<3.14` and install the NVIDIA driver separately. The `cy-training-pipelines` package provides all 15 [commands](README.md). For TensorRT builds and verification install `cy-training-pipelines[tensorrt]`. [MMDetection presets](configuration/mmdet.md) need the separate `cy-mmdet` package.
 
 ## Install from PyPI
 

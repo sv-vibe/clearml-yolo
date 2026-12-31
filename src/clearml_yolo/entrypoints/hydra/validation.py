@@ -444,6 +444,18 @@ def _direct_values(values: dict[str, Any], function: Callable[..., Any]) -> dict
     # A removed fiftyone group takes the signature default; an explicit null is a mistake.
     _reject_null_fiftyone(values.get("fiftyone", {}))
     model = ModelConfig.model_validate(values["model"]) if "model" in values else None
+    if model is not None and model.backend == "mmdet" and find_spec("cy_mmdet") is None:
+        raise ValueError(
+            "MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md; "
+            "cy-docs prints where the documentation is."
+        )
+    if model is not None and model.cfg_options:
+        if function.__name__ not in {"train", "run_pipeline"}:
+            raise ValueError("model.cfg_options applies to training; a checkpoint already contains its options")
+        # Imported on use: this builds the MMDetection config to check the options before the task exists.
+        from clearml_yolo.adapters.mmdet.options import configured
+
+        configured(model)
     if model is not None and model.backend != "ultralytics" and function.__name__ != "export_model":
         # _execute_direct runs a detector's model groups and its COCO dataset.
         values = values | detector_native_groups(model)

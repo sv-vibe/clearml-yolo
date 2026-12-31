@@ -11,6 +11,7 @@ is never overwritten. Export creates no ClearML task and imports no model runtim
 
 import shlex
 from importlib.resources import files
+from importlib.util import find_spec
 from pathlib import Path
 
 from hydra import compose, initialize_config_module
@@ -24,7 +25,7 @@ from clearml_yolo.adapters.yolo.config import (
     prediction_defaults,
     render_native_yaml,
 )
-from clearml_yolo.core.models import model_preset
+from clearml_yolo.core.models import ModelConfig, model_preset
 from clearml_yolo.entrypoints.hydra.configs import (
     CONFIG_MODULE,
     NATIVE_COMMANDS,
@@ -144,8 +145,8 @@ def _selection(command: str, model: str | None) -> tuple[str, str]:
     return config_name, model
 
 
-def _groups(config_name: str, model: str) -> dict[Path, str]:
-    selected = model_preset(model)
+def _groups(config_name: str, model: str, migrated: ModelConfig | None = None) -> dict[Path, str]:
+    selected = migrated or model_preset(model)
     groups: dict[Path, str] = {}
     if config_name in TRAINING_COMMANDS:
         for profile in ("default", "albumentations"):
@@ -192,21 +193,51 @@ def _command_yaml(config_name: str, model: str) -> str:
         return str(OmegaConf.to_yaml(example, resolve=False))
 
 
+def _migrated(path: Path, command: str, model: str | None) -> ModelConfig:
+    """Translate an MMDetection config and tell the user what remains to be done."""
+    if command not in {"cy", "cy-train"}:
+        raise ValueError("--from-mmdet needs --command cy or --command cy-train")
+    backend, _, preset = (model or "mmdet/").partition("/")
+    if backend != "mmdet":
+        raise ValueError("--from-mmdet needs an mmdet/<preset> model, or no --model to choose one")
+    if not path.is_file():
+        raise FileNotFoundError(f"No such MMDetection config: {path}")
+    if find_spec("cy_mmdet") is None:
+        raise ValueError(
+            "--from-mmdet needs cy-mmdet. Install it as described in docs/configuration/mmdet.md; "
+            "cy-docs prints where the documentation is."
+        )
+    # Imported on use, so ordinary exports import no model runtime.
+    from clearml_yolo.adapters.mmdet.migration import migrate
+
+    try:
+        recipe, notes = migrate(path, preset or None)
+    except (AttributeError, ImportError, KeyError, SyntaxError, TypeError) as error:
+        # The config is user code, so it can fail in any of these ways.
+        raise ValueError(f"Cannot read {path}: {type(error).__name__}: {error}") from error
+    logger.info("Selected mmdet/{} for {}", recipe.preset, path)
+    for note in notes:
+        logger.warning("{}", note)
+    return recipe
+
+
 def dump_config_tree(
     directory: str | Path,
     *,
     command: str = "cy",
     model: str | None = None,
     overwrite: bool = False,
+    mmdet_config: Path | None = None,
 ) -> list[Path]:
     """Write the selected command and its required groups, preserving files by default."""
-    config_name, selection = _selection(command, model)
+    migrated = _migrated(mmdet_config, command, model) if mmdet_config is not None else None
+    config_name, selection = _selection(command, f"mmdet/{migrated.preset}" if migrated is not None else model)
     target = write_path(directory)
     contents = {
         Path(f"{command}.yaml"): _header(config_name, command, target, selection)
         + _command_yaml(config_name, selection),
         Path(f"{config_name}.yaml"): OmegaConf.to_yaml(command_document(config_name, selection)),
-        **_groups(config_name, selection),
+        **_groups(config_name, selection, migrated),
     }
     paths = [target / path for path in contents]
     _check_destinations(paths, overwrite=overwrite)

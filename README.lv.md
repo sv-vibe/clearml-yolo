@@ -2,7 +2,7 @@
 
 [English](./README.md) · [Русский](./README.ru.md) · **Latviešu**
 
-Ar clearml-yolo (CY) var apmācīt objektu detektorus, iegūt prognozes, aprēķināt metrikas, salīdzināt modeļus, sagatavot pārskatus un eksportēt modeļus. Atbalstītās [modeļu saimes](GLOSSARY.lv.md#detector-family) ir Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN un FCOS.
+Ar clearml-yolo (CY) var apmācīt objektu detektorus, iegūt prognozes, aprēķināt metrikas, salīdzināt modeļus, sagatavot pārskatus un eksportēt modeļus. Atbalstītās [modeļu saimes](GLOSSARY.lv.md#detector-family) ir Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN, FCOS un ar papildu atkarībām arī [MMDetection](docs/configuration/mmdet.lv.md).
 
 Katra Hydra komanda darbojas atsevišķā ClearML uzdevumā. Komandas `cy`, `cy-predict` un `cy-metrics` publicē [anotācijas](GLOSSARY.lv.md#ground-truth) un prognozes arī sistēmā FiftyOne. FiftyOne kļūda neietekmē komandas izejas kodu. Skatiet sadaļu [Publicēšana sistēmās ClearML un FiftyOne](docs/publication.lv.md).
 

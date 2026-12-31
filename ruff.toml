@@ -99,7 +99,7 @@ ignore = [
 "src/clearml_yolo/entrypoints/**" = ["PLC0415"]
 # These SDKs return opaque model, transform, tracking and export objects.
 "src/clearml_yolo/adapters/{augmentation,clearml,export,fiftyone,integrations}/**" = ["ANN401"]
-"src/clearml_yolo/adapters/{deim,rfdetr,torchvision,yolo}/**" = ["ANN401"]
+"src/clearml_yolo/adapters/{deim,mmdet,rfdetr,torchvision,yolo}/**" = ["ANN401"]
 "src/clearml_yolo/adapters/{assets/hub,fasterrcnn/model,fcos/model}.py" = ["ANN401"]
 "src/clearml_yolo/adapters/reporting/{count_issues,workbook_identity}.py" = ["ANN401"]
 # Application ports, the pipeline and Hydra consume composed values.

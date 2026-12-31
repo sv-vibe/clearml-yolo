@@ -17,7 +17,7 @@ from pydantic import (
     model_validator,
 )
 
-BackendName = Literal["ultralytics", "deimv2", "rfdetr", "fasterrcnn", "fcos"]
+BackendName = Literal["ultralytics", "deimv2", "rfdetr", "fasterrcnn", "fcos", "mmdet"]
 Device = str | StrictInt | list[StrictInt] | None
 ImageSize = (
     Annotated[int, Field(strict=True, gt=0)]
@@ -33,12 +33,51 @@ _TORCHVISION_PRESETS = {
     "dinov3_small": 800,
 }
 
+# The values MMDetection ships in each original config. The batch is its batch for one GPU.
+_MMDET_RTMDET_TRAIN = {
+    "epochs": 300,
+    "batch": 32,
+    "workers": 10,
+    "lr": 0.004,
+    "weight_decay": 0.05,
+    "amp": False,
+    "use_ema": True,
+}
+_MMDET_1X_TRAIN = {"epochs": 12, "batch": 2, "workers": 2, "amp": False, "use_ema": False}
+_MMDET_RTMDET_PREDICT = {"conf": 0.001, "iou": 0.65, "max_det": 300}
+_MMDET_ANCHOR_PREDICT = {"conf": 0.05, "iou": 0.5, "max_det": 100}
+MMDET_RECIPES: dict[str, dict[str, dict[str, Any]]] = {
+    "rtmdet_tiny": {"train": _MMDET_RTMDET_TRAIN, "predict": _MMDET_RTMDET_PREDICT},
+    "rtmdet_s": {"train": _MMDET_RTMDET_TRAIN, "predict": _MMDET_RTMDET_PREDICT},
+    # The original medium and large configs start from random weights.
+    "rtmdet_m": {"train": _MMDET_RTMDET_TRAIN | {"pretrained": False}, "predict": _MMDET_RTMDET_PREDICT},
+    "rtmdet_l": {"train": _MMDET_RTMDET_TRAIN | {"pretrained": False}, "predict": _MMDET_RTMDET_PREDICT},
+    "dino_r50": {
+        "train": _MMDET_1X_TRAIN | {"lr": 0.0001, "weight_decay": 0.0001},
+        "predict": {"conf": 0.0, "max_det": 300},
+    },
+    "faster_rcnn_r50": {
+        "train": _MMDET_1X_TRAIN | {"lr": 0.02, "weight_decay": 0.0001},
+        "predict": _MMDET_ANCHOR_PREDICT,
+    },
+    "cascade_rcnn_r50": {
+        "train": _MMDET_1X_TRAIN | {"lr": 0.02, "weight_decay": 0.0001},
+        "predict": _MMDET_ANCHOR_PREDICT,
+    },
+    "retinanet_r50": {
+        "train": _MMDET_1X_TRAIN | {"lr": 0.01, "weight_decay": 0.0001},
+        "predict": _MMDET_ANCHOR_PREDICT,
+    },
+}
+_NMS_FREE_IOU = 0.7
+
 PRESETS: dict[str, dict[str, int]] = {
     "ultralytics": {"default": 640},
     "deimv2": {"s": 640, "m": 640, "l": 640, "x": 640},
     "rfdetr": {"nano": 384, "small": 512, "medium": 576, "large": 704},
     "fasterrcnn": _TORCHVISION_PRESETS.copy(),
     "fcos": _TORCHVISION_PRESETS.copy(),
+    "mmdet": {preset: 640 if preset.startswith("rtmdet") else 800 for preset in MMDET_RECIPES},
 }
 
 
@@ -282,7 +321,7 @@ class TrainSettings(BaseModel):
     backbone_weights: Path | None = Field(
         default=None,
         description=(
-            "Локальные веса backbone для DEIMv2, Faster R-CNN или FCOS. RF-DETR "
+            "Локальные веса backbone для DEIMv2, Faster R-CNN, FCOS или MMDetection. RF-DETR "
             "не поддерживает отдельные backbone_weights."
         ),
         examples=["weights/backbone.pth"],
@@ -433,6 +472,13 @@ class PredictSettings(BaseModel):
     )
 
 
+def _text_keys(value: object) -> object:
+    """Accept unquoted YAML list indexes, which load as integers."""
+    if isinstance(value, Mapping):
+        return {str(key): _text_keys(item) for key, item in value.items()}
+    return [_text_keys(item) for item in value] if isinstance(value, list) else value
+
+
 class ModelConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -466,6 +512,20 @@ class ModelConfig(BaseModel):
             "shapes": "Path | None",
             "applicability": "ModelConfig",
             "source": "clearml_yolo.core.models.ModelConfig.source_dir",
+            "classification": "input",
+        },
+    )
+    cfg_options: dict[str, JsonValue] = Field(
+        default_factory=dict,
+        description=(
+            "Изменения исходного конфига MMDetection в формате его --cfg-options. Только для mmdet; "
+            "настройки, которыми управляет CY, отклоняются."
+        ),
+        examples=[{"model": {"neck": {"num_outs": 5}}}],
+        json_schema_extra={
+            "shapes": "dict[str, JsonValue]",
+            "applicability": "ModelConfig",
+            "source": "clearml_yolo.core.models.ModelConfig.cfg_options",
             "classification": "input",
         },
     )
@@ -512,12 +572,18 @@ class ModelConfig(BaseModel):
         if not isinstance(value, Mapping):
             return value
         values = dict(value)
+        if isinstance(values.get("cfg_options"), Mapping):
+            values["cfg_options"] = _text_keys(values["cfg_options"])
         backend, preset = values.get("backend", "ultralytics"), values.get("preset", "default")
         if backend not in PRESETS or preset not in PRESETS[backend]:
             raise ValueError(f"Unknown model preset: {backend}/{preset}")
+        recipe = MMDET_RECIPES[preset] if backend == "mmdet" else {}
         train = values.get("train", {})
         if isinstance(train, Mapping):
-            values["train"] = {"imgsz": PRESETS[backend][preset], **train}
+            values["train"] = {"imgsz": PRESETS[backend][preset], **recipe.get("train", {}), **train}
+        predict = values.get("predict", {})
+        if recipe and isinstance(predict, Mapping):
+            values["predict"] = {**recipe["predict"], **predict}
         return values
 
     @model_validator(mode="after")
@@ -539,18 +605,69 @@ class ModelConfig(BaseModel):
                     raise ValueError("RF-DETR resolution must be square and divisible by 32")
         if self.source_dir is not None and self.backend != "deimv2":
             raise ValueError("source_dir is only supported for DEIMv2")
+        if self.cfg_options and self.backend != "mmdet":
+            raise ValueError("cfg_options is only supported for MMDetection")
+        if self.backend == "mmdet":
+            self._require_native_mmdet()
+            self._require_native_mmdet_weights()
         return self
+
+    def _require_native_mmdet(self) -> None:
+        """Reject settings that the original MMDetection config has no equivalent for."""
+        # Options can change these two; the adapter then compares them with the built config.
+        train = self.train
+        size = train.imgsz if self.cfg_options else PRESETS["mmdet"][self.preset]
+        selection = f"mmdet/{self.preset}"
+        if train.imgsz != size or self.predict.imgsz not in {None, size}:
+            raise ValueError(f"{selection} supports only its original resolution, imgsz={size}")
+        if train.batch is None:
+            raise ValueError(f"{selection} has no batch estimates; set model.train.batch explicitly")
+        if not self.cfg_options and train.use_ema != MMDET_RECIPES[self.preset]["train"]["use_ema"]:
+            raise ValueError(f"{selection} supports only its original use_ema={str(not train.use_ema).lower()}")
+        if train.amp and self.preset in {"faster_rcnn_r50", "cascade_rcnn_r50"}:
+            # MMDetection picks the pyramid level from the box area in FP16, which overflows at 65504.
+            raise ValueError(
+                f"{selection} does not support amp=true: MMDetection then trains boxes larger than about "
+                "256x256 pixels on the wrong feature level"
+            )
+        if "mps" in (train.device, self.predict.device):
+            raise ValueError(f"{selection} runs on CPU or CUDA")
+        if train.amp and train.device == "cpu":
+            raise ValueError(f"{selection} needs CUDA for amp=true")
+        if self.preset == "dino_r50" and self.predict.iou != _NMS_FREE_IOU:
+            raise ValueError(f"{selection} has no NMS; leave model.predict.iou at {_NMS_FREE_IOU}")
+
+    def _require_native_mmdet_weights(self) -> None:
+        """Accept only the starting weights that the original config can train from."""
+        train, selection = self.train, f"mmdet/{self.preset}"
+        if train.weights is not None and train.backbone_weights is not None:
+            raise ValueError(f"{selection} takes either model.train.weights or model.train.backbone_weights")
+        initial = train.weights or train.backbone_weights
+        if self.preset in {"rtmdet_m", "rtmdet_l"} and train.pretrained and initial is None:
+            raise ValueError(
+                f"The original {selection} config has no pretrained backbone; "
+                "set model.train.pretrained=false or provide weights"
+            )
+        # Options can unfreeze the backbone; the adapter then checks the built config.
+        frozen = not self.preset.startswith("rtmdet") and not self.cfg_options
+        if not train.pretrained and initial is None and frozen:
+            raise ValueError(
+                f"{selection} freezes the first backbone layers and all BatchNorm statistics, so it cannot train "
+                "from random weights; keep model.train.pretrained=true or set weights"
+            )
 
 
 def inactive_model_paths(backend: str) -> tuple[str, ...]:
     """Paths owned by the internal runtime record but absent from this public recipe."""
     if backend == "ultralytics":
-        return ("source_dir", "train", "predict")
+        return ("source_dir", "cfg_options", "train", "predict")
     if backend == "deimv2":
-        return ("train.grad_accum_steps", "predict.iou", "predict.half")
+        return ("cfg_options", "train.grad_accum_steps", "predict.iou", "predict.half")
     if backend == "rfdetr":
-        return ("source_dir", "train.backbone_weights", "predict.iou", "predict.half")
-    return ("source_dir",)
+        return ("source_dir", "cfg_options", "train.backbone_weights", "predict.iou", "predict.half")
+    if backend == "mmdet":
+        return ("source_dir", "predict.half")
+    return ("source_dir", "cfg_options")
 
 
 def model_preset(selection: str) -> ModelConfig:
@@ -621,12 +738,14 @@ class Preprocessing(BaseModel):
             "classification": "input",
         },
     )
-    color: Literal["RGB"] = Field(
+    color: Literal["RGB", "BGR"] = Field(
         default="RGB",
-        description="Порядок цветовых каналов; поддерживается только RGB.",
+        description=(
+            "Порядок цветовых каналов; mean и std указаны в том же порядке. BGR поддерживает только MMDetection."
+        ),
         examples=["RGB"],
         json_schema_extra={
-            "shapes": "Literal['RGB']",
+            "shapes": "Literal['RGB', 'BGR']",
             "applicability": "Preprocessing",
             "source": "clearml_yolo.core.models.Preprocessing.color",
             "classification": "input",
@@ -658,6 +777,8 @@ class CheckpointMetadata(BaseModel):
     def registered_recipe(self) -> Self:
         if self.preset not in PRESETS[self.backend]:
             raise ValueError(f"Unknown checkpoint preset: {self.backend}/{self.preset}")
+        if self.preprocessing.color == "BGR" and self.backend != "mmdet":
+            raise ValueError("Only MMDetection checkpoints use BGR input")
         return self
 
 

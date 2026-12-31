@@ -4,6 +4,8 @@
 
 Nosakiet lielāko apmācības paketes lielumu, kas ietilpst viena GPU atmiņā. Veiciet mērījumus apmācības datorā katram modelim un attēla izmēram. Ja paketes lielums ir `null`, apmācības laikā to nolasa no [pakešu lielumu tabulas](../formats/batch-table.lv.md). Ar `--list` var apskatīt tabulā iekļautās kombinācijas arī datorā bez GPU.
 
+[MMDetection iestatījumu kopas](../configuration/mmdet.lv.md) netiek mērītas.
+
 ## Piemēri
 
 ```bash

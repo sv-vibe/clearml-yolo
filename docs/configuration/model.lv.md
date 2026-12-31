@@ -25,6 +25,7 @@ cy-train --cfg job model=rfdetr/nano
 | `backend` | `ultralytics` |
 | `preset` | `default` |
 | `source_dir` | `null` |
+| `cfg_options` | `{}` |
 | `train` | ↓ |
 | `predict` | ↓ |
 
@@ -50,6 +51,13 @@ cy-train --cfg job model=rfdetr/nano
 | `fcos/swin_tiny` | 800 |
 | `fcos/dinov2_small` | 800 |
 | `fcos/dinov3_small` | 800 |
+| `mmdet/rtmdet_{tiny,s,m,l}` | 640 |
+| `mmdet/dino_r50` | 800 |
+| `mmdet/faster_rcnn_r50` | 800 |
+| `mmdet/cascade_rcnn_r50` | 800 |
+| `mmdet/retinanet_r50` | 800 |
+
+MMDetection iestatījumu kopām ir savas noklusējuma vērtības un ierobežojumi. Skatiet [MMDetection iestatījumu kopas](mmdet.lv.md).
 
 ## Apmācība un prognozēšana
 

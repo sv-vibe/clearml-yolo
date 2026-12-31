@@ -15,6 +15,7 @@ from clearml_yolo.adapters.deim.assets import backbone_asset, source_asset
 from clearml_yolo.adapters.deim.hf_weights import resolve_backbone
 from clearml_yolo.adapters.deim.source import validate_checkout
 from clearml_yolo.adapters.fasterrcnn.assets import pretrained_asset as fasterrcnn_asset
+from clearml_yolo.adapters.mmdet.assets import pretrained_asset as mmdet_asset
 from clearml_yolo.adapters.rfdetr.assets import pretrained_asset as rfdetr_asset
 from clearml_yolo.core.assets import AssetSpec, ResolvedAsset
 from clearml_yolo.core.models import ModelConfig
@@ -42,6 +43,8 @@ def _requests(config: ModelConfig, training: bool) -> tuple[AssetSpec, ...]:
     elif config.train.backbone_weights is None:
         if config.backend == "deimv2" and config.preset in {"l", "x"}:
             return tuple(assets)
+        if config.backend == "mmdet":
+            return (mmdet_asset(config.preset),)
         assets.append(
             backbone_asset(config.preset)
             if config.backend == "deimv2"

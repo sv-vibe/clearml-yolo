@@ -78,9 +78,14 @@ source_modules =
     clearml_yolo
 forbidden_modules =
     albumentations
+    cv2
+    cy_mmdet
     faster_coco_eval
     huggingface_hub
     lightning_fabric
+    mmcv
+    mmdet
+    mmengine
     onnx
     pycocotools
     pytorch_lightning
@@ -122,6 +127,16 @@ ignore_imports =
     clearml_yolo.adapters.deim.backend -> torch
     clearml_yolo.adapters.deim.probe -> torch
     clearml_yolo.adapters.deim.hf_weights -> torch
+    clearml_yolo.adapters.mmdet.assets -> torch
+    clearml_yolo.adapters.mmdet.backend -> torch
+    clearml_yolo.adapters.mmdet.backend -> cv2
+    clearml_yolo.adapters.mmdet.backend -> cy_mmdet
+    clearml_yolo.adapters.mmdet.options -> cy_mmdet
+    clearml_yolo.adapters.mmdet.options -> mmengine
+    clearml_yolo.adapters.mmdet.migration -> mmengine
+    clearml_yolo.adapters.mmdet.backend -> mmcv
+    clearml_yolo.adapters.mmdet.backend -> mmdet
+    clearml_yolo.adapters.mmdet.backend -> mmengine
     clearml_yolo.adapters.rfdetr.backend -> torch
     clearml_yolo.adapters.rfdetr.probe -> torch
     clearml_yolo.adapters.export.onnx -> torch
@@ -264,6 +279,7 @@ source_modules =
     clearml_yolo.adapters.fasterrcnn
     clearml_yolo.adapters.fcos
     clearml_yolo.adapters.fiftyone
+    clearml_yolo.adapters.mmdet
     clearml_yolo.adapters.rfdetr
     clearml_yolo.adapters.runtime
     clearml_yolo.adapters.storage
@@ -280,6 +296,7 @@ forbidden_modules =
     clearml_yolo.adapters.fiftyone
     clearml_yolo.adapters.integrations
     clearml_yolo.adapters.reporting
+    clearml_yolo.adapters.mmdet
     clearml_yolo.adapters.rfdetr
     clearml_yolo.adapters.runtime
     clearml_yolo.adapters.storage
@@ -307,6 +324,8 @@ ignore_imports =
     clearml_yolo.adapters.deim.hf_weights -> clearml_yolo.adapters.assets.resolver
     clearml_yolo.adapters.deim.hf_weights -> clearml_yolo.adapters.assets.validation
     clearml_yolo.adapters.deim.hf_weights -> clearml_yolo.adapters.storage.filesystem
+    clearml_yolo.adapters.mmdet.backend -> clearml_yolo.adapters.storage.filesystem
+    clearml_yolo.adapters.mmdet.backend -> clearml_yolo.adapters.runtime.distributed
     clearml_yolo.adapters.rfdetr.transforms -> clearml_yolo.adapters.augmentation.pipeline
     clearml_yolo.adapters.rfdetr.transforms -> clearml_yolo.adapters.augmentation.torch_data
     clearml_yolo.adapters.rfdetr.backend -> clearml_yolo.adapters.storage.filesystem
@@ -361,6 +380,7 @@ forbidden_modules =
     clearml_yolo.adapters.integrations
     clearml_yolo.adapters.observability
     clearml_yolo.adapters.reporting
+    clearml_yolo.adapters.mmdet
     clearml_yolo.adapters.rfdetr
     clearml_yolo.adapters.runtime
     clearml_yolo.adapters.storage
@@ -391,6 +411,7 @@ forbidden_modules =
     clearml_yolo.adapters.fiftyone
     clearml_yolo.adapters.integrations
     clearml_yolo.adapters.reporting
+    clearml_yolo.adapters.mmdet
     clearml_yolo.adapters.rfdetr
     clearml_yolo.adapters.runtime
     clearml_yolo.adapters.torchvision
@@ -406,6 +427,7 @@ ignore_imports =
     clearml_yolo.adapters.integrations.detectors -> clearml_yolo.adapters.clearml.detectors
     clearml_yolo.adapters.integrations.detectors -> clearml_yolo.adapters.clearml.session
     clearml_yolo.adapters.integrations.native_backend -> clearml_yolo.adapters.deim.backend
+    clearml_yolo.adapters.integrations.native_backend -> clearml_yolo.adapters.mmdet.backend
     clearml_yolo.adapters.integrations.native_backend -> clearml_yolo.adapters.rfdetr.backend
     clearml_yolo.adapters.integrations.native_backend -> clearml_yolo.adapters.fasterrcnn.backend
     clearml_yolo.adapters.integrations.detectors -> clearml_yolo.adapters.yolo.config
@@ -447,6 +469,7 @@ ignore_imports =
     clearml_yolo.adapters.assets.execution -> clearml_yolo.adapters.deim.source
     clearml_yolo.adapters.assets.execution -> clearml_yolo.adapters.deim.hf_weights
     clearml_yolo.adapters.assets.execution -> clearml_yolo.adapters.fasterrcnn.assets
+    clearml_yolo.adapters.assets.execution -> clearml_yolo.adapters.mmdet.assets
     clearml_yolo.adapters.assets.execution -> clearml_yolo.adapters.rfdetr.assets
     clearml_yolo.adapters.assets.sources -> clearml_yolo.adapters.deim.assets
     clearml_yolo.adapters.assets.preparation -> clearml_yolo.adapters.deim.assets
@@ -471,6 +494,7 @@ forbidden_modules =
     clearml_yolo.adapters.fiftyone
     clearml_yolo.adapters.integrations
     clearml_yolo.adapters.reporting
+    clearml_yolo.adapters.mmdet
     clearml_yolo.adapters.rfdetr
     clearml_yolo.adapters.runtime
     clearml_yolo.adapters.storage
@@ -514,7 +538,7 @@ containers =
     clearml_yolo.adapters
 # Peers share a classification level; the peer contracts enforce their allowed edges.
 layers =
-    augmentation:storage:observability:yolo:evaluation:reporting:clearml:fiftyone:runtime:integrations:deim:rfdetr:fasterrcnn:fcos:torchvision:export:assets
+    augmentation:storage:observability:yolo:evaluation:reporting:clearml:fiftyone:runtime:integrations:deim:mmdet:rfdetr:fasterrcnn:fcos:torchvision:export:assets
 exhaustive = true
 
 [importlinter:contract:exhaustive-application-classification]

@@ -29,6 +29,10 @@ _MODEL_GROUPS = [
     "model/deimv2: l, m, s, x",
     _FASTERRCNN,
     "model/fcos: convnext_tiny, dinov2_small, dinov3_small, resnet101_fpn, resnet50_fpn, swin_tiny",
+    (
+        "model/mmdet: cascade_rcnn_r50, dino_r50, faster_rcnn_r50, retinanet_r50, "
+        "rtmdet_l, rtmdet_m, rtmdet_s, rtmdet_tiny"
+    ),
     "model/rfdetr: large, medium, nano, small",
 ]
 

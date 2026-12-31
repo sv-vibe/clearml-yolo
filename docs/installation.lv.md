@@ -2,7 +2,7 @@
 
 [English](./installation.md) · [Русский](./installation.ru.md) · **Latviešu**
 
-Izmantojiet Python `>=3.12.13,<3.14` un atsevišķi instalējiet NVIDIA draiveri. Pakotne `cy-training-pipelines` nodrošina visas 15 [komandas](README.lv.md). TensorRT būvēšanai un pārbaudei instalējiet `cy-training-pipelines[tensorrt]`.
+Izmantojiet Python `>=3.12.13,<3.14` un atsevišķi instalējiet NVIDIA draiveri. Pakotne `cy-training-pipelines` nodrošina visas 15 [komandas](README.lv.md). TensorRT būvēšanai un pārbaudei instalējiet `cy-training-pipelines[tensorrt]`. [MMDetection iestatījumu kopām](configuration/mmdet.lv.md) nepieciešama atsevišķa pakotne `cy-mmdet`.
 
 ## Instalēšana no PyPI
 

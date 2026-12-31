@@ -65,6 +65,9 @@ def native_overlay(selection: str, profile: str) -> dict[str, Any]:
     backend = selection.split("/", maxsplit=1)[0]
     if backend == "ultralytics":
         return {"ultralytics": YOLO_DISABLED}
+    if backend == "mmdet":
+        # No overlay can apply: prepare_transforms rejects this profile for MMDetection.
+        return {}
     values = {"deimv2": DEIM_DISABLED, "rfdetr": RFDETR_DISABLED, "fasterrcnn": {}, "fcos": {}}
     return {"model": {"train": {"augmentation": values[backend]}}}
 
@@ -86,6 +89,8 @@ def prepare_transforms(config: DictConfig) -> TransformConfig:
         if config.get("model", {}).get("train", {}).get("augmentation") is not None:
             raise ValueError("model.train.augmentation requires transforms=albumentations")
         return selected
+    if config.get("model", {}).get("backend") == "mmdet":
+        raise ValueError("MMDetection presets keep their original augmentation; use transforms=default")
     from clearml_yolo.adapters.augmentation.configuration import resolve_transform_config
 
     resolved = resolve_transform_config(selected)

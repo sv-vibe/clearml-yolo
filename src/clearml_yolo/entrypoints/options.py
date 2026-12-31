@@ -89,6 +89,14 @@ OPTION_DECLARATIONS: dict[str, tuple[OptionDeclaration, ...]] = {
             ("--model",),
             {"help": "model preset (default: ultralytics; Faster R-CNN for cy-export)"},
         ),
+        OptionDeclaration(
+            ("--from-mmdet",),
+            {
+                "type": Path,
+                "metavar": "CONFIG",
+                "help": "migrate this MMDetection 3.x config; with cy or cy-train",
+            },
+        ),
     ),
     "cy-dedup": (
         _HELP,

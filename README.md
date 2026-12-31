@@ -2,7 +2,7 @@
 
 **English** · [Русский](./README.ru.md) · [Latviešu](./README.lv.md)
 
-Use clearml-yolo (CY) to train object detectors, generate predictions, compute metrics, compare models, create reports and export models. Supported [detector families](GLOSSARY.md#detector-family) include Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN and FCOS.
+Use clearml-yolo (CY) to train object detectors, generate predictions, compute metrics, compare models, create reports and export models. Supported [detector families](GLOSSARY.md#detector-family) include Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN, FCOS and, with the separate `cy-mmdet` package, [MMDetection](docs/configuration/mmdet.md).
 
 Each Hydra command runs in a ClearML task. The `cy`, `cy-predict` and `cy-metrics` commands also publish [ground truth](GLOSSARY.md#ground-truth) and predictions to FiftyOne. A FiftyOne failure does not affect the exit code. See [Publishing to ClearML and FiftyOne](docs/publication.md).
 

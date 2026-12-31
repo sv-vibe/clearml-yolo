@@ -35,7 +35,8 @@ def _pipeline(path: Path) -> None:
     )
 
 
-@pytest.mark.parametrize("selection", SELECTIONS)
+# MMDetection presets reject this profile; tests/test_mmdet_backend.py covers that.
+@pytest.mark.parametrize("selection", [name for name in SELECTIONS if not name.startswith("mmdet/")])
 def test_custom_profile_is_visible_and_freezes_file(selection: str, tmp_path: Path) -> None:
     pipeline = tmp_path / "pipeline.json"
     _pipeline(pipeline)

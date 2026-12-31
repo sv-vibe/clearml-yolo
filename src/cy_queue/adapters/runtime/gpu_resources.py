@@ -153,7 +153,7 @@ def _model_paths(config: Mapping[str, Any]) -> tuple[str, str]:
     backend = _mapping(config, "model").get("backend", "ultralytics")
     if backend == "ultralytics":
         return "ultralytics", "ultralytics_predict"
-    if backend not in {"deimv2", "rfdetr", "fasterrcnn"}:
+    if backend not in {"deimv2", "rfdetr", "fasterrcnn", "fcos", "mmdet"}:
         raise ValueError(f"Unsupported model backend for GPU scheduling: {backend!r}")
     return "model.train", "model.predict"
 
