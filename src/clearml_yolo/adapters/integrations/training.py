@@ -28,9 +28,20 @@ from clearml_yolo.adapters.integrations.native_ddp import native_ddp_relay
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.filesystem import model_weights_path
 from clearml_yolo.adapters.storage.population import population_counts
-from clearml_yolo.adapters.yolo.config import requested_settings, write_native_yaml
+from clearml_yolo.adapters.yolo.config import reject_unsupported_architecture, requested_settings, write_native_yaml
 from clearml_yolo.application.contracts import PreparedDataset, TrainResult
 from clearml_yolo.core.transforms import TransformConfig
+
+
+def _reject_unsupported_auxiliaries(settings: dict[str, Any]) -> None:
+    """Check local checkpoints that the native trainer loads itself; settings checked library names."""
+    from ultralytics.models import YOLO
+
+    for key in ("pretrained", "distill_model"):
+        selected = settings.get(key)
+        path = model_weights_path(selected) if isinstance(selected, (str, Path)) else None
+        if isinstance(path, Path):
+            reject_unsupported_architecture(YOLO(path), path)
 
 
 def execute_training(
@@ -53,6 +64,8 @@ def execute_training(
 
     with trace_operation("training.model.load", context={"path": str(architecture)}):
         model = YOLO(model_weights_path(architecture))
+    reject_unsupported_architecture(model, architecture)
+    _reject_unsupported_auxiliaries(settings)
     if model.task != "detect":
         raise ValueError(f"Training requires a detection model; loaded task={model.task!r}")
     write_native_yaml(

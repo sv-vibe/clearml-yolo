@@ -447,14 +447,14 @@ def test_bulk_catalogue_prepares_shared_dinov3_and_excludes_large_deim(
     monkeypatch.setattr(catalogue.module, "extract_resolved_source", extract)
     result = catalogue.module.prepare_catalogue(automatic=False)
     assert not result.failures
-    assert sum(name.startswith(("yolo",)) for name in catalogue.attempts) == 44
+    assert sum(name.startswith(("yolo",)) for name in catalogue.attempts) == 21
     assert catalogue.attempts.count("dinov3_small.pth") == 1
     assert sum(asset.path.name == "dinov3_small.pth" for asset in result.assets) == 1
     assert "l.pt" not in catalogue.attempts
     assert "x.pt" not in catalogue.attempts
     assert catalogue.attempts.count("source.tar.gz") == 1
     assert len(extracted) == 1
-    assert len(catalogue.attempts) == 57
+    assert len(catalogue.attempts) == 34
 
 
 def test_storage_failure_is_result_not_automatic_startup_error(

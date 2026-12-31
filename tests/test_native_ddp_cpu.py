@@ -2,7 +2,7 @@
 
 Two- and four-rank CPU/Gloo process groups run native YOLO training, validation and
 checkpointing on synthetic images with a randomly initialized model built from the installed
-YOLOv8 architecture YAML: no download, network, GPU or ClearML service. A local recording
+YOLO11 architecture YAML: no download, network, GPU or ClearML service. A local recording
 task stands in at the tracking boundary while the production owner relay runs; the test-only
 trainer and launcher keep the installed native loops. Success establishes real rank
 processes, parameter updates, cross-rank synchronization, sampler partitions, ordered

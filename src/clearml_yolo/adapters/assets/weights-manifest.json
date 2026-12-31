@@ -26,20 +26,6 @@
   ],
   "assets": [
     {
-      "identity": "05e22cbf3e8f79901e8b97e4",
-      "backend": "ultralytics",
-      "preset": "yolov5mu",
-      "filename": "yolov5mu.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5mu.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/05e22cbf3e8f79901e8b97e4/yolov5mu.pt",
-      "size": 50589507,
-      "sha256": "02a430d1cec02dfabdcaf8afa05e3b967c19d3795a42c0ab8ad78bf2e24d016c",
-      "hub": null
-    },
-    {
       "identity": "073031aa0365f03faaec4046",
       "backend": "deimv2",
       "preset": "s",
@@ -51,34 +37,6 @@
       "member": "assets/073031aa0365f03faaec4046/vitt_distill.pt",
       "size": 21996698,
       "sha256": "2053b865f4e2673fba3f95f7e7e54ad5ee18143885e3ad27eaabb5b3b9919738",
-      "hub": null
-    },
-    {
-      "identity": "0a779ce4509d2947c115eddf",
-      "backend": "ultralytics",
-      "preset": "yolov8n",
-      "filename": "yolov8n.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8n.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/0a779ce4509d2947c115eddf/yolov8n.pt",
-      "size": 6549796,
-      "sha256": "f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36",
-      "hub": null
-    },
-    {
-      "identity": "0a86a0bb2d79efb155cfb821",
-      "backend": "ultralytics",
-      "preset": "yolov8x",
-      "filename": "yolov8x.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8x.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/0a86a0bb2d79efb155cfb821/yolov8x.pt",
-      "size": 136890692,
-      "sha256": "3df4ada6b4dad6d657868f2fdf7faecfb34dcfccf3a25c4b82079064718524c8",
       "hub": null
     },
     {
@@ -152,34 +110,6 @@
       "hub": null
     },
     {
-      "identity": "260faf267d1849bc3dc6e04c",
-      "backend": "ultralytics",
-      "preset": "yolov5nu",
-      "filename": "yolov5nu.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5nu.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/260faf267d1849bc3dc6e04c/yolov5nu.pt",
-      "size": 5562759,
-      "sha256": "9e9c1be448b0e1b8598975a9abcab9a0fd0e21182eb422cda7f044a0442d0937",
-      "hub": null
-    },
-    {
-      "identity": "29eb60ab956697732e76d92c",
-      "backend": "ultralytics",
-      "preset": "yolov5l6u",
-      "filename": "yolov5l6u.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5l6u.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/29eb60ab956697732e76d92c/yolov5l6u.pt",
-      "size": 172900538,
-      "sha256": "d59727bad4adf8976c1dc0ae64e92bca57ba1a13ea314f7624d17b0332950e73",
-      "hub": null
-    },
-    {
       "identity": "309fee9bd4eb6a4e332ed8f8",
       "backend": "ultralytics",
       "preset": "yolo26m",
@@ -205,34 +135,6 @@
       "member": "assets/3cae592f292c4fc9b7f3bf5c/yolov10x.pt",
       "size": 64395854,
       "sha256": "605982e0b2c2ff070351afc8df3ecb38c54cfd7f133813acb366f454eb79b9a6",
-      "hub": null
-    },
-    {
-      "identity": "4b6afd8b460489a91fbe6ecd",
-      "backend": "ultralytics",
-      "preset": "yolov9s",
-      "filename": "yolov9s.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov9s.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/4b6afd8b460489a91fbe6ecd/yolov9s.pt",
-      "size": 15389259,
-      "sha256": "67731fc88bb6782fbb4f32703a2cac052acd65148b65c9e67161fe13536c2ffc",
-      "hub": null
-    },
-    {
-      "identity": "5afd15b9776b5c1bb3f3a145",
-      "backend": "ultralytics",
-      "preset": "yolov5su",
-      "filename": "yolov5su.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5su.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/5afd15b9776b5c1bb3f3a145/yolov5su.pt",
-      "size": 18581255,
-      "sha256": "054272ddbbb3035cea7ff6b97e5becea63d2cc57a4f06a2a8133f4d1a56e74ed",
       "hub": null
     },
     {
@@ -332,20 +234,6 @@
       "hub": null
     },
     {
-      "identity": "77af2a1a61a9317be1abb86e",
-      "backend": "ultralytics",
-      "preset": "yolov8s",
-      "filename": "yolov8s.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8s.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/77af2a1a61a9317be1abb86e/yolov8s.pt",
-      "size": 22588772,
-      "sha256": "1f47a78bf100391c2a140b7ac73a1caae18c32779be7d310658112f7ac9aa78a",
-      "hub": null
-    },
-    {
       "identity": "7813262df180ed0de5f06082",
       "backend": "rfdetr",
       "preset": "large",
@@ -374,48 +262,6 @@
       "hub": null
     },
     {
-      "identity": "7d5bc47377a676edfebeab82",
-      "backend": "ultralytics",
-      "preset": "yolov9c",
-      "filename": "yolov9c.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov9c.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/7d5bc47377a676edfebeab82/yolov9c.pt",
-      "size": 51794840,
-      "sha256": "876eb84f515d40c34a3b111f8fc1077d3aee59d3a243afd1cc5b77d520f237c7",
-      "hub": null
-    },
-    {
-      "identity": "80c2155bae98c6b61ead730e",
-      "backend": "ultralytics",
-      "preset": "yolov5n6u",
-      "filename": "yolov5n6u.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5n6u.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/80c2155bae98c6b61ead730e/yolov5n6u.pt",
-      "size": 9073082,
-      "sha256": "05778389f5e10f5eb3e760c6d501777319bcc67751bdd230067ecee6a825e6dc",
-      "hub": null
-    },
-    {
-      "identity": "88b083c6f67977f950697f3d",
-      "backend": "ultralytics",
-      "preset": "yolov5m6u",
-      "filename": "yolov5m6u.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5m6u.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-001.tar",
-      "member": "assets/88b083c6f67977f950697f3d/yolov5m6u.pt",
-      "size": 83003066,
-      "sha256": "c30fd1128a9c255b614ca3415c637499048387b45d488cd9193a2e0fccc6d780",
-      "hub": null
-    },
-    {
       "identity": "88dea4be66b748326497cfff",
       "backend": "ultralytics",
       "preset": "yolo12x",
@@ -427,62 +273,6 @@
       "member": "assets/88dea4be66b748326497cfff/yolo12x.pt",
       "size": 119322638,
       "sha256": "682ce8dadee004dbe964950f1bf3eda451671815a6ed62db80b398916b9b7c6f",
-      "hub": null
-    },
-    {
-      "identity": "8d31e7cb2bc1670ef16f3881",
-      "backend": "ultralytics",
-      "preset": "yolov5lu",
-      "filename": "yolov5lu.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5lu.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/8d31e7cb2bc1670ef16f3881/yolov5lu.pt",
-      "size": 106913919,
-      "sha256": "4c78fd8b24761480f1e855361df39eaab131512babf2ba73ba6b394bba3c9061",
-      "hub": null
-    },
-    {
-      "identity": "8e264b3193ec2f6597061b0d",
-      "backend": "ultralytics",
-      "preset": "yolov8l",
-      "filename": "yolov8l.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8l.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/8e264b3193ec2f6597061b0d/yolov8l.pt",
-      "size": 87792836,
-      "sha256": "64c9115303f6a25575f82200d1b22ec409fa6bd7d08d0313884fc20d919478cd",
-      "hub": null
-    },
-    {
-      "identity": "92b1377f7cabd3a0525df2c0",
-      "backend": "ultralytics",
-      "preset": "yolov3-sppu",
-      "filename": "yolov3-sppu.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov3-sppu.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/92b1377f7cabd3a0525df2c0/yolov3-sppu.pt",
-      "size": 209990176,
-      "sha256": "8acba4fd772b65f0559ebe98a94eb4bd0c72cba46dc0997bb4820df57f74f79d",
-      "hub": null
-    },
-    {
-      "identity": "9b0d8cda3058dc60d3519bfb",
-      "backend": "ultralytics",
-      "preset": "yolov9m",
-      "filename": "yolov9m.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov9m.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/9b0d8cda3058dc60d3519bfb/yolov9m.pt",
-      "size": 40993492,
-      "sha256": "be7ac91362bd81dfa901077706d634e571c1ff7f3886b3aac6a0e97eff2f5440",
       "hub": null
     },
     {
@@ -500,48 +290,6 @@
       "hub": null
     },
     {
-      "identity": "a49872cd416a691485f18888",
-      "backend": "ultralytics",
-      "preset": "yolov5s6u",
-      "filename": "yolov5s6u.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5s6u.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/a49872cd416a691485f18888/yolov5s6u.pt",
-      "size": 31053754,
-      "sha256": "694057a713881b0bbd930ff2be4a9855e5521d639d41643ae050559874da73af",
-      "hub": null
-    },
-    {
-      "identity": "a5e1e8eace92103a09d8ea04",
-      "backend": "ultralytics",
-      "preset": "yolov8m",
-      "filename": "yolov8m.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8m.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/a5e1e8eace92103a09d8ea04/yolov8m.pt",
-      "size": 52136884,
-      "sha256": "5d4a90cdc7a21786cc59cd19778e9eafff836df9e2da32524737c7ee6efe4fe5",
-      "hub": null
-    },
-    {
-      "identity": "aa070526cba4b3023d8fa2d5",
-      "backend": "ultralytics",
-      "preset": "yolov5x6u",
-      "filename": "yolov5x6u.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5x6u.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/aa070526cba4b3023d8fa2d5/yolov5x6u.pt",
-      "size": 311943681,
-      "sha256": "80cbc464a6174a9b9605c250f6278aba5f235b08d7840ffe44a0344f85b3f5e8",
-      "hub": null
-    },
-    {
       "identity": "aebf0ec06a9b40e13fa42404",
       "backend": "ultralytics",
       "preset": "yolo12n",
@@ -553,34 +301,6 @@
       "member": "assets/aebf0ec06a9b40e13fa42404/yolo12n.pt",
       "size": 5595063,
       "sha256": "419ff3dca37d69bacc93a50fa0c186a1c6f9fe62fae0f108b0872829689e9ca6",
-      "hub": null
-    },
-    {
-      "identity": "b3f2c258a2e0b6f95f33d7ac",
-      "backend": "ultralytics",
-      "preset": "yolov9t",
-      "filename": "yolov9t.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov9t.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/b3f2c258a2e0b6f95f33d7ac/yolov9t.pt",
-      "size": 4969803,
-      "sha256": "410e3caca789aa8fec19971c05577616cbb963a416bcd0228171b2dff7f718f7",
-      "hub": null
-    },
-    {
-      "identity": "b64ce3703d0aa6b05c8d1908",
-      "backend": "ultralytics",
-      "preset": "yolov3u",
-      "filename": "yolov3u.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov3u.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/b64ce3703d0aa6b05c8d1908/yolov3u.pt",
-      "size": 207882784,
-      "sha256": "ce802b34ac80ec3724a028eeb22b19229bb45f3ebc5bc2f08c734c305746d327",
       "hub": null
     },
     {
@@ -612,20 +332,6 @@
       "hub": null
     },
     {
-      "identity": "ca534a708c8b393b8e33ec44",
-      "backend": "ultralytics",
-      "preset": "yolov5xu",
-      "filename": "yolov5xu.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov5xu.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/ca534a708c8b393b8e33ec44/yolov5xu.pt",
-      "size": 195132283,
-      "sha256": "b173a82e928b444456f5d3d3d7cf11197fda04df8f59c114801d837036e25061",
-      "hub": null
-    },
-    {
       "identity": "ca55803a8a776f90685a99fb",
       "backend": "ultralytics",
       "preset": "yolo26s",
@@ -637,20 +343,6 @@
       "member": "assets/ca55803a8a776f90685a99fb/yolo26s.pt",
       "size": 20422725,
       "sha256": "646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b",
-      "hub": null
-    },
-    {
-      "identity": "cae5dafcd794e0a87a77e230",
-      "backend": "ultralytics",
-      "preset": "yolov9e",
-      "filename": "yolov9e.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov9e.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/cae5dafcd794e0a87a77e230/yolov9e.pt",
-      "size": 117521038,
-      "sha256": "0d2270e0c794bdaa059738d32c1781cdec4857b3931d5503e13ae92e8517e7bd",
       "hub": null
     },
     {
@@ -693,20 +385,6 @@
       "member": "assets/d34773e4bf34c2c295055c85/yolo11x.pt",
       "size": 114636239,
       "sha256": "7bc158aa95c0ebfdd87f70f01653c1131b93e92522dbe15c228bcd742e773a24",
-      "hub": null
-    },
-    {
-      "identity": "d9110bde746c328e362e09d2",
-      "backend": "ultralytics",
-      "preset": "yolov3-tinyu",
-      "filename": "yolov3-tinyu.pt",
-      "source_url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov3-tinyu.pt",
-      "source_revision": "v8.4.0",
-      "kind": "weights",
-      "archive": "weights-002.tar",
-      "member": "assets/d9110bde746c328e362e09d2/yolov3-tinyu.pt",
-      "size": 24440067,
-      "sha256": "def5c43360675b9666fe9a3add6a1be849cea2bec3cf20d32b75b85840ed4887",
       "hub": null
     },
     {

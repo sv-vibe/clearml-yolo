@@ -9,6 +9,7 @@ from typing import Any
 
 from clearml_yolo.adapters.yolo.benchmark_build import build
 from clearml_yolo.adapters.yolo.benchmark_data import evaluate, prepare
+from clearml_yolo.adapters.yolo.config import reject_unsupported_architecture
 from clearml_yolo.core.benchmark import MIB, BenchmarkRow, BenchmarkSettings, measurement, scored
 
 Forward = Callable[[Any], Any]
@@ -217,6 +218,7 @@ def _measure(
     from ultralytics.models import YOLO
 
     detector: Any = YOLO(str(weights))
+    reject_unsupported_architecture(detector, weights)
     if detector.task != "detect" or detector.names != dict(enumerate(names)):
         raise ValueError("Expected detection checkpoint with the same ordered class names as the dataset")
     model = detector.model.float().eval().fuse().cuda()

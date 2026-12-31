@@ -924,7 +924,7 @@ def test_disabled_yolo_amp_does_not_probe_or_require_a_process_group(
     assert not yolo._amp_decision(object(), torch.device("cpu"), 1, False)
 
 
-@pytest.mark.parametrize(("selection", "expected"), [("yolo11n", 96), ("yolov5n6u", 128)])
+@pytest.mark.parametrize(("selection", "expected"), [("yolo11n", 96), ("yolov10n", 96)])
 def test_yolo_validation_batch_rounds_nominal_resolution_without_mosaic(
     tmp_path: Path, selection: str, expected: int
 ) -> None:

@@ -267,10 +267,7 @@ def download(file, repo='ultralytics/assets', release='fixture'):
     raise AssertionError('discovery downloaded weights')
 utilities.downloads = SimpleNamespace(
     GITHUB_ASSETS_NAMES={'yolo11n.pt'}, attempt_download_asset=download)
-utilities.checks = SimpleNamespace(
-    check_yolov5u_filename=lambda filename, verbose=False: filename)
 sys.modules['ultralytics.utils.downloads'] = utilities.downloads
-sys.modules['ultralytics.utils.checks'] = utilities.checks
 assert assets.pretrained_asset('yolo11n.pt').native_cache.name == 'relative'
 """
     result = _subprocess(script, tmp_path, tmp_path / "config")

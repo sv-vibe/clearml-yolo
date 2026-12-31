@@ -57,7 +57,6 @@ def _prepared_default(config: ModelConfig, *, training: bool) -> tuple[ModelConf
     ("selection", "size", "effective"),
     [
         ("yolo11n", 641, 672),
-        ("yolov5n6u", 641, 704),
         ("deimv2/s", 960, 1184),
         ("rfdetr/small", 960, 1120),
         ("fasterrcnn/resnet50_fpn", 801, 832),
@@ -80,7 +79,7 @@ def test_default_profiles_are_metadata_only_and_cover_native_maximum_shapes(
 
 @pytest.mark.parametrize(
     ("selection", "size", "scale", "stride"),
-    [("yolo11n", 640, 0.13, 32), ("yolov5n6u", 960, 0.1, 64), ("yolo11n", 640, 0.5, 32)],
+    [("yolo11n", 640, 0.13, 32), ("yolov10n", 960, 0.1, 32), ("yolo11n", 640, 0.5, 32)],
 )
 def test_multiscale_profile_covers_actual_native_exclusive_upper_bound(
     monkeypatch: pytest.MonkeyPatch, selection: str, size: int, scale: float, stride: int

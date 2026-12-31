@@ -97,7 +97,7 @@ def training_profile(
         raise ValueError("Saved batch estimates require explicitly resolved CUDA devices")
     snapshot = _transform_snapshot(transforms)
     nominal = (imgsz, imgsz)
-    stride = 64 if model.architecture.endswith("6u.pt") else 32
+    stride = 32
     rounded = math.ceil(imgsz / stride) * stride
     if model.backend == "ultralytics":
         values = batch_probe_settings(model.architecture, yolo)

@@ -21,7 +21,7 @@ from clearml_yolo.adapters.observability.diagnostics import log_exception
 from clearml_yolo.adapters.observability.tracing import trace_operation
 from clearml_yolo.adapters.storage.file_io import read_detection_csv
 from clearml_yolo.adapters.storage.filesystem import model_weights_path, write_path
-from clearml_yolo.adapters.yolo.config import write_native_yaml
+from clearml_yolo.adapters.yolo.config import reject_unsupported_architecture, write_native_yaml
 from clearml_yolo.adapters.yolo.inference import predict_on_images
 from clearml_yolo.application.contracts import (
     InferenceEvidence as InferenceEvidence,  # noqa: PLC0414 - typed adapter interface
@@ -62,7 +62,9 @@ def _model_class_names(weights: str | Path) -> dict[int, str]:
         from ultralytics.models import YOLO
 
         # Checkpoint labels remain authoritative even when remote model metadata exists.
-        names: dict[int, str] = YOLO(str(model_weights_path(weights))).names
+        model = YOLO(str(model_weights_path(weights)))
+        reject_unsupported_architecture(model, weights)
+        names: dict[int, str] = model.names
     return names
 
 

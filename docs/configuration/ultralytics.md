@@ -6,6 +6,8 @@ Set `ultralytics.epochs=50` to change training duration in `cy` or `cy-train`. U
 
 For training from CSV, CY prepares the dataset and sets `task=detect`, `classes=null`, `single_cls=false`, `fraction=1.0`, `cls_remap=false` and `split=val`. Compare `ultralytics_requested.yaml` and `ultralytics.yaml` to see which values changed.
 
+`model` accepts YOLOv10 and newer, including YOLO11, YOLO12 and YOLO26. CY rejects YOLOv9 and earlier in training, prediction, comparison and benchmarks, including fine-tuned or renamed `.pt` checkpoints. Retrain those detectors on a supported model.
+
 ## Model and data
 
 | Key | Default |

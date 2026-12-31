@@ -12,15 +12,16 @@ from clearml_yolo.adapters.runtime.gpu_memory import GPUMemory
 from clearml_yolo.adapters.yolo.config import batch_probe_settings
 from clearml_yolo.application.training_workers import BatchProbeRequest, ProbeRankResult
 
+_STRIDE = 32
+
 
 def _batch(request: BatchProbeRequest, count: int, device: Any, *, validation: bool = False) -> dict[str, Any]:
     import torch
 
     if not validation and request.transforms is not None and request.transforms.mode == "albumentations":
         return _custom_batch(request, count, device)
-    stride = 64 if request.profile.model.architecture.endswith("6u.pt") else 32
     height, width = (
-        tuple(math.ceil(size / stride) * stride for size in request.profile.nominal_size)
+        tuple(math.ceil(size / _STRIDE) * _STRIDE for size in request.profile.nominal_size)
         if validation
         else request.profile.effective_size
     )

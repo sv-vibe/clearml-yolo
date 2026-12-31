@@ -170,10 +170,10 @@ def _prepare(root: Path, request: dict[str, Any]) -> None:
             (labels / f"{split}-{index}.txt").write_text(annotation, encoding="utf-8")
     (root / "data.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
     build_ground_truth(root / "data.yaml", root / "ground_truth.csv")
-    architecture = Path(ultralytics.__file__).parent / "cfg/models/v8/yolov8.yaml"
+    architecture = Path(ultralytics.__file__).parent / "cfg/models/11/yolo11.yaml"
     model = yaml.safe_load(architecture.read_text())
     model.update(scale="n", nc=1)
-    (root / "yolov8n.yaml").write_text(yaml.safe_dump(model), encoding="utf-8")
+    (root / "yolo11n.yaml").write_text(yaml.safe_dump(model), encoding="utf-8")
     settings = {
         "defaults": ["pipeline", "_self_"],
         "ground_truth": str(root / "ground_truth.csv"),
@@ -188,7 +188,7 @@ def _prepare(root: Path, request: dict[str, Any]) -> None:
             "tags": [request["tag"]],
         },
         "ultralytics": {
-            "model": str(root / "yolov8n.yaml"),
+            "model": str(root / "yolo11n.yaml"),
             "pretrained": False,
             "epochs": 2,
             "imgsz": 64,
