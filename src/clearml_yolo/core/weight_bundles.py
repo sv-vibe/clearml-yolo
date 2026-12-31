@@ -25,6 +25,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from clearml_yolo.core.assets import SourceKind
+
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Etag = Annotated[str, Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")]
 Size = Annotated[int, Field(strict=True, gt=0)]
@@ -88,7 +90,7 @@ class BundleAsset(BundleRecord):
     filename: str
     source_url: str
     source_revision: str | None
-    kind: Literal["weights", "deim-source"]
+    kind: Literal["weights"] | SourceKind
     archive: str
     member: str
     size: Size

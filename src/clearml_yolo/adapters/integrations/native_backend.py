@@ -37,7 +37,8 @@ class NativeBackend(Protocol):
 
 def native_backend(name: str) -> NativeBackend:
     """Resolve a checkpoint or worker request independently of the active recipe."""
-    if name == "deimv2":
+    if name in {"deimv2", "dfine"}:
+        # Both upstreams share the RT-DETR solver lineage; the adapter selects its recipe.
         from clearml_yolo.adapters.deim import backend as deim
 
         return deim

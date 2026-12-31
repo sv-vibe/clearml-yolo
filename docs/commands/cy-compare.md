@@ -40,7 +40,7 @@ Set `ground_truth` and explicitly select `candidate_model`. Defaults are `split=
 
 For either `baseline_model` or `candidate_model`, set `source=clearml` with a `task_id` or search by `project_name`, `task_name` (full regular expression match) and `tags` (all required). Omit `weights`. The default baseline is the latest completed or published task tagged `prod` in the project, excluding the current task. If none exists, only the candidate is evaluated.
 
-For `source=local`, specify `weights` and the model’s own `thresholds` between 0 and 1 for every evaluated class. Omit `task_id`. Set `label` if no `.identity.json` exists. Raw non-YOLO checkpoints without descriptors require `backend`, `preset`, `class_names` and `preprocessing`. Only DEIMv2 accepts `source_dir`.
+For `source=local`, specify `weights` and the model’s own `thresholds` between 0 and 1 for every evaluated class. Omit `task_id`. Set `label` if no `.identity.json` exists. Raw non-YOLO checkpoints without descriptors require `backend`, `preset`, `class_names` and `preprocessing`. Only DEIMv2 and D-FINE accept `source_dir`.
 
 ## Output and recovery
 

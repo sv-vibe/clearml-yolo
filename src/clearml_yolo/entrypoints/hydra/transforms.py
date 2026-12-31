@@ -35,6 +35,7 @@ DEIM_DISABLED: dict[str, Any] = {
     "base_size_repeat": None,
     "ops": [],
 }
+DFINE_DISABLED: dict[str, Any] = {"base_size_repeat": None, "ops": []}
 RFDETR_DISABLED: dict[str, Any] = {
     "aug_config": {},
     "augmentation_backend": "torchvision",
@@ -65,7 +66,13 @@ def native_overlay(selection: str, profile: str) -> dict[str, Any]:
     backend = selection.split("/", maxsplit=1)[0]
     if backend == "ultralytics":
         return {"ultralytics": YOLO_DISABLED}
-    values = {"deimv2": DEIM_DISABLED, "rfdetr": RFDETR_DISABLED, "fasterrcnn": {}, "fcos": {}}
+    values = {
+        "deimv2": DEIM_DISABLED,
+        "dfine": DFINE_DISABLED,
+        "rfdetr": RFDETR_DISABLED,
+        "fasterrcnn": {},
+        "fcos": {},
+    }
     return {"model": {"train": {"augmentation": values[backend]}}}
 
 

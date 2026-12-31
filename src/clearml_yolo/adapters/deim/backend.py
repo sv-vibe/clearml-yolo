@@ -1,4 +1,4 @@
-"""Native DEIM solver and postprocessing behind the portable detector interface.
+"""Native DEIMv2 and D-FINE solvers and postprocessing behind the portable detector interface.
 
 The un-packaged upstream registry, config and model objects are intentionally opaque
 here. No SDK, task or telemetry ownership is imported from ClearML.
@@ -17,7 +17,8 @@ from typing import Any, cast
 import pandas as pd
 import yaml
 
-from clearml_yolo.adapters.deim.source import REVISION, load_source, native_coco_modules
+from clearml_yolo.adapters.deim.family import solver_family
+from clearml_yolo.adapters.deim.source import load_source, native_coco_modules
 from clearml_yolo.adapters.deim.transforms import (
     TrainingTransform,
     bridge_transforms,
@@ -36,12 +37,16 @@ from clearml_yolo.core.models import (
     ModelConfig,
     PredictSettings,
     Preprocessing,
+    validate_dfine_size,
 )
 from clearml_yolo.core.transforms import TransformConfig
 
 _DEFAULT_IOU = 0.7
 _MINIMUM_SIZE = 128
 _STRIDE = 32
+# Decoder buffers derived from the evaluation size, and tensors sized by the class count.
+_SIZE_BUFFERS = frozenset({"decoder.anchors", "decoder.valid_mask"})
+_CLASS_TENSORS = ("decoder.denoising_class_embed.", "decoder.enc_score_head.", "decoder.dec_score_head.")
 
 
 def _size(value: ImageSize) -> tuple[int, int]:
@@ -51,10 +56,16 @@ def _size(value: ImageSize) -> tuple[int, int]:
     return height, width
 
 
-def _device(value: Device) -> str:
+def _model_size(config: ModelConfig, value: ImageSize, preset: str | None = None) -> tuple[int, int]:
+    if config.backend == "dfine":
+        return validate_dfine_size(preset or config.preset, value)
+    return _size(value)
+
+
+def _device(value: Device, label: str = "DEIMv2") -> str:
     if isinstance(value, list):
         if len(value) != 1:
-            raise ValueError("DEIMv2 multi-device execution is unsupported by this adapter")
+            raise ValueError(f"{label} multi-device execution is unsupported by this adapter")
         value = value[0]
     if isinstance(value, int) or (isinstance(value, str) and value.isdecimal()):
         return f"cuda:{value}"
@@ -63,9 +74,9 @@ def _device(value: Device) -> str:
 
         return "cuda" if torch.cuda.is_available() else "cpu"
     if "," in value:
-        raise ValueError("DEIMv2 multi-device execution is unsupported by this adapter")
+        raise ValueError(f"{label} multi-device execution is unsupported by this adapter")
     if value not in {"cpu", "cuda"} and not value.startswith("cuda:"):
-        raise ValueError(f"DEIMv2 device {value!r} is unsupported; use CPU or one CUDA device")
+        raise ValueError(f"{label} device {value!r} is unsupported; use CPU or one CUDA device")
     return value
 
 
@@ -97,13 +108,14 @@ def _native_writer(report: Callable[[str, float, int], None]) -> _OwnerWriter:
 
 
 def _config(config: ModelConfig, names: tuple[str, ...], size: tuple[int, int]) -> Any:
+    family = solver_family(config.backend)
     source = config.source_dir
     if source is None:
-        from clearml_yolo.adapters.assets.sources import prepare_deim_source
+        from clearml_yolo.adapters.assets.sources import prepare_source
 
-        source, _ = prepare_deim_source()
-    core, _ = load_source(source)
-    path = source / "configs" / "deimv2" / f"deimv2_dinov3_{config.preset}_coco.yml"
+        source, _ = prepare_source(family.source)
+    core, _ = load_source(source, family.source)
+    path = source / family.config.format(preset=config.preset)
     cfg = core.YAMLConfig(
         str(path.resolve()),
         num_classes=len(names),
@@ -111,7 +123,10 @@ def _config(config: ModelConfig, names: tuple[str, ...], size: tuple[int, int]) 
         eval_spatial_size=list(size),
     )
     # Even prediction must not accidentally initialize from an upstream cwd-relative asset.
-    cfg.yaml_cfg["DINOv3STAs"]["weights_path"] = None
+    if family.configured_backbone:
+        cfg.yaml_cfg["DINOv3STAs"]["weights_path"] = None
+    else:
+        cfg.yaml_cfg["HGNetv2"]["pretrained"] = False
     return cfg
 
 
@@ -121,9 +136,10 @@ def _prepare_loaders(
     config: ModelConfig,
     transforms: TransformConfig | None = None,
 ) -> None:
-    height, width = _size(config.train.imgsz)
+    family = solver_family(config.backend)
+    height, width = _model_size(config, config.train.imgsz)
     if height != width:
-        raise ValueError("DEIMv2 native multiscale training requires a square imgsz")
+        raise ValueError(f"{family.label} native multiscale training requires a square imgsz")
     for split, folder_name in (("train", "train"), ("val", "valid")):
         folder = prepared.data.parent / folder_name
         loader = cfg.yaml_cfg[f"{split}_dataloader"]
@@ -131,7 +147,11 @@ def _prepare_loaders(
         loader.update(total_batch_size=config.train.batch, num_workers=config.train.workers)
         loader["drop_last"] = False
         if split == "train" and transforms is not None and transforms.mode == "albumentations":
-            custom_training_recipe(loader["dataset"]["transforms"], loader["collate_fn"])
+            custom_training_recipe(
+                loader["dataset"]["transforms"],
+                loader["collate_fn"],
+                batch_augmentation=family.batch_augmentation,
+            )
         for operation in loader["dataset"]["transforms"]["ops"]:
             if operation["type"] == "Resize":
                 operation["size"] = [height, width]
@@ -156,15 +176,16 @@ def _prepare_loaders(
 
 
 def _validate_training(config: ModelConfig) -> None:
+    label = solver_family(config.backend).label
     if config.source_dir is None:
-        raise ValueError("DEIMv2 requires source_dir pointing to the approved upstream checkout")
+        raise ValueError(f"{label} requires source_dir pointing to the approved upstream checkout")
     if config.train.grad_accum_steps != 1:
-        raise ValueError("DEIMv2 native grad_accum_steps other than 1 is unsupported")
+        raise ValueError(f"{label} native grad_accum_steps other than 1 is unsupported")
     for weights in (config.train.weights, config.train.backbone_weights):
         if weights is not None and not weights.is_file():
             raise FileNotFoundError(weights)
     if config.train.pretrained and config.train.weights is None and config.train.backbone_weights is None:
-        raise ValueError("DEIMv2 pretrained training requires explicit weights or backbone_weights")
+        raise ValueError(f"{label} pretrained training requires explicit weights or backbone_weights")
 
 
 def training_world(config: ModelConfig) -> tuple[int, int]:
@@ -175,7 +196,8 @@ def training_world(config: ModelConfig) -> tuple[int, int]:
     world = dist.get_world_size() if dist.is_initialized() else 1
     rank = dist.get_rank() if dist.is_initialized() else 0
     if requested > 1 and requested != world:
-        raise RuntimeError("DEIMv2 distributed workers require an initialized matching process group")
+        label = solver_family(config.backend).label
+        raise RuntimeError(f"{label} distributed workers require an initialized matching process group")
     global_batch_per_rank(config.train.batch, world)
     return rank, world
 
@@ -299,7 +321,45 @@ def _validate_tuning(model: Any, weights: Path) -> None:
     if not backbone or not all(
         key in expected and value.shape == expected[key].shape for key, value in backbone.items()
     ):
-        raise ValueError("DEIMv2 full weights do not contain a compatible backbone")
+        raise ValueError("Full detector weights do not contain a compatible backbone")
+
+
+def _validate_complete_tuning(model: Any, weights: Path) -> None:
+    """Allow only class-dependent and size-derived tensors to differ from the preset.
+
+    D-FINE n and s share one backbone, so a backbone check alone would accept the other
+    preset and native tuning would silently leave most of the detector random.
+    """
+    import torch
+
+    payload = torch.load(weights, map_location="cpu", weights_only=True)
+    available = payload["ema"]["module"] if "ema" in payload else payload["model"]
+    unmatched = [
+        key
+        for key, value in model.state_dict().items()
+        if key not in _SIZE_BUFFERS
+        and not key.startswith(_CLASS_TENSORS)
+        and (key not in available or value.shape != available[key].shape)
+    ]
+    if unmatched:
+        raise ValueError(
+            f"Full weights do not match the selected preset: {len(unmatched)} incompatible tensors, "
+            f"first {unmatched[0]}"
+        )
+
+
+def _load_backbone(model: Any, weights: Path) -> None:
+    import torch
+
+    model.backbone.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True))
+
+
+def _scale_group_rates(optimizer: dict[str, Any], lr: float) -> None:
+    """Keep the preset's backbone-to-head learning rate ratio under the configured lr."""
+    scale = lr / optimizer["lr"]
+    for group in optimizer["params"]:
+        if "lr" in group:
+            group["lr"] *= scale
 
 
 def _fit(solver: Any, output: Path) -> None:
@@ -312,17 +372,18 @@ def _fit(solver: Any, output: Path) -> None:
 
 def training_configuration(config: ModelConfig, names: tuple[str, ...], output: Path) -> tuple[Any, Any]:
     """Resolve the same native optimizer, precision, EMA and pretrained recipe for probes."""
+    family = solver_family(config.backend)
     _validate_training(config)
     training_world(config)
-    size = _size(config.train.imgsz)
-    device = _device(config.train.device)
+    size = _model_size(config, config.train.imgsz)
+    device = _device(config.train.device, family.label)
     cfg = _config(config, names, size)
-    _, solver_module = load_source(config.source_dir)
+    _, solver_module = load_source(config.source_dir, family.source)
     native_misc = importlib.import_module(solver_module.__package__.rsplit(".", 1)[0] + ".misc.dist_utils")  # noqa: TID251 - verified DEIM runtime namespace
     native_misc.setup_seed(config.train.seed)
+    cfg.yaml_cfg[family.epochs_key] = config.train.epochs
     cfg.yaml_cfg.update(
         device=device,
-        epoches=config.train.epochs,
         output_dir=str(output),
         use_amp=config.train.amp and device != "cpu",
         use_ema=config.train.use_ema,
@@ -330,20 +391,26 @@ def training_configuration(config: ModelConfig, names: tuple[str, ...], output: 
     )
     # YAMLConfig copies scalar fields into BaseConfig during __init__, before these changes.
     cfg.device = device
-    cfg.epoches = config.train.epochs
+    setattr(cfg, family.epochs_key, config.train.epochs)
     cfg.output_dir = str(output)
     cfg.use_amp = config.train.amp and device != "cpu"
     cfg.use_ema = config.train.use_ema
     cfg.sync_bn = False
-    cfg.yaml_cfg["DINOv3STAs"]["weights_path"] = (
-        str(config.train.backbone_weights.resolve()) if config.train.backbone_weights else None
-    )
+    if family.configured_backbone:
+        cfg.yaml_cfg["DINOv3STAs"]["weights_path"] = (
+            str(config.train.backbone_weights.resolve()) if config.train.backbone_weights else None
+        )
+    else:
+        _scale_group_rates(cfg.yaml_cfg["optimizer"], config.train.lr)
     cfg.yaml_cfg["optimizer"]["lr"] = config.train.lr
     cfg.yaml_cfg["optimizer"]["weight_decay"] = config.train.weight_decay
     if config.train.weights is not None:
         cfg.tuning = str(config.train.weights.resolve())
         cfg.yaml_cfg["tuning"] = cfg.tuning
-        _validate_tuning(cfg.model, config.train.weights.resolve())
+        validate = _validate_tuning if family.configured_backbone else _validate_complete_tuning
+        validate(cfg.model, config.train.weights.resolve())
+    elif config.train.backbone_weights is not None and not family.configured_backbone:
+        _load_backbone(cfg.model, config.train.backbone_weights.resolve())
     return cfg, solver_module
 
 
@@ -356,6 +423,7 @@ def train(
     transforms: TransformConfig | None = None,
 ) -> BackendTrainResult:
     output = validate_output_tree(output)
+    family = solver_family(config.backend)
     _validate_training(config)
     output = output.resolve()
     prepared = prepared.model_copy(update={"data": prepared.data.resolve()})
@@ -388,14 +456,14 @@ def train(
     stage_two = output / "best_stg2.pth"
     weights = stage_two if stage_two.is_file() else output / "best_stg1.pth"
     if not weights.is_file():
-        raise RuntimeError("DEIMv2 native training did not produce a stage-best checkpoint")
+        raise RuntimeError(f"{family.label} native training did not produce a stage-best checkpoint")
     metadata = CheckpointMetadata(
-        backend="deimv2",
+        backend=config.backend,
         preset=config.preset,
         class_names=names,
-        preprocessing=Preprocessing(resize="stretch", size=config.train.imgsz),
+        preprocessing=Preprocessing(resize="stretch", size=config.train.imgsz, mean=family.mean, std=family.std),
         dependencies={name: importlib.metadata.version(name) for name in ("torch", "torchvision", "faster-coco-eval")},
-        source_revision=REVISION,
+        source_revision=family.tree.revision,
     )
     return BackendTrainResult(
         weights=weights,
@@ -410,7 +478,11 @@ def _load_weights(model: Any, weights: Path) -> None:
     import torch
 
     payload = torch.load(weights, map_location="cpu", weights_only=True)
-    state = payload["ema"]["module"] if "ema" in payload else payload["model"]
+    state = dict(payload["ema"]["module"] if "ema" in payload else payload["model"])
+    # The model already holds anchors for its own evaluation size. Those from training
+    # do not fit another imgsz. Every learned tensor still loads strictly.
+    current = model.state_dict()
+    state.update({key: current[key] for key in _SIZE_BUFFERS if key in current})
     model.load_state_dict(state)
 
 
@@ -491,20 +563,27 @@ def predict(
     image_paths: Sequence[str],
     settings: PredictSettings,
 ) -> pd.DataFrame:
-    if descriptor.preprocessing.resize != "stretch" or descriptor.preprocessing.stride != _STRIDE:
-        raise ValueError("Checkpoint preprocessing is incompatible with native DEIMv2")
+    family = solver_family(config.backend)
+    preprocessing = descriptor.preprocessing
+    if preprocessing.resize != "stretch" or preprocessing.stride != _STRIDE:
+        raise ValueError(f"Checkpoint preprocessing is incompatible with native {family.label}")
+    if config.backend == "dfine" and (preprocessing.mean, preprocessing.std) != (family.mean, family.std):
+        raise ValueError(
+            "D-FINE checkpoints expect images scaled to 0-1 without normalization; "
+            "set preprocessing mean=[0,0,0] and std=[1,1,1]"
+        )
     if settings.iou != _DEFAULT_IOU or settings.half:
-        raise ValueError("DEIMv2 nondefault iou and half controls are unsupported")
-    size = _size(settings.imgsz or descriptor.preprocessing.size)
+        raise ValueError(f"{family.label} nondefault iou and half controls are unsupported")
+    size = _model_size(config, settings.imgsz or preprocessing.size, descriptor.preset)
     rows: list[dict[str, Any]] = []
     if image_paths:
         if not weights.is_file():
             raise FileNotFoundError(weights)
         native_config = config.model_copy(update={"preset": descriptor.preset})
         cfg = _config(native_config, descriptor.class_names, size)
-        cfg.yaml_cfg["PostProcessor"]["num_top_queries"] = min(
+        cfg.yaml_cfg[family.postprocessor]["num_top_queries"] = min(
             settings.max_det,
-            cfg.yaml_cfg["DEIMTransformer"]["num_queries"] * len(descriptor.class_names),
+            cfg.yaml_cfg[family.decoder]["num_queries"] * len(descriptor.class_names),
         )
         rows = _native_predict(cfg, descriptor, weights, image_paths, settings, size)
     frame = pd.DataFrame(rows, columns=PREDICTION_COLUMNS)

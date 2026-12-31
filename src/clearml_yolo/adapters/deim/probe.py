@@ -13,6 +13,7 @@ from clearml_yolo.adapters.deim.backend import (
     training_configuration,
     training_world,
 )
+from clearml_yolo.adapters.deim.family import DEIMV2, SolverFamily, solver_family
 from clearml_yolo.adapters.deim.transforms import custom_training_recipe
 from clearml_yolo.adapters.runtime.gpu_memory import GPUMemory
 from clearml_yolo.application.training_workers import BatchProbeRequest, ProbeRankResult
@@ -136,7 +137,7 @@ def _total_loss(losses: dict[str, "torch.Tensor"]) -> "torch.Tensor":
 
     loss = sum(losses.values())
     if not isinstance(loss, torch.Tensor):
-        raise TypeError("DEIMv2 probe requires a tensor loss")
+        raise TypeError("DEIM probe requires a tensor loss")
     return loss
 
 
@@ -265,7 +266,15 @@ def _coco_annotations(request: BatchProbeRequest, template: dict[str, "torch.Ten
     }
 
 
-def validate(solver: Any, module_name: str, request: BatchProbeRequest, per_rank: int, rank: int) -> None:
+def validate(
+    solver: Any,
+    module_name: str,
+    request: BatchProbeRequest,
+    per_rank: int,
+    rank: int,
+    *,
+    family: SolverFamily = DEIMV2,
+) -> None:
     """Run the native bounded validation/evaluator while optimizer and EMA stay resident."""
     import torch
 
@@ -295,6 +304,8 @@ def validate(solver: Any, module_name: str, request: BatchProbeRequest, per_rank
             _ValidationBatch(images, targets),
             evaluator,
             solver.device,
+            # D-FINE's evaluator also names its epoch and external tracker.
+            **({} if family is DEIMV2 else {"epoch": 0, "use_wandb": False}),
         )
 
 
@@ -302,8 +313,9 @@ def probe(request: BatchProbeRequest) -> ProbeRankResult:
     import torch
 
     config = request.config
-    if config is None or config.backend != "deimv2":
-        raise ValueError("DEIM probe requires a prepared DEIM model configuration")
+    if config is None:
+        raise ValueError("DEIM probe requires a prepared model configuration")
+    family = solver_family(config.backend)
     if request.optimizer != "AdamW" or request.global_batch != config.train.batch:
         raise ValueError("DEIM probe request disagrees with the resolved native recipe")
     config = config.model_copy(deep=True)
@@ -317,7 +329,9 @@ def probe(request: BatchProbeRequest) -> ProbeRankResult:
     cfg, solver_module = training_configuration(config, names, request.output)
     if request.transforms is not None and request.transforms.mode == "albumentations":
         loader = cfg.yaml_cfg["train_dataloader"]
-        custom_training_recipe(loader["dataset"]["transforms"], loader["collate_fn"])
+        custom_training_recipe(
+            loader["dataset"]["transforms"], loader["collate_fn"], batch_augmentation=family.batch_augmentation
+        )
     writer = _native_writer(lambda *_args: None)
     writer.enabled = False
     cfg.writer = writer
@@ -338,7 +352,7 @@ def probe(request: BatchProbeRequest) -> ProbeRankResult:
             normalization=_normalization(cfg.yaml_cfg),
         )
         module_name = solver_module.__package__.rsplit(".", 1)[0]
-        validate(solver, module_name, request, request.global_batch // world, rank)
+        validate(solver, module_name, request, request.global_batch // world, rank, family=family)
         memory.observe()
         return ProbeRankResult(
             token=request.token,

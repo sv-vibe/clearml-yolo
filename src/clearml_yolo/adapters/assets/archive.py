@@ -1,4 +1,4 @@
-"""Verify and extract the approved DEIM source without executing archive content."""
+"""Verify and extract approved detector sources without executing archive content."""
 
 import hashlib
 import json
@@ -9,17 +9,19 @@ from importlib.resources import files
 from pathlib import Path, PurePosixPath
 
 from clearml_yolo.adapters.storage.filesystem import file_sha256, write_path
+from clearml_yolo.core.assets import SOURCE_TREES, SourceKind
 
 _MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 _MAX_MEMBERS = 5000
 
 
-def source_manifest() -> dict[str, str]:
-    raw: object = json.loads(files("clearml_yolo.adapters.assets").joinpath("deim-manifest.json").read_text())
+def source_manifest(kind: SourceKind = "deim-source") -> dict[str, str]:
+    name = SOURCE_TREES[kind].manifest
+    raw: object = json.loads(files("clearml_yolo.adapters.assets").joinpath(name).read_text())
     if not isinstance(raw, dict) or not all(
         isinstance(key, str) and isinstance(value, str) for key, value in raw.items()
     ):
-        raise TypeError("Packaged DEIM source manifest is invalid")
+        raise TypeError(f"Packaged {SOURCE_TREES[kind].label} source manifest is invalid")
     return dict(raw)
 
 
@@ -31,48 +33,49 @@ def _members(archive: tarfile.TarFile) -> list[tuple[tarfile.TarInfo, str]]:
     for member in archive:
         path = PurePosixPath(member.name)
         if path.is_absolute() or ".." in path.parts or "\\" in member.name:
-            raise ValueError(f"Unsafe DEIM archive path: {member.name}")
+            raise ValueError(f"Unsafe source archive path: {member.name}")
         if not (member.isfile() or member.isdir()):
-            raise ValueError(f"Unsupported DEIM archive member: {member.name}")
+            raise ValueError(f"Unsupported source archive member: {member.name}")
         if not path.parts:
-            raise ValueError("Empty DEIM archive path")
+            raise ValueError("Empty source archive path")
         roots.add(path.parts[0])
         relative = str(PurePosixPath(*path.parts[1:]))
         if member.isfile():
             if relative in names or len(path.parts) <= 1:
-                raise ValueError(f"Duplicate or uncontained DEIM archive member: {member.name}")
+                raise ValueError(f"Duplicate or uncontained source archive member: {member.name}")
             names.add(relative)
             total += member.size
             result.append((member, relative))
         if len(names) > _MAX_MEMBERS or total > _MAX_ARCHIVE_BYTES:
-            raise ValueError("DEIM source archive exceeds its bounded source inventory")
+            raise ValueError("Source archive exceeds its bounded source inventory")
     if len(roots) != 1:
-        raise ValueError("DEIM source archive must have one top-level directory")
+        raise ValueError("Source archive must have one top-level directory")
     return result
 
 
-def validate_archive(path: Path) -> None:
-    manifest = source_manifest()
+def validate_archive(path: Path, kind: SourceKind = "deim-source") -> None:
+    manifest = source_manifest(kind)
     found: dict[str, str] = {}
     with tarfile.open(path, "r:gz") as archive:
         for member, relative in _members(archive):
             stream = archive.extractfile(member)
             if stream is None:
-                raise ValueError(f"Unreadable DEIM archive member: {relative}")
+                raise ValueError(f"Unreadable source archive member: {relative}")
             with stream:
                 found[relative] = hashlib.sha256(stream.read()).hexdigest()
     if found != manifest:
-        raise ValueError("DEIM source archive contents differ from the approved manifest")
+        raise ValueError(f"{SOURCE_TREES[kind].label} source archive contents differ from the approved manifest")
 
 
-def validate_source(path: Path) -> None:
-    manifest = source_manifest()
+def validate_source(path: Path, kind: SourceKind = "deim-source") -> None:
+    manifest = source_manifest(kind)
+    label = SOURCE_TREES[kind].label
     found: dict[str, str] = {}
     if not path.is_dir() or path.is_symlink():
-        raise ValueError(f"DEIM source directory is missing or unsafe: {path}")
+        raise ValueError(f"{label} source directory is missing or unsafe: {path}")
     for item in path.rglob("*"):
         if item.is_symlink():
-            raise ValueError(f"DEIM source contains a symbolic link: {item}")
+            raise ValueError(f"{label} source contains a symbolic link: {item}")
         if item.is_file():
             relative = item.relative_to(path)
             # Native Python imports create bytecode caches; source loading ignores
@@ -81,17 +84,17 @@ def validate_source(path: Path) -> None:
                 continue
             found[relative.as_posix()] = file_sha256(item)
     if found != manifest:
-        raise ValueError("DEIM source contents differ from the approved manifest")
+        raise ValueError(f"{label} source contents differ from the approved manifest")
 
 
-def extract_source(archive_path: Path, destination: Path) -> Path:
+def extract_source(archive_path: Path, destination: Path, kind: SourceKind = "deim-source") -> Path:
     destination = write_path(destination)
     if destination.exists():
-        validate_source(destination)
+        validate_source(destination, kind)
         return destination
-    validate_archive(archive_path)
+    validate_archive(archive_path, kind)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".deim-extract-", dir=destination.parent) as temporary:
+    with tempfile.TemporaryDirectory(prefix=".source-extract-", dir=destination.parent) as temporary:
         staging = Path(temporary) / "source"
         staging.mkdir()
         with tarfile.open(archive_path, "r:gz") as archive:
@@ -100,9 +103,9 @@ def extract_source(archive_path: Path, destination: Path) -> Path:
                 output.parent.mkdir(parents=True, exist_ok=True)
                 stream = archive.extractfile(member)
                 if stream is None:
-                    raise ValueError(f"Unreadable DEIM archive member: {relative}")
+                    raise ValueError(f"Unreadable source archive member: {relative}")
                 with stream, output.open("xb") as target:
                     shutil.copyfileobj(stream, target)
-        validate_source(staging)
+        validate_source(staging, kind)
         staging.rename(destination)
     return destination

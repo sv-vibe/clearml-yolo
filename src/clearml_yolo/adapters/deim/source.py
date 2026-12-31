@@ -14,7 +14,7 @@ from pathlib import Path
 from types import CodeType, ModuleType
 from typing import Any, override
 
-from clearml_yolo.core.assets import DEIM_REVISION
+from clearml_yolo.core.assets import DEIM_REVISION, SOURCE_TREES, SourceKind
 
 REVISION = DEIM_REVISION
 
@@ -65,20 +65,26 @@ def native_coco_modules() -> Generator[None, None, None]:
         yield
 
 
-def validate_checkout(source: Path) -> None:
-    from clearml_yolo.adapters.assets.archive import validate_source
+def _managed(kind: SourceKind) -> Path:
     from clearml_yolo.adapters.storage.filesystem import cy_home
 
+    tree = SOURCE_TREES[kind]
+    return cy_home() / ".cache" / "clearml-yolo" / "sources" / tree.directory / tree.revision
+
+
+def validate_checkout(source: Path, kind: SourceKind = "deim-source") -> None:
+    from clearml_yolo.adapters.assets.archive import validate_source
+
+    tree = SOURCE_TREES[kind]
     source = source.expanduser().resolve()
-    managed = cy_home() / ".cache" / "clearml-yolo" / "sources" / "DEIMv2" / REVISION
-    if source == managed:
-        validate_source(source)
+    if source == _managed(kind):
+        validate_source(source, kind)
         return
-    if not (source / "engine" / "__init__.py").is_file():
-        raise FileNotFoundError(f"DEIMv2 source_dir has no engine package: {source}")
+    if not (source / tree.package / "__init__.py").is_file():
+        raise FileNotFoundError(f"{tree.label} source_dir has no {tree.package} package: {source}")
     git = shutil.which("git")
     if git is None:
-        raise FileNotFoundError("Git is required to verify the pinned DEIMv2 source checkout")
+        raise FileNotFoundError(f"Git is required to verify the pinned {tree.label} source checkout")
     revision = subprocess.run(  # noqa: S603 -- fixed Git operation; no shell interpolation
         [git, "-C", str(source), "rev-parse", "HEAD"],
         check=True,
@@ -86,16 +92,16 @@ def validate_checkout(source: Path) -> None:
         text=True,
         timeout=15,
     ).stdout.strip()
-    if revision != REVISION:
-        raise ValueError(f"DEIMv2 requires source revision {REVISION}; found {revision}")
+    if revision != tree.revision:
+        raise ValueError(f"{tree.label} requires source revision {tree.revision}; found {revision}")
     dirty = subprocess.run(  # noqa: S603 -- fixed Git operation; no shell interpolation
-        [git, "-C", str(source), "diff", "--exit-code", "HEAD", "--", "engine", "configs"],
+        [git, "-C", str(source), "diff", "--exit-code", "HEAD", "--", tree.package, "configs"],
         check=False,
         capture_output=True,
         timeout=15,
     )
     if dirty.returncode:
-        raise ValueError("DEIMv2 source engine/configs differ from the approved revision")
+        raise ValueError(f"{tree.label} source {tree.package}/configs differ from the approved revision")
     untracked = subprocess.run(  # noqa: S603 -- fixed Git operation; no shell interpolation
         [
             git,
@@ -105,7 +111,7 @@ def validate_checkout(source: Path) -> None:
             "--others",
             "--exclude-standard",
             "--",
-            "engine",
+            tree.package,
             "configs",
         ],
         check=True,
@@ -113,27 +119,39 @@ def validate_checkout(source: Path) -> None:
         timeout=15,
     )
     if untracked.stdout:
-        raise ValueError("DEIMv2 source engine/configs contain untracked files")
+        raise ValueError(f"{tree.label} source {tree.package}/configs contain untracked files")
 
 
-def load_source(source: Path | None) -> tuple[Any, Any]:
+def _forget_previous_configuration(core: Any) -> None:
+    """Empty the mutable default into which upstream ``load_config`` merges every file.
+
+    Without this, keys that the next preset omits keep the previous preset's values for
+    the life of the process, which silently builds another architecture.
+    """
+    (accumulated,) = core.load_config.__defaults__
+    accumulated.clear()
+
+
+def load_source(source: Path | None, kind: SourceKind = "deim-source") -> tuple[Any, Any]:
     if source is None:
-        from clearml_yolo.adapters.assets.sources import prepare_deim_source
+        from clearml_yolo.adapters.assets.sources import prepare_source
 
-        source, _ = prepare_deim_source()
+        source, _ = prepare_source(kind)
     source = source.expanduser().resolve()
     from clearml_yolo.adapters.assets.archive import validate_source
-    from clearml_yolo.adapters.storage.filesystem import cy_home
 
-    managed = cy_home() / ".cache" / "clearml-yolo" / "sources" / "DEIMv2" / REVISION
+    tree = SOURCE_TREES[kind]
+    managed = _managed(kind)
     if source == managed:
-        validate_source(source)
+        validate_source(source, kind)
     else:
-        validate_checkout(source)
-    namespace = "_clearml_yolo_deimv2_" + hashlib.sha256(str(source).encode()).hexdigest()[:16]
+        validate_checkout(source, kind)
+    namespace = f"_clearml_yolo_{tree.backend}_" + hashlib.sha256(str(source).encode()).hexdigest()[:16]
     if namespace not in sys.modules:
-        _load_package(namespace, source / "engine", verified=source == managed)
-    return importlib.import_module(f"{namespace}.core"), importlib.import_module(f"{namespace}.solver")  # noqa: TID251 - verified DEIM runtime namespace
+        _load_package(namespace, source / tree.package, kind, verified=source == managed)
+    core = importlib.import_module(f"{namespace}.core")  # noqa: TID251 - verified DEIM runtime namespace
+    _forget_previous_configuration(core)
+    return core, importlib.import_module(f"{namespace}.solver")  # noqa: TID251 - verified DEIM runtime namespace
 
 
 class _VerifiedSourceLoader(importlib.machinery.SourceFileLoader):
@@ -147,19 +165,19 @@ class _VerifiedSourceLoader(importlib.machinery.SourceFileLoader):
         source = self.get_data(self.path)
         relative = Path(self.path).relative_to(self.root).as_posix()
         if hashlib.sha256(source).hexdigest() != self.manifest.get(relative):
-            raise ImportError(f"DEIM source changed before importing {fullname}: {relative}")
+            raise ImportError(f"Detector source changed before importing {fullname}: {relative}")
         # Never consume or publish .pyc files for downloaded code; a stale or
         # modified bytecode cache cannot bypass the packaged source manifest.
         return self.source_to_code(source, self.path)
 
 
 class _VerifiedSourceFinder(importlib.abc.MetaPathFinder):
-    def __init__(self, namespace: str, root: Path) -> None:
+    def __init__(self, namespace: str, root: Path, kind: SourceKind = "deim-source") -> None:
         from clearml_yolo.adapters.assets.archive import source_manifest
 
         self.namespace = namespace
         self.root = root
-        self.manifest = source_manifest()
+        self.manifest = source_manifest(kind)
 
     @override
     def find_spec(
@@ -174,13 +192,15 @@ class _VerifiedSourceFinder(importlib.abc.MetaPathFinder):
         if spec is None:
             return None
         if not spec.origin or not isinstance(spec.loader, importlib.machinery.SourceFileLoader):
-            raise ImportError(f"DEIM managed modules require manifest-verified Python source: {fullname}")
+            raise ImportError(f"Managed detector modules require manifest-verified Python source: {fullname}")
         spec.loader = _VerifiedSourceLoader(fullname, spec.origin, self.root, self.manifest)
         return spec
 
 
-def _load_package(namespace: str, engine: Path, *, verified: bool = False) -> ModuleType:
-    finder = _VerifiedSourceFinder(namespace, engine.parent) if verified else None
+def _load_package(
+    namespace: str, engine: Path, kind: SourceKind = "deim-source", *, verified: bool = False
+) -> ModuleType:
+    finder = _VerifiedSourceFinder(namespace, engine.parent, kind) if verified else None
     loader = (
         _VerifiedSourceLoader(namespace, str(engine / "__init__.py"), engine.parent, finder.manifest)
         if finder
@@ -190,7 +210,7 @@ def _load_package(namespace: str, engine: Path, *, verified: bool = False) -> Mo
         namespace, engine / "__init__.py", loader=loader, submodule_search_locations=[str(engine)]
     )
     if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load DEIMv2 package from {engine}")
+        raise ImportError(f"Cannot load detector package from {engine}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[namespace] = module
     complete = False

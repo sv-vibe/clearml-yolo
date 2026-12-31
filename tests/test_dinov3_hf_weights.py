@@ -287,7 +287,7 @@ def test_selected_execution_uses_fallback_without_mutating_canonical_config(
         sha256="verified",
         override="model.train.backbone_weights",
     )
-    monkeypatch.setattr(execution, "validate_checkout", lambda _: None)
+    monkeypatch.setattr(execution, "validate_checkout", lambda *_: None)
     monkeypatch.setattr(
         execution,
         "resolve_assets",
@@ -314,7 +314,7 @@ def test_explicit_or_unrequested_initialization_never_uses_fallback(
         config.train.weights = checkpoint
     elif mode == "backbone_weights":
         config.train.backbone_weights = checkpoint
-    monkeypatch.setattr(execution, "validate_checkout", lambda _: None)
+    monkeypatch.setattr(execution, "validate_checkout", lambda *_: None)
     monkeypatch.setattr(execution, "resolve_assets", lambda specs: ())
     monkeypatch.setattr(execution, "resolve_backbone", lambda *_: pytest.fail("unrequested HF fallback"))
     _, records = execution.prepare_model_assets(config, training=mode != "inference")

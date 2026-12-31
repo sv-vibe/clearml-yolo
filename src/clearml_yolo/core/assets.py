@@ -8,6 +8,48 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, field_validator
 
 DEIM_REVISION = "1d2ca42171570c713e78fc6a766ec5104b7f4724"
+DFINE_REVISION = "c09540b2475cc6eff45b1e1322bbb28eea19bb26"
+
+SourceKind = Literal["deim-source", "dfine-source"]
+
+
+class SourceTree(BaseModel):
+    """One approved upstream checkout; each tree keeps its own licence and manifest."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    backend: str
+    label: str
+    directory: str
+    repository: str
+    revision: str
+    manifest: str
+    package: str
+
+
+SOURCE_TREES: dict[SourceKind, SourceTree] = {
+    "deim-source": SourceTree(
+        backend="deimv2",
+        label="DEIMv2",
+        directory="DEIMv2",
+        repository="https://github.com/Intellindust-AI-Lab/DEIMv2",
+        revision=DEIM_REVISION,
+        manifest="deim-manifest.json",
+        package="engine",
+    ),
+    # DEIMv2 also ships D-FINE code, but its licence is noncommercial. This is the
+    # original Apache-2.0 repository.
+    "dfine-source": SourceTree(
+        backend="dfine",
+        label="D-FINE",
+        directory="D-FINE",
+        repository="https://github.com/Peterande/D-FINE",
+        revision=DFINE_REVISION,
+        manifest="dfine-manifest.json",
+        package="src",
+    ),
+}
+SOURCE_BACKENDS: dict[str, SourceKind] = {tree.backend: kind for kind, tree in SOURCE_TREES.items()}
 
 
 class HubAsset(BaseModel):
@@ -40,7 +82,7 @@ class AssetSpec(BaseModel):
     revision: str | None = None
     checksum_algorithm: Literal["sha256", "md5"] = "sha256"
     checksum: str | None = None
-    kind: Literal["weights", "deim-source"] = "weights"
+    kind: Literal["weights"] | SourceKind = "weights"
     access_requirement: str | None = None
     cache_candidates: tuple[Path, ...] = ()
     equivalent_caches: tuple[AssetCache, ...] = ()

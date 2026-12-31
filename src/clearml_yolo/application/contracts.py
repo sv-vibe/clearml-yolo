@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from clearml_yolo.core.datasets import CapturedGroundTruth
 from clearml_yolo.core.evaluation.policy import validate_thresholds
 from clearml_yolo.core.identity import ModelIdentity
-from clearml_yolo.core.models import BackendName, ModelConfig, Preprocessing
+from clearml_yolo.core.models import BackendName, ModelConfig, Preprocessing, validate_dfine_size
 from clearml_yolo.core.report_counts import TrainingCountIssue
 
 DEFAULT_PROJECT_NAME = "clearml-yolo"
@@ -423,7 +423,8 @@ class ModelRef(BaseModel):
     source_dir: Path | None = Field(
         default=None,
         description=(
-            "Путь к исходникам DEIMv2 для сырых checkpoint; требует backend и preset, для остальных семейств запрещён."
+            "Путь к исходникам DEIMv2 или D-FINE для сырых checkpoint; требует backend и preset, "
+            "для остальных семейств запрещён."
         ),
         examples=["vendor/DEIMv2"],
         json_schema_extra={
@@ -478,6 +479,12 @@ class ModelRef(BaseModel):
             raise ValueError("source='clearml' cannot specify local weights")
         if self.thresholds is not None:
             self.thresholds = validate_thresholds(self.thresholds, list(self.thresholds))
+        return self
+
+    @model_validator(mode="after")
+    def _validate_input_size(self) -> Self:
+        if self.backend == "dfine" and self.preset is not None and self.preprocessing is not None:
+            validate_dfine_size(self.preset, self.preprocessing.size)
         return self
 
 

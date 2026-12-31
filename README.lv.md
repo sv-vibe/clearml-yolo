@@ -2,7 +2,7 @@
 
 [English](./README.md) · [Русский](./README.ru.md) · **Latviešu**
 
-Ar clearml-yolo (CY) var apmācīt objektu detektorus, iegūt prognozes, aprēķināt metrikas, salīdzināt modeļus, sagatavot pārskatus un eksportēt modeļus. Atbalstītās [modeļu saimes](GLOSSARY.lv.md#detector-family) ir Ultralytics YOLO, DEIMv2, RF-DETR, Faster R-CNN un FCOS.
+Ar clearml-yolo (CY) var apmācīt objektu detektorus, iegūt prognozes, aprēķināt metrikas, salīdzināt modeļus, sagatavot pārskatus un eksportēt modeļus. Atbalstītās [modeļu saimes](GLOSSARY.lv.md#detector-family) ir Ultralytics YOLO, DEIMv2, D-FINE, RF-DETR, Faster R-CNN un FCOS.
 
 Katra Hydra komanda darbojas atsevišķā ClearML uzdevumā. Komandas `cy`, `cy-predict` un `cy-metrics` publicē [anotācijas](GLOSSARY.lv.md#ground-truth) un prognozes arī sistēmā FiftyOne. FiftyOne kļūda neietekmē komandas izejas kodu. Skatiet sadaļu [Publicēšana sistēmās ClearML un FiftyOne](docs/publication.lv.md).
 
@@ -56,7 +56,7 @@ Komandas izveido lokālu konfigurācijas direktoriju struktūru, saglabā YOLO a
 
 ## Modeļu svaru licences
 
-Iepriekš apmācīto modeļu svariem piemēro to autoru licences. Ultralytics YOLO izmanto AGPL-3.0 licenci, DEIMv2 ir atļauts izmantot tikai nekomerciāliem mērķiem, bet uz DINOv3 attiecas atsevišķs Meta līgums. Skatiet sadaļu [Modeļu svaru licences](docs/configuration/model.lv.md).
+Iepriekš apmācīto modeļu svariem piemēro to autoru licences. Ultralytics YOLO izmanto AGPL-3.0 licenci, DEIMv2 ir atļauts izmantot tikai nekomerciāliem mērķiem, D-FINE izmanto Apache-2.0 licenci, bet uz DINOv3 attiecas atsevišķs Meta līgums. Skatiet sadaļu [Modeļu svaru licences](docs/configuration/model.lv.md).
 
 **Built with DINOv3.**
 

@@ -105,6 +105,11 @@ def test_training_job_request_uses_the_native_training_device(device: object, ex
     assert job_request("train", {"ultralytics": {"device": device}}) == expected
 
 
+def test_dfine_training_job_requests_its_native_devices() -> None:
+    config = {"model": {"backend": "dfine", "preset": "s", "train": {"device": [0, 1]}, "predict": {"device": 0}}}
+    assert job_request("train", config) == 2
+
+
 @pytest.mark.parametrize("command", ["predict", "val"])
 @pytest.mark.parametrize(
     ("device", "expected"),

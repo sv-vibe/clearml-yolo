@@ -23,6 +23,7 @@ from clearml_yolo.adapters.assets.resolver import (
 )
 from clearml_yolo.adapters.assets.sources import existing_source, extract_resolved_source
 from clearml_yolo.adapters.deim.assets import backbone_asset as deim_backbone_asset
+from clearml_yolo.adapters.deim.assets import dfine_backbone_asset
 from clearml_yolo.adapters.deim.assets import source_asset as deim_source_asset
 from clearml_yolo.adapters.observability.diagnostics import exception_summary, redact_text
 from clearml_yolo.adapters.rfdetr.assets import pretrained_asset as rfdetr_asset
@@ -61,6 +62,8 @@ def _request(variant: ModelVariant) -> AssetSpec:
         return yolo_asset(variant.architecture)
     if variant.backend == "deimv2":
         return deim_backbone_asset(variant.preset)
+    if variant.backend == "dfine":
+        return dfine_backbone_asset(variant.preset)
     if variant.backend == "rfdetr":
         return rfdetr_asset(variant.preset)
     return torchvision_asset(variant.preset, backend=variant.backend)
@@ -71,8 +74,12 @@ def _location(spec: AssetSpec) -> Path:
 
 
 def _discover() -> tuple[str, tuple[Path, ...], tuple[tuple[str, AssetSpec], ...], tuple[PreparationFailure, ...]]:
+    # Bulk preparation uses only the pinned project release, which holds neither the gated
+    # DEIMv2 l/x backbones nor any D-FINE asset. Execution resolves those individually.
     variants = tuple(
-        variant for variant in model_catalogue() if not (variant.backend == "deimv2" and variant.preset in {"l", "x"})
+        variant
+        for variant in model_catalogue()
+        if variant.backend != "dfine" and not (variant.backend == "deimv2" and variant.preset in {"l", "x"})
     )
     requests: list[tuple[str, AssetSpec]] = []
     failures: list[PreparationFailure] = []
@@ -145,15 +152,15 @@ def _write_receipt(path: Path, result: PreparationResult) -> None:
 
 
 def _resolve(spec: AssetSpec) -> ResolvedAsset:
-    if spec.kind != "deim-source":
+    if spec.kind == "weights":
         return resolve_asset(spec, local_only=True)
     existing = existing_source(spec)
     if existing is not None:
         return existing
-    extract_resolved_source(resolve_asset(spec, local_only=True))
+    extract_resolved_source(resolve_asset(spec, local_only=True), spec.kind)
     prepared = existing_source(spec)
     if prepared is None:
-        raise RuntimeError("Extracted DEIM source is unavailable")
+        raise RuntimeError("Extracted detector source is unavailable")
     return prepared
 
 
@@ -165,9 +172,9 @@ def _prepare_asset(spec: AssetSpec) -> ResolvedAsset:
         # standalone resolver retains upstream behavior; bulk preparation never uses it.
         pass
     record = resolve_bundle_asset(spec)
-    if spec.kind != "deim-source":
+    if spec.kind == "weights":
         return record
-    extract_resolved_source(record)
+    extract_resolved_source(record, spec.kind)
     return _resolve(spec)
 
 

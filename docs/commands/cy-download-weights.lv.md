@@ -31,7 +31,7 @@ Atvēliet katram arhīva lejupielādes mēģinājumam līdz vienai stundai.
 cy-download-weights [-h]
 ```
 
-Failu saraksts atbilst `cy-batch-estimate --list`, izņemot `deimv2/l` un `deimv2/x`. CY sagatavo arī DEIMv2 pirmkodu. Komanda aizstāj relatīvo Ultralytics `weights_dir` ceļu ar absolūto ceļu un atkārtoti izmanto pārbaudītos kešatmiņas failus.
+Failu saraksts atbilst `cy-batch-estimate --list`, izņemot `deimv2/l`, `deimv2/x` un `dfine/*`. D-FINE failus CY lejupielādē, kad tie pirmoreiz vajadzīgi. CY sagatavo arī DEIMv2 pirmkodu. Komanda aizstāj relatīvo Ultralytics `weights_dir` ceļu ar absolūto ceļu un atkārtoti izmanto pārbaudītos kešatmiņas failus.
 
 ## Rezultāts
 

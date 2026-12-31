@@ -27,6 +27,7 @@ _FASTERRCNN = "model/fasterrcnn: convnext_tiny, dinov2_small, dinov3_small, resn
 _MODEL_GROUPS = [
     "model: ultralytics",
     "model/deimv2: l, m, s, x",
+    "model/dfine: l, m, n, s, x",
     _FASTERRCNN,
     "model/fcos: convnext_tiny, dinov2_small, dinov3_small, resnet101_fpn, resnet50_fpn, swin_tiny",
     "model/rfdetr: large, medium, nano, small",

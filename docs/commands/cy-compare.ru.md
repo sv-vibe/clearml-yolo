@@ -72,7 +72,7 @@ cy-compare [--config-dir DIR] [--cfg job] [-m] [КЛЮЧ=ЗНАЧЕНИЕ ...]
 | `baseline_model.label`, `candidate_model.label` | `null` | Подпись модели ([model identity](../../GLOSSARY.ru.md)) в результатах. При `null` используется имя, под которым модель известна. Для локального файла без `<имя файла>.identity.json` рядом подпись обязательна, иначе команда останавливается: `Model provenance is unavailable; supply a custom model_label (comparison model references use label)`. |
 | `baseline_model.backend`, `candidate_model.backend` | `null` | Семейство моделей, к которому относится checkpoint. Задаётся только вместе с `preset`. |
 | `baseline_model.preset`, `candidate_model.preset` | `null` | Архитектура checkpoint из списка preset выбранного `backend` (см. [`model`](../configuration/model.ru.md)). |
-| `baseline_model.source_dir`, `candidate_model.source_dir` | `null` | Каталог исходников DEIMv2. Требует `backend` и `preset` и допустим только для DEIMv2. |
+| `baseline_model.source_dir`, `candidate_model.source_dir` | `null` | Каталог исходников DEIMv2 или D-FINE. Требует `backend` и `preset` и допустим только для этих семейств. |
 | `baseline_model.class_names`, `candidate_model.class_names` | `null` | Имена классов checkpoint в порядке выходов модели. Требует `backend` и `preset`. |
 | `baseline_model.preprocessing`, `candidate_model.preprocessing` | `null` | Подготовка изображений для checkpoint: `{resize: stretch\|letterbox\|shortest_edge, size: <размер>}`. Требует `backend` и `preset`. |
 
@@ -149,7 +149,7 @@ Hydra печатает трассировку; смысл ошибки — в п
 - `Value error, source='local' requires weights` и `Value error, source='local' requires exact thresholds` — для локальной модели задайте `weights` и `thresholds`.
 - `Value error, source='local' cannot specify a ClearML task_id` и `Value error, source='clearml' cannot specify local weights` — смешаны поля двух источников; выберите один.
 - `Value error, Checkpoint backend and preset must be specified together` и `Value error, Raw checkpoint metadata requires backend and preset` — задайте `backend` и `preset` вместе.
-- `Value error, source_dir is only supported for DEIMv2` — `source_dir` задан для другого семейства.
+- `Value error, source_dir is only supported for DEIMv2 and D-FINE` — `source_dir` задан для другого семейства.
 - `No completed ClearML task in project 'my-project' tagged ['my-tag']` — поиск модели ничего не нашёл. Проверьте проект, имя и теги или задайте `task_id`.
 - `candidate_model is not specified: it holds only default values, which are the baseline defaults. Set candidate_model.task_id=<task-id>, ...` — кандидат не задан. Задайте `candidate_model.task_id`, либо `candidate_model.project_name`, `candidate_model.task_name` или `candidate_model.tags`, либо `candidate_model.source=local` вместе с `candidate_model.weights` и `candidate_model.thresholds`. Тег `prod` без других полей равен значению по умолчанию и тоже отклоняется. Чтобы взять кандидатом последнюю задачу с тегом `prod` проекта, задайте `candidate_model.project_name=<проект>`: ссылка с этим полем уже не равна значению по умолчанию. Baseline по умолчанию ищется в `clearml.project_name`; если это тот же проект, задайте baseline явно, например `baseline_model.task_id`, иначе обе модели найдут одну задачу.
 - `Both sides resolved to the same checkpoint (...), so there is nothing to compare` — обе модели указывают на один файл. Укажите разные модели.

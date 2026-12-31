@@ -40,7 +40,7 @@ Norādiet `ground_truth` un izvēlieties `candidate_model`. Noklusējuma vērtī
 
 Abiem modeļiem (`baseline_model` un `candidate_model`) ar `source=clearml` norādiet `task_id` vai meklējiet pēc `project_name`, `task_name` (regulārajai izteiksmei jāatbilst visam nosaukumam) un `tags` (jābūt visām atzīmēm). Izlaidiet `weights`. Noklusējuma bāzes modelis ir jaunākā pabeigtā vai publicētā projekta uzdevuma modelis ar atzīmi `prod`, izslēdzot pašreizējo uzdevumu. Ja tāda nav, novērtē tikai kandidātmodeli.
 
-Ar `source=local` norādiet `weights` un paša modeļa `thresholds` robežās no 0 līdz 1 katrai vērtējamajai klasei. Izlaidiet `task_id`. Ja trūkst `.identity.json`, norādiet `label`. Citu saimju kontrolpunktiem bez apraksta, izņemot YOLO, jānorāda `backend`, `preset`, `class_names` un `preprocessing`. Tikai DEIMv2 pieņem `source_dir`.
+Ar `source=local` norādiet `weights` un paša modeļa `thresholds` robežās no 0 līdz 1 katrai vērtējamajai klasei. Izlaidiet `task_id`. Ja trūkst `.identity.json`, norādiet `label`. Citu saimju kontrolpunktiem bez apraksta, izņemot YOLO, jānorāda `backend`, `preset`, `class_names` un `preprocessing`. Tikai DEIMv2 un D-FINE pieņem `source_dir`.
 
 ## Rezultāts un kļūdu novēršana
 

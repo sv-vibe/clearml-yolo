@@ -22,7 +22,7 @@ from typing import Any
 from clearml_yolo.adapters.assets.execution import prepare_model_assets
 from clearml_yolo.adapters.runtime.gpu_inventory import GPUDevice
 from clearml_yolo.adapters.yolo.config import TRAIN_KEYS, batch_probe_settings
-from clearml_yolo.core.assets import DEIM_REVISION
+from clearml_yolo.core.assets import SOURCE_BACKENDS, SOURCE_TREES
 from clearml_yolo.core.batch_estimation import GPUHardware, ModelVariant, TrainingProfile
 from clearml_yolo.core.models import ModelConfig, model_preset
 from clearml_yolo.core.transforms import TransformConfig, TransformSnapshot
@@ -43,7 +43,7 @@ def _versions(backend: str, *, custom: bool = False) -> dict[str, str]:
         packages += ["ultralytics", "albumentations"]
     elif backend == "rfdetr":
         packages += ["rfdetr", "pytorch-lightning", "timm", "pycocotools"]
-    elif backend == "deimv2":
+    elif backend in SOURCE_BACKENDS:
         packages += ["timm", "faster-coco-eval"]
     else:
         packages += ["timm", "pycocotools"]
@@ -60,8 +60,9 @@ def _versions(backend: str, *, custom: bool = False) -> dict[str, str]:
         for distribution in importlib.metadata.distributions()
         if distribution.metadata["Name"].lower().startswith(("nvidia-", "triton"))
     )
-    if backend == "deimv2":
-        versions["deim-source"] = DEIM_REVISION
+    if backend in SOURCE_BACKENDS:
+        kind = SOURCE_BACKENDS[backend]
+        versions[kind] = SOURCE_TREES[kind].revision
     return versions
 
 
@@ -73,10 +74,11 @@ def _transform_snapshot(transforms: TransformConfig | None) -> TransformSnapshot
     return TransformSnapshot.model_validate(transforms.snapshot.model_dump(mode="json"))
 
 
-def _native_shape(backend: str, imgsz: int, rounded: int, *, custom: bool) -> int:
+def _native_shape(backend: str, preset: str, imgsz: int, rounded: int, *, custom: bool) -> int:
     if custom:
         return rounded
-    if backend == "deimv2":
+    # D-FINE n is the one preset whose original recipe trains at a single scale.
+    if backend == "deimv2" or (backend == "dfine" and preset != "n"):
         return int(imgsz * 1.25 / 32) * 32
     if backend == "rfdetr":
         # Pinned presets use patch_size=16, num_windows=2, expanded offset +5.
@@ -146,14 +148,14 @@ def training_profile(
                     values[key] = None
         ignored = {"device", "batch", "imgsz", "epochs", "workers", "seed"}
         recipe = {key: value for key, value in values.items() if key not in ignored}
-        if model.backend == "deimv2":
-            recipe["source_revision"] = DEIM_REVISION
+        if model.backend in SOURCE_BACKENDS:
+            recipe["source_revision"] = SOURCE_TREES[SOURCE_BACKENDS[model.backend]].revision
         optimizers = ("AdamW",)
         precision = "native-auto" if selected.train.amp else "fp32"
         compilation = False
         accumulation = f"fixed:{selected.train.grad_accum_steps}"
         ema = selected.train.use_ema
-        effective = _native_shape(model.backend, imgsz, rounded, custom=snapshot is not None)
+        effective = _native_shape(model.backend, model.preset, imgsz, rounded, custom=snapshot is not None)
     if snapshot is not None:
         recipe["custom_pipeline_sha256"] = snapshot.sha256
     return TrainingProfile(

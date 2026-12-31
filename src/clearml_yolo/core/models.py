@@ -17,7 +17,7 @@ from pydantic import (
     model_validator,
 )
 
-BackendName = Literal["ultralytics", "deimv2", "rfdetr", "fasterrcnn", "fcos"]
+BackendName = Literal["ultralytics", "deimv2", "dfine", "rfdetr", "fasterrcnn", "fcos"]
 Device = str | StrictInt | list[StrictInt] | None
 ImageSize = (
     Annotated[int, Field(strict=True, gt=0)]
@@ -36,10 +36,21 @@ _TORCHVISION_PRESETS = {
 PRESETS: dict[str, dict[str, int]] = {
     "ultralytics": {"default": 640},
     "deimv2": {"s": 640, "m": 640, "l": 640, "x": 640},
+    "dfine": {"n": 640, "s": 640, "m": 640, "l": 640, "x": 640},
     "rfdetr": {"nano": 384, "small": 512, "medium": 576, "large": 704},
     "fasterrcnn": _TORCHVISION_PRESETS.copy(),
     "fcos": _TORCHVISION_PRESETS.copy(),
 }
+
+
+def validate_dfine_size(preset: str, value: ImageSize) -> tuple[int, int]:
+    """Require enough encoder locations for the 300 decoder queries of every preset."""
+    height, width = (value, value) if isinstance(value, int) else value
+    # Preset n has no stride-8 level, so 128 would leave it only 80 locations.
+    minimum = 256 if preset == "n" else 128
+    if min(height, width) < minimum or height % 32 or width % 32:
+        raise ValueError(f"D-FINE {preset} dimensions must be divisible by 32 and at least {minimum}")
+    return height, width
 
 
 class DeimAugmentationOverrides(BaseModel):
@@ -94,6 +105,33 @@ class DeimAugmentationOverrides(BaseModel):
             "shapes": "list[dict[str, JsonValue]]",
             "applicability": "DeimAugmentationOverrides",
             "source": "clearml_yolo.core.models.DeimAugmentationOverrides.ops",
+            "classification": "input",
+        },
+    )
+
+
+class DfineAugmentationOverrides(BaseModel):
+    """Visible native D-FINE controls replaced by the shared training pipeline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    base_size_repeat: StrictInt | None = Field(
+        description="Нативный повтор выбора базового размера D-FINE; общий профиль задаёт null.",
+        examples=[None],
+        json_schema_extra={
+            "shapes": "StrictInt | None",
+            "applicability": "DfineAugmentationOverrides",
+            "source": "clearml_yolo.core.models.DfineAugmentationOverrides.base_size_repeat",
+            "classification": "input",
+        },
+    )
+    ops: list[dict[str, JsonValue]] = Field(
+        description="Список нативных операций D-FINE; при общем pipeline остаётся пустым.",
+        examples=[[]],
+        json_schema_extra={
+            "shapes": "list[dict[str, JsonValue]]",
+            "applicability": "DfineAugmentationOverrides",
+            "source": "clearml_yolo.core.models.DfineAugmentationOverrides.ops",
             "classification": "input",
         },
     )
@@ -282,7 +320,7 @@ class TrainSettings(BaseModel):
     backbone_weights: Path | None = Field(
         default=None,
         description=(
-            "Локальные веса backbone для DEIMv2, Faster R-CNN или FCOS. RF-DETR "
+            "Локальные веса backbone для DEIMv2, D-FINE, Faster R-CNN или FCOS. RF-DETR "
             "не поддерживает отдельные backbone_weights."
         ),
         examples=["weights/backbone.pth"],
@@ -308,7 +346,7 @@ class TrainSettings(BaseModel):
     )
     grad_accum_steps: Annotated[int, Field(strict=True, gt=0)] = Field(
         default=1,
-        description=("Положительное число шагов накопления градиента. DEIMv2 поддерживает только 1."),
+        description=("Положительное число шагов накопления градиента. DEIMv2 и D-FINE поддерживают только 1."),
         examples=[1],
         json_schema_extra={
             "shapes": "Annotated[int, Field(strict=True, gt=0)]",
@@ -328,7 +366,13 @@ class TrainSettings(BaseModel):
             "classification": "input",
         },
     )
-    augmentation: DeimAugmentationOverrides | RFDETRAugmentationOverrides | EmptyAugmentationOverrides | None = Field(
+    augmentation: (
+        DeimAugmentationOverrides
+        | DfineAugmentationOverrides
+        | RFDETRAugmentationOverrides
+        | EmptyAugmentationOverrides
+        | None
+    ) = Field(
         default=None,
         description=(
             "Карта отключаемых нативных аугментаций для "
@@ -337,7 +381,10 @@ class TrainSettings(BaseModel):
         ),
         examples=[None],
         json_schema_extra={
-            "shapes": ("DeimAugmentationOverrides | RFDETRAugmentationOverrides | EmptyAugmentationOverrides | None"),
+            "shapes": (
+                "DeimAugmentationOverrides | DfineAugmentationOverrides | "
+                "RFDETRAugmentationOverrides | EmptyAugmentationOverrides | None"
+            ),
             "applicability": "TrainSettings",
             "source": "clearml_yolo.core.models.TrainSettings.augmentation",
             "classification": "input",
@@ -460,7 +507,9 @@ class ModelConfig(BaseModel):
     )
     source_dir: Path | None = Field(
         default=None,
-        description=("Каталог исходников DEIMv2; null разрешает штатную подготовку. Для других семейств запрещён."),
+        description=(
+            "Каталог исходников DEIMv2 или D-FINE; null разрешает штатную подготовку. Для других семейств запрещён."
+        ),
         examples=["vendor/DEIMv2"],
         json_schema_extra={
             "shapes": "Path | None",
@@ -525,6 +574,7 @@ class ModelConfig(BaseModel):
         augmentation = self.train.augmentation
         expected = {
             "deimv2": DeimAugmentationOverrides,
+            "dfine": DfineAugmentationOverrides,
             "rfdetr": RFDETRAugmentationOverrides,
             "fasterrcnn": EmptyAugmentationOverrides,
             "fcos": EmptyAugmentationOverrides,
@@ -537,16 +587,31 @@ class ModelConfig(BaseModel):
             for size in (self.train.imgsz, self.predict.imgsz):
                 if size is not None and (not isinstance(size, int) or size % 32):
                     raise ValueError("RF-DETR resolution must be square and divisible by 32")
-        if self.source_dir is not None and self.backend != "deimv2":
-            raise ValueError("source_dir is only supported for DEIMv2")
+        if self.backend == "dfine":
+            self._validate_dfine()
+        if self.source_dir is not None and self.backend not in {"deimv2", "dfine"}:
+            raise ValueError("source_dir is only supported for DEIMv2 and D-FINE")
         return self
+
+    def _validate_dfine(self) -> None:
+        height, width = validate_dfine_size(self.preset, self.train.imgsz)
+        if height != width:
+            raise ValueError("D-FINE training requires a square imgsz")
+        if self.predict.imgsz is not None:
+            validate_dfine_size(self.preset, self.predict.imgsz)
+        initialized = self.train.pretrained or self.train.weights or self.train.backbone_weights
+        if self.preset in {"l", "x"} and not initialized:
+            raise ValueError(
+                "D-FINE l and x keep their backbone stem and normalization frozen, so they cannot train "
+                "from random initialization; keep pretrained=true or set weights or backbone_weights"
+            )
 
 
 def inactive_model_paths(backend: str) -> tuple[str, ...]:
     """Paths owned by the internal runtime record but absent from this public recipe."""
     if backend == "ultralytics":
         return ("source_dir", "train", "predict")
-    if backend == "deimv2":
+    if backend in {"deimv2", "dfine"}:
         return ("train.grad_accum_steps", "predict.iou", "predict.half")
     if backend == "rfdetr":
         return ("source_dir", "train.backbone_weights", "predict.iou", "predict.half")

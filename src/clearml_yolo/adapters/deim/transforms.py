@@ -40,7 +40,9 @@ def bridge_transforms(compose: Any) -> None:
         compose.transforms[index] = replacement
 
 
-def custom_training_recipe(transforms: dict[str, Any], collate: dict[str, Any]) -> None:
+def custom_training_recipe(
+    transforms: dict[str, Any], collate: dict[str, Any], *, batch_augmentation: bool = True
+) -> None:
     """Remove optional native image, epoch-policy and batch augmentation before construction."""
     # Native sanitizers impose their own minimum-size filter and do not keep all
     # per-instance fields aligned. Shared JSON processing already owns box validity.
@@ -48,8 +50,10 @@ def custom_training_recipe(transforms: dict[str, Any], collate: dict[str, Any]) 
     # The native constructor requires epoch/ops whenever policy is non-null;
     # None selects its ordinary unscheduled composition without those lookups.
     transforms["policy"] = None
-    transforms["mosaic_prob"] = 0.0
-    collate.update(mixup_prob=0.0, copyblend_prob=0.0, base_size_repeat=None)
+    collate["base_size_repeat"] = None
+    if batch_augmentation:
+        transforms["mosaic_prob"] = 0.0
+        collate.update(mixup_prob=0.0, copyblend_prob=0.0)
 
 
 class TrainingTransform:
