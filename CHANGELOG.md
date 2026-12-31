@@ -1,6 +1,19 @@
 # CHANGELOG
 
 
+## v0.63.0 (2026-12-31)
+
+### Features
+
+- Support only YOLOv10 and newer ([#350](https://github.com/sv-vibe/clearml-yolo/pull/350),
+  [`1c1f23e`](https://github.com/sv-vibe/clearml-yolo/commit/1c1f23e186274b31cc3957348d7f54e7162529d7))
+
+### Breaking Changes
+
+- YOLO models before YOLOv10, including fine-tuned checkpoints, no longer train, predict, compare or
+  benchmark. Retrain on a supported model.
+
+
 ## v0.62.1 (2026-12-23)
 
 ### Performance Improvements
