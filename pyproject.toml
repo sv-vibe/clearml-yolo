@@ -177,6 +177,8 @@ dev = [
     "psutil>=7.2",
     "prek>=0.6.1",
     "pandera[pandas]>=0.34.1,<0.35",
+    # Reads MMDetection configs in the tests; the version that cy-mmdet requires.
+    "onedl-mmengine==0.10.12",
 ]
 
 [tool.mypy]
