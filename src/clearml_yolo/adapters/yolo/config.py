@@ -12,6 +12,7 @@ import yaml
 
 from clearml_yolo.adapters.storage.filesystem import write_path
 from clearml_yolo.core.removed_settings import removed_settings_message
+from clearml_yolo.core.yolo_generations import reject_unsupported_layers, reject_unsupported_yolo
 
 Stage = Literal["train", "predict"]
 _REQUESTED_DEVICES: ContextVar[dict[str, Any] | None] = ContextVar("requested_devices", default=None)
@@ -378,6 +379,19 @@ def batch_probe_settings(architecture: str, overrides: dict[str, Any] | None) ->
     return values | {"model": architecture}
 
 
+def reject_unsupported_architecture(model: Any, weights: str | Path) -> None:
+    """Refuse a loaded checkpoint whose architecture predates YOLOv10."""
+    # Exported formats load as a path without an architecture record.
+    recorded = getattr(getattr(model, "model", None), "yaml", None)
+    if not isinstance(recorded, Mapping):
+        return
+    if recorded.get("yaml_file"):
+        reject_unsupported_yolo(str(recorded["yaml_file"]), source=weights)
+    # Each architecture row is [from, repeats, module, arguments].
+    rows = [*recorded.get("backbone", ()), *recorded.get("head", ())]
+    reject_unsupported_layers({str(row[2]) for row in rows}, source=weights)
+
+
 def reject_removed_group_keys(settings: Mapping[Any, Any], group: str) -> None:
     """Fail with the migration message when a public group carries a removed key."""
     removed = REMOVED_GROUP_KEYS[group].intersection(str(key) for key in settings)
@@ -425,6 +439,10 @@ def execution_settings(settings: dict[str, Any], stage: Stage) -> dict[str, Any]
         raise ValueError(f"{group}.task must be detect")
     if values["mode"] != stage:
         raise ValueError(f"{group}.mode must be {stage}")
+    for key in ("model", "pretrained", "distill_model"):
+        # pretrained may also be a boolean, which names no model.
+        if isinstance(values.get(key), (str, Path)):
+            reject_unsupported_yolo(values[key])
     if settings.get("embed") is not None:
         raise ValueError("embed is unsupported for detection records; remove its override")
     size = values["imgsz"]
@@ -552,6 +570,7 @@ def prediction_settings(
     if weights is not None and native_model is not None and str(weights) != str(native_model):
         raise ValueError("weights conflicts with ultralytics_predict.model")
     if weights is not None:
+        reject_unsupported_yolo(weights)
         settings["model"] = str(weights)
     if settings["source"] is not None:
         raise ValueError("ultralytics source is owned by ground_truth image membership")

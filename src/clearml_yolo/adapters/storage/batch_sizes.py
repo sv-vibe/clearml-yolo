@@ -36,6 +36,7 @@ from clearml_yolo.core.batch_sizes import (
     gpu_label,
     parse_gpu_label,
 )
+from clearml_yolo.core.yolo_generations import is_unsupported_yolo
 
 _METADATA_PREFIX = "# clearml-yolo-batch-metadata: "
 
@@ -227,6 +228,9 @@ def _entries(document: CommentedMap, metadata: _Metadata) -> tuple[BatchSizeEntr
             if not isinstance(size, int) or isinstance(size, bool) or size <= 0 or not isinstance(batches, dict):
                 raise ValueError("Image sizes must be positive integers mapping to model batches")
             for model, batch in batches.items():
+                if isinstance(model, str) and is_unsupported_yolo(model):
+                    # Tables measured by earlier CY versions may retain these rows.
+                    continue
                 if (
                     not isinstance(model, str)
                     or model not in models

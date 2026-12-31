@@ -76,14 +76,10 @@ def pretrained_asset(filename: str) -> AssetSpec:
     from ultralytics.utils import downloads
 
     # isort: split
-    from ultralytics.utils import checks
-
-    # isort: split
     import ultralytics.utils as utilities
 
-    name = str(checks.check_yolov5u_filename(filename, verbose=False))
-    if name not in downloads.GITHUB_ASSETS_NAMES:
-        raise ValueError(f"Unknown native Ultralytics detection asset: {name}")
+    if filename not in downloads.GITHUB_ASSETS_NAMES:
+        raise ValueError(f"Unknown native Ultralytics detection asset: {filename}")
     # The installed loader owns release selection. Introspection reads its public
     # call defaults without triggering downloads or hard-coding a second version.
     defaults = inspect.signature(downloads.attempt_download_asset).parameters
@@ -92,11 +88,11 @@ def pretrained_asset(filename: str) -> AssetSpec:
     root = Path(utilities.SETTINGS["weights_dir"]).resolve()
     return AssetSpec(
         backend="ultralytics",
-        preset=Path(name).stem,
-        filename=name,
-        canonical_url=f"https://github.com/{repository}/releases/download/{release}/{name}",
+        preset=Path(filename).stem,
+        filename=filename,
+        canonical_url=f"https://github.com/{repository}/releases/download/{release}/{filename}",
         revision=release,
         override="ultralytics.model",
         native_cache=root,
-        cache_candidates=(Path.cwd() / name,),
+        cache_candidates=(Path.cwd() / filename,),
     )

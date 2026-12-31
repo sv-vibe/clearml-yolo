@@ -79,7 +79,7 @@ class CpuDetectionTrainer(DetectionTrainer):
 
     def _overrides(self) -> dict[str, Any]:
         return {
-            "model": str(self.root / "yolov8n.yaml"),
+            "model": str(self.root / "yolo11n.yaml"),
             "data": str(self.root / "data.yaml"),
             "device": "cpu",
             "epochs": 2,

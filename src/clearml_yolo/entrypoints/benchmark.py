@@ -12,6 +12,7 @@ from pathlib import Path
 
 from clearml_yolo.adapters.runtime.gpu_inventory import GPUDevice
 from clearml_yolo.core.benchmark import MIB, BenchmarkRow, BenchmarkSettings
+from clearml_yolo.core.yolo_generations import reject_unsupported_yolo
 from clearml_yolo.entrypoints.options import parser_for
 
 
@@ -99,6 +100,7 @@ def _run(settings: BenchmarkSettings) -> bool:
     for path in settings.weights:
         if path.suffix != ".pt" or not path.is_file() or path.stem in {".", ".."}:
             raise ValueError(f"Expected a local .pt checkpoint: {path}")
+        reject_unsupported_yolo(path)
     if not settings.data.is_file():
         raise ValueError(f"Missing dataset YAML: {settings.data}")
     devices = discover_gpus()

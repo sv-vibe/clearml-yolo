@@ -249,7 +249,7 @@ def test_cli_returns_usable_limited_result_and_reuses_it_without_more_trials(
         )
 
     monkeypatch.setattr(probe, "run", run)
-    args = ["--imgsz", "960", "--models", "yolov3u", "--gpu-counts", "1,2"]
+    args = ["--imgsz", "960", "--models", "yolo11n", "--gpu-counts", "1,2"]
     cli.main(args)
     output = capsys.readouterr().out
     assert "gpus=1\tglobal_batch=16" in output

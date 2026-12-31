@@ -6,6 +6,8 @@ Ar `ultralytics.epochs=50` mainiet apmācības ilgumu komandā `cy` vai `cy-trai
 
 Apmācībai no CSV CY sagatavo datu kopu un iestata `task=detect`, `classes=null`, `single_cls=false`, `fraction=1.0`, `cls_remap=false` un `split=val`. Lai redzētu izmaiņas, salīdziniet `ultralytics_requested.yaml` un `ultralytics.yaml`.
 
+`model` pieņem YOLOv10 un jaunākus modeļus, tostarp YOLO11, YOLO12 un YOLO26. CY noraida YOLOv9 un vecākus modeļus apmācībā, prognozēšanā, salīdzināšanā un veiktspējas mērījumos, arī pielāgotus vai pārdēvētus `.pt` kontrolpunktus. Šādus detektorus apmāciet no jauna ar atbalstītu modeli.
+
 ## Modelis un dati
 
 | Atslēga | Noklusējums |

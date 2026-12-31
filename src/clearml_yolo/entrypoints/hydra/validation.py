@@ -59,6 +59,7 @@ from clearml_yolo.core.evaluation.policy import validate_evaluation_image_name
 from clearml_yolo.core.export_requests import ExportSettings
 from clearml_yolo.core.models import ModelConfig, inactive_model_paths
 from clearml_yolo.core.publication import FiftyOneConfig
+from clearml_yolo.core.yolo_generations import reject_unsupported_yolo
 from clearml_yolo.entrypoints.hydra.removed import (
     reject_legacy_controls,
     reject_removed_overrides,
@@ -214,8 +215,15 @@ def _validate_evaluation(evaluation: object, request: type[FixedEvaluationConfig
     _validate_request(evaluation, request)
 
 
+def _validated_reference(config: object) -> ModelRef:
+    reference = ModelRef.model_validate(_request_fields(config, ModelRef))
+    if reference.weights is not None and reference.backend in {None, "ultralytics"}:
+        reject_unsupported_yolo(reference.weights)
+    return reference
+
+
 def _validate_comparison(compare: dict[str, Any]) -> None:
-    _validate_request(compare["baseline_model"], ModelRef)
+    _validated_reference(compare["baseline_model"])
     validate_q(compare["q"])
     iterations = compare["bootstrap_iterations"]
     if type(iterations) is not int or iterations <= 0:
@@ -560,7 +568,7 @@ def _validate_compare(values: dict[str, Any]) -> None:
         values.get("ultralytics_predict"),
         lambda native: _prediction_settings(values, native, None),
     )
-    require_specified_candidate(ModelRef.model_validate(_request_fields(values["candidate_model"], ModelRef)))
+    require_specified_candidate(_validated_reference(values["candidate_model"]))
     if values["evaluation"] is not None:
         # A removed evaluation group takes the use case's defaults.
         _validate_evaluation(values["evaluation"], FixedEvaluationConfig)

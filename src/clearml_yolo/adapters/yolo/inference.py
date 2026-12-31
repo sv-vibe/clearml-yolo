@@ -20,7 +20,11 @@ from clearml_yolo.adapters.storage.filesystem import (
     validate_output_tree,
     write_path,
 )
-from clearml_yolo.adapters.yolo.config import execution_settings, requested_settings
+from clearml_yolo.adapters.yolo.config import (
+    execution_settings,
+    reject_unsupported_architecture,
+    requested_settings,
+)
 from clearml_yolo.application.contracts import (
     ImageNameMode as ImageNameMode,  # noqa: PLC0414 - typed adapter interface
 )
@@ -194,6 +198,7 @@ def predict_on_images(
         from ultralytics.models import YOLO
 
         model = YOLO(str(model_weights_path(weights)))
+    reject_unsupported_architecture(model, weights)
     if model.task != "detect":
         raise ValueError(f"Prediction requires a detection model; loaded task={model.task!r}")
     names: dict[int, str] = model.names

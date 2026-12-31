@@ -23,10 +23,10 @@ def _prepare_native_inputs(root: Path) -> None:
     import yaml
     from ultralytics.utils import SETTINGS, get_user_config_dir
 
-    architecture = Path(ultralytics.__file__).parent / "cfg/models/v8/yolov8.yaml"
+    architecture = Path(ultralytics.__file__).parent / "cfg/models/11/yolo11.yaml"
     values = yaml.safe_load(architecture.read_text())
     values.update(scale="n", nc=1)
-    (root / "yolov8n.yaml").write_text(yaml.safe_dump(values))
+    (root / "yolo11n.yaml").write_text(yaml.safe_dump(values))
     # Dataset checks ask for Arial even with plots off. Supply a bundled local font.
     font = Path(mpl.get_data_path()) / "fonts/ttf/DejaVuSans.ttf"
     shutil.copyfile(font, cast(Callable[[], Path], get_user_config_dir)() / "Arial.ttf")

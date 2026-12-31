@@ -26,6 +26,7 @@ from clearml_yolo.core.batch_estimation import (
     select_training_batch,
 )
 from clearml_yolo.core.models import PRESETS
+from clearml_yolo.core.yolo_generations import is_unsupported_yolo
 
 
 @pytest.mark.parametrize(("capacity", "population", "expected"), [(256, 160, 160), (7, 160, 7), (2, 1, 1)])
@@ -126,15 +127,10 @@ def _case(search: BatchSearch) -> EstimateCase:
 def test_catalogue_has_standard_yolo_and_every_native_preset() -> None:
     variants = model_catalogue()
     yolo = [variant for variant in variants if variant.backend == "ultralytics"]
-    assert len(yolo) == 44
+    assert len(yolo) == 21
     assert len({variant.selection for variant in variants}) == len(variants)
-    assert {variant.architecture for variant in yolo} >= {
-        "yolov3-sppu.pt",
-        "yolov5x6u.pt",
-        "yolov9e.pt",
-        "yolov10b.pt",
-        "yolo26x.pt",
-    }
+    assert {variant.architecture for variant in yolo} >= {"yolov10b.pt", "yolo11n.pt", "yolo12l.pt", "yolo26x.pt"}
+    assert not any(is_unsupported_yolo(variant.architecture) for variant in yolo)
     assert {variant.selection for variant in variants if variant.backend != "ultralytics"} == {
         f"{backend}/{preset}" for backend, presets in PRESETS.items() if backend != "ultralytics" for preset in presets
     }

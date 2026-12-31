@@ -34,6 +34,7 @@ from pydantic import (
 )
 
 from clearml_yolo.core.models import PRESETS, BackendName
+from clearml_yolo.core.yolo_generations import reject_unsupported_yolo
 
 type PositiveInt = Annotated[int, Field(strict=True, gt=0)]
 type NonnegativeInt = Annotated[int, Field(strict=True, ge=0)]
@@ -73,14 +74,10 @@ class ModelVariant(_Record):
 
 
 def model_catalogue() -> tuple[ModelVariant, ...]:
-    """The standard 44 YOLO detection assets plus the maintained native registry."""
+    """The standard 21 YOLO detection assets plus the maintained native registry."""
     yolo = (
-        [f"yolov3{suffix}u" for suffix in ("", "-spp", "-tiny")]
-        + [f"yolov5{scale}{resolution}u" for scale in "nsmlx" for resolution in ("", "6")]
-        + [f"yolov8{scale}" for scale in "nsmlx"]
-        + [f"yolov9{scale}" for scale in "tsmce"]
-        + [f"yolov10{scale}" for scale in "nsmblx"]
-        + [f"yolo{version}{scale}" for version in ("11", "12", "26") for scale in "nsmlx"]
+        *(f"yolov10{scale}" for scale in "nsmblx"),
+        *(f"yolo{version}{scale}" for version in ("11", "12", "26") for scale in "nsmlx"),
     )
     variants = [
         ModelVariant(
@@ -120,6 +117,7 @@ def select_models(selections: tuple[str, ...] | None = None) -> tuple[ModelVaria
             lookup[variant.architecture.removesuffix(".pt")] = variant
     result: list[ModelVariant] = []
     for selection in selections:
+        reject_unsupported_yolo(selection)
         if selection not in lookup:
             raise ValueError(f"Unknown estimator model {selection!r}")
         variant = lookup[selection]
