@@ -34,7 +34,7 @@ model = dict(
         pad_size_divisor=32,
     ),
     backbone=dict(
-        type="ResNet", depth=50, frozen_stages=1, init_cfg=dict(type="Pretrained", checkpoint="torchvision://resnet50")
+        type="ResNet", depth=50, frozen_stages=1, norm_eval=True, init_cfg=dict(type="Pretrained", checkpoint="torchvision://resnet50")
     ),
     neck=dict(type="FPN", in_channels=[256, 512, 1024, 2048], out_channels=256, num_outs=5),
     bbox_head=dict(type="RetinaHead", num_classes=80, in_channels=256),
@@ -305,7 +305,7 @@ def test_nothing_is_dropped_without_a_note(tmp_path: Path) -> None:
 default_hooks = dict(checkpoint=dict(save_best='coco/bbox_mAP_50'))
 train_dataloader = dict(persistent_workers=False)
 val_dataloader = dict(num_workers=1)
-model = dict(backbone=dict(frozen_stages=-1, init_cfg=dict(_delete_=True, type='Kaiming')))
+model = dict(backbone=dict(frozen_stages=-1, norm_eval=False, init_cfg=dict(_delete_=True, type='Kaiming')))
 compile = True
 """
     recipe, notes = migration.migrate(_write(tmp_path, text))
@@ -318,21 +318,45 @@ compile = True
         "seed",
     ):
         assert expected in joined
-    assert recipe.cfg_options == {"compile": True, "model": {"backbone": {"frozen_stages": -1}}}
+    assert recipe.cfg_options == {"compile": True, "model": {"backbone": {"frozen_stages": -1, "norm_eval": False}}}
     assert not recipe.train.pretrained
 
 
-@pytest.mark.parametrize("backbone", [{}, {"frozen_stages": 0}, {"frozen_stages": -1, "norm_eval": True}])
+@pytest.mark.parametrize(
+    "backbone",
+    [
+        {},
+        {"frozen_stages": 0},
+        {"frozen_stages": -1},
+        {"_delete_": True, "type": "ResNeXt"},
+        {"_delete_": True, "type": "mmdet.HRNet"},
+        {"_delete_": True, "type": "ResNet", "norm_cfg": {"type": "SyncBN"}},
+        {"_delete_": True, "type": "ResNet", "norm_cfg": {"type": "BN2d"}},
+        {"_delete_": True, "type": "SwinTransformer", "frozen_stages": 0},
+        {"_delete_": True, "type": "EfficientNet", "frozen_stages": 1},
+    ],
+)
 def test_a_frozen_backbone_needs_weights_whatever_the_options_change(backbone: dict[str, Any]) -> None:
     changes = {"compile": True, "model": {"backbone": backbone}}
     with pytest.raises(ValueError, match="cannot train from random weights"):
         options.configured(_config(changes, pretrained=False))
-    options.configured(_config(changes, pretrained=False, backbone_weights="b.pth"))
+    for weights in ("weights", "backbone_weights"):
+        options.configured(_config(changes, pretrained=False, **{weights: "b.pth"}))
 
 
-def test_group_norm_trains_from_random_weights() -> None:
-    backbone = {"frozen_stages": -1, "norm_eval": True, "norm_cfg": {"type": "GN", "num_groups": 32}}
-    assert options.configured(_config({"model": {"backbone": backbone}}, pretrained=False)).model.backbone.norm_eval
+@pytest.mark.parametrize(
+    "backbone",
+    [
+        {"frozen_stages": -1, "norm_eval": False},
+        {"frozen_stages": -1, "norm_cfg": {"type": "GN", "num_groups": 32}},
+        {"_delete_": True, "type": "SwinTransformer"},
+        {"_delete_": True, "type": "CSPNeXt"},
+        {"_delete_": True, "type": "EfficientNet", "frozen_stages": 0},
+        {"_delete_": True, "type": "Darknet", "frozen_stages": 0, "norm_eval": False},
+    ],
+)
+def test_a_backbone_that_trains_completely_may_start_from_random_weights(backbone: dict[str, Any]) -> None:
+    options.configured(_config({"model": {"backbone": backbone}}, pretrained=False))
 
 
 def test_the_mmdet_scope_and_a_separate_preprocessor_are_not_differences(tmp_path: Path) -> None:

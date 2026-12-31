@@ -75,6 +75,24 @@ COCO_CLASSES = 80
 AMP_KEYS = frozenset({"loss_scale", "dtype", "use_fsdp"})
 MISSING = object()
 BACKBONE_WEIGHTS = "model.backbone.init_cfg"
+# MMDetection backbones that keep BatchNorm at its initial statistics unless norm_eval=False.
+NORM_EVAL_BY_DEFAULT = frozenset(
+    {
+        "DetectoRS_ResNeXt",
+        "DetectoRS_ResNet",
+        "Darknet",
+        "HRNet",
+        "RegNet",
+        "Res2Net",
+        "ResNeSt",
+        "ResNeXt",
+        "ResNet",
+        "ResNetV1d",
+        "TridentResNet",
+    }
+)
+# Here frozen_stages is a count, so 0 freezes nothing. Elsewhere 0 freezes the first layers.
+COUNTS_FROZEN_STAGES = frozenset({"Darknet", "EfficientNet"})
 
 
 def nodes(value: Any) -> Iterator[Any]:
@@ -214,6 +232,16 @@ def _reject_changes(original: Any, native: Any) -> None:
             raise ValueError(f"model.cfg_options must keep exactly one CocoDataset in {loader}")
 
 
+def _keeps_initial_values(backbone: Any) -> bool:
+    """Tell whether a backbone never trains some layers or never updates its BatchNorm statistics."""
+    kind = str(backbone.get("type")).rpartition(".")[2]
+    if backbone.get("frozen_stages", -1) >= (1 if kind in COUNTS_FROZEN_STAGES else 0):
+        return True
+    # norm_eval does not affect GroupNorm or LayerNorm.
+    batch_norm = "BN" in str((backbone.get("norm_cfg") or {}).get("type", "BN"))
+    return batch_norm and bool(backbone.get("norm_eval", kind in NORM_EVAL_BY_DEFAULT))
+
+
 def _require_visible_values(config: ModelConfig, native: Any) -> None:
     """Keep the recorded settings true when options change what they describe."""
     _, size = input_size(native)
@@ -224,14 +252,12 @@ def _require_visible_values(config: ModelConfig, native: Any) -> None:
         raise ValueError(f"Set model.train.use_ema={str(has_ema(native)).lower()} to match custom_hooks")
     if not config.train.amp and (found := AMP_KEYS & native.optim_wrapper.keys()):
         raise ValueError(f"optim_wrapper.{min(found)} needs model.train.amp=true")
-    train, backbone = config.train, native.model.backbone
+    train = config.train
     started = train.pretrained or train.weights is not None or train.backbone_weights is not None
-    # norm_eval keeps only BatchNorm at its initial statistics; GroupNorm trains normally.
-    batch_norm = str((backbone.get("norm_cfg") or {}).get("type", "BN")).endswith("BN")
-    if not started and (backbone.get("frozen_stages", -1) >= 0 or (batch_norm and backbone.get("norm_eval"))):
+    if not started and _keeps_initial_values(native.model.backbone):
         raise ValueError(
             "The MMDetection backbone keeps frozen_stages or norm_eval, so it cannot train from random weights; "
-            "provide weights, or set model.backbone.frozen_stages=-1 and model.backbone.norm_eval=false"
+            "provide weights, or unfreeze it: frozen_stages=-1 (0 for EfficientNet) and norm_eval=false"
         )
     if native.val_dataloader.dataset.pipeline != native.test_dataloader.dataset.pipeline:
         logger.warning(

@@ -282,7 +282,8 @@ def test_a_changed_backbone_may_add_layers_but_must_use_the_file(tmp_path: Path)
 
 
 def test_a_replaced_backbone_does_not_inherit_the_original_weights(custom: Path) -> None:
-    line = "model = dict(backbone=dict(_delete_=True, type='ResNeXt', depth=50, out_indices=(0, 1, 2, 3)))"
+    backbone = "dict(_delete_=True, type='ResNeXt', depth=50, norm_eval=False, out_indices=(0, 1, 2, 3))"
+    line = f"model = dict(backbone={backbone})"
     custom.write_text(BASE + line, encoding="utf-8")
     recipe, _ = migration.migrate(custom)
     assert not recipe.train.pretrained
@@ -291,3 +292,20 @@ def test_a_replaced_backbone_does_not_inherit_the_original_weights(custom: Path)
     config.train.backbone_weights = Path("resnext.pth")
     native = backend.native_config(config, custom, custom, ("a",), custom.parent)
     assert native.model.backbone.init_cfg == {"type": "Pretrained", "checkpoint": "resnext.pth"}
+
+
+def test_the_norm_eval_defaults_are_those_of_mmdetection() -> None:
+    import inspect
+
+    backbones = pytest.importorskip("mmdet.models.backbones")
+
+    def default(kind: type) -> Any:
+        """Follow **kwargs to the parent class that names the parameter."""
+        for parent in kind.__mro__:
+            parameter = inspect.signature(parent).parameters.get("norm_eval")
+            if parameter is not None:
+                return parameter.default
+        return False
+
+    enabled = {name for name in backbones.__all__ if default(getattr(backbones, name))}
+    assert enabled == options.NORM_EVAL_BY_DEFAULT
