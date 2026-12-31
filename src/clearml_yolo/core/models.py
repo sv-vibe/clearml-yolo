@@ -648,6 +648,7 @@ class ModelConfig(BaseModel):
                 f"The original {selection} config has no pretrained backbone; "
                 "set model.train.pretrained=false or provide weights"
             )
+        # Options can unfreeze the backbone; the adapter then checks the built config.
         frozen = not self.preset.startswith("rtmdet") and not self.cfg_options
         if not train.pretrained and initial is None and frozen:
             raise ValueError(

@@ -4,10 +4,10 @@
 
 Izvēlieties `model=mmdet/<preset>`, lai apmācītu modeli ar oriģinālo MMDetection konfigurāciju. CY palaiž MMDetection apmācības ciklu. Datu apstrāde, optimizētāja noteikumi, mācīšanās ātruma grafiks, EMA un zudumu funkcijas paliek tādas, kādas tās ir MMDetection. CY nodrošina datu kopu, izvades direktoriju, ierīci un seed vērtību, kā arī pārvalda ClearML uzdevumu.
 
-MMDetection atbalsts ir atsevišķā pakotnē `cy-mmdet`. Tā vēl nav pieejama PyPI, tāpēc pagaidām instalējiet to no Git repozitorija tajā pašā vidē, kurā ir CY. Nepieciešams Linux x86-64, Git un uv:
+MMDetection atbalsts ir atsevišķā pakotnē `cy-mmdet`. Tā vēl nav pieejama PyPI, tāpēc pagaidām instalējiet to no Git repozitorija tajā pašā vidē, kurā ir CY. Nepieciešams Linux x86-64, Git, curl un uv:
 
 ```bash
-commit=d1b46fb1caf01abc84ac14ddb59b1c04923a321d
+commit=d7d5dc019e37b130d302fdb3c052e46d7e490546
 git clone https://github.com/sv-vibe/cy-mmdet.git
 git -C cy-mmdet fetch origin "$commit"
 git -C cy-mmdet checkout "$commit"
@@ -15,7 +15,7 @@ git -C cy-mmdet checkout "$commit"
 uv pip install "./cy-mmdet/training[latest]"
 ```
 
-Ja strādājat ar CY pirmkodu, `uv sync` šīs pakotnes noņem: pēc tam atkārtojiet pēdējo komandu un palaidiet komandas ar `uv run --no-sync`.
+MMDetection izmanto Numba, tāpēc uv var aizstāt NumPy ar vecāku versiju. Ja strādājat ar CY pirmkodu, `uv sync` šīs pakotnes noņem: pēc tam atkārtojiet pēdējo komandu un palaidiet komandas ar `uv run --no-sync`.
 
 Pēc tam apmāciet modeli un iegūstiet prognozes:
 
@@ -55,7 +55,7 @@ Ja oriģinālā konfigurācija nevar izteikt iestatījumu, CY to noraida, nevis 
 
 - citas `imgsz` vai `use_ema` vērtības;
 - `transforms=albumentations`;
-- `pretrained=false` bez svariem ResNet-50 iestatījumu kopām, jo tās iesaldē pirmos mugurkaula tīkla slāņus;
+- `pretrained=false` bez svariem ResNet-50 iestatījumu kopām, jo tās iesaldē pirmos mugurkaula tīkla slāņus. Ar `cfg_options` tos var atsaldēt: `model.backbone.frozen_stages: -1` un `model.backbone.norm_eval: false`;
 - `batch=null` un `cy-batch-estimate`;
 - `half` prognozēšanai un `iou` modelim `dino_r50`;
 - `amp=true` modeļiem `faster_rcnn_r50` un `cascade_rcnn_r50`. MMDetection aprēķina rāmju laukumu FP16 formātā, un rāmjiem, kas lielāki par aptuveni 256×256 pikseļiem, rodas pārpilde. Šādi rāmji tiek apmācīti nepareizā pazīmju līmenī.
@@ -111,7 +111,7 @@ Izlasiet brīdinājumus. Datu kopa netiek migrēta, jo CY apmāca no sava CSV fa
 ## Kļūdas
 
 ```text
-ValueError: MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md.
+ValueError: MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md; cy-docs prints where the documentation is.
 ```
 
 ```text

@@ -305,7 +305,7 @@ def test_nothing_is_dropped_without_a_note(tmp_path: Path) -> None:
 default_hooks = dict(checkpoint=dict(save_best='coco/bbox_mAP_50'))
 train_dataloader = dict(persistent_workers=False)
 val_dataloader = dict(num_workers=1)
-model = dict(backbone=dict(init_cfg=dict(_delete_=True, type='Kaiming')))
+model = dict(backbone=dict(frozen_stages=-1, init_cfg=dict(_delete_=True, type='Kaiming')))
 compile = True
 """
     recipe, notes = migration.migrate(_write(tmp_path, text))
@@ -318,8 +318,37 @@ compile = True
         "seed",
     ):
         assert expected in joined
-    assert recipe.cfg_options == {"compile": True}
+    assert recipe.cfg_options == {"compile": True, "model": {"backbone": {"frozen_stages": -1}}}
     assert not recipe.train.pretrained
+
+
+@pytest.mark.parametrize("backbone", [{}, {"frozen_stages": 0}, {"frozen_stages": -1, "norm_eval": True}])
+def test_a_frozen_backbone_needs_weights_whatever_the_options_change(backbone: dict[str, Any]) -> None:
+    changes = {"compile": True, "model": {"backbone": backbone}}
+    with pytest.raises(ValueError, match="cannot train from random weights"):
+        options.configured(_config(changes, pretrained=False))
+    options.configured(_config(changes, pretrained=False, backbone_weights="b.pth"))
+
+
+def test_group_norm_trains_from_random_weights() -> None:
+    backbone = {"frozen_stages": -1, "norm_eval": True, "norm_cfg": {"type": "GN", "num_groups": 32}}
+    assert options.configured(_config({"model": {"backbone": backbone}}, pretrained=False)).model.backbone.norm_eval
+
+
+def test_the_mmdet_scope_and_a_separate_preprocessor_are_not_differences(tmp_path: Path) -> None:
+    source = Config.fromstring(SMALL, ".py")
+    source.data_preprocessor = source.model.pop("data_preprocessor")
+    source.model.neck["_scope_"] = "mmdet"
+    path = tmp_path / "separate.py"
+    source.dump(path)
+    recipe, _ = migration.migrate(path)
+    assert recipe == model_preset("mmdet/retinanet_r50")
+
+
+def test_a_recipe_that_builds_another_config_is_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(migration, "configured", lambda recipe: _original(recipe.preset))
+    with pytest.raises(ValueError, match="does not reproduce the section model"):
+        migration.migrate(_write(tmp_path, "model = dict(neck=dict(num_outs=6))"))
 
 
 def test_a_full_checkpoint_replaces_the_backbone_weights(tmp_path: Path) -> None:
@@ -404,7 +433,16 @@ def test_visible_settings_reach_the_native_config(bound: list[tuple[Any, ...]]) 
     assert (wrapper.type, wrapper.loss_scale, wrapper.accumulative_counts) == ("AmpOptimWrapper", "dynamic", 2)
     assert (wrapper.optimizer.lr, wrapper.optimizer.weight_decay, wrapper.optimizer.momentum) == (0.5, 0.2, 0.9)
     assert native.default_hooks.checkpoint.save_best == "coco/bbox_mAP"
+    assert native.default_hooks.checkpoint.rule == "greater"
     assert native.default_hooks.checkpoint.max_keep_ckpts == 1
+
+
+@pytest.mark.usefixtures("bound")
+def test_prediction_limits_also_apply_to_validation() -> None:
+    config = _config(backbone_weights="b.pth")
+    config.predict = config.predict.model_copy(update={"conf": 0.3, "iou": 0.4, "max_det": 7})
+    limits = _native(config).model.test_cfg
+    assert (limits.score_thr, limits.nms.iou_threshold, limits.max_per_img, limits.nms_pre) == (0.3, 0.4, 7, 1000)
 
 
 @pytest.mark.usefixtures("bound")
@@ -463,6 +501,9 @@ def test_the_process_settings_return_after_a_failed_run() -> None:
         with backend._native_process("cpu"):
             assert native_device.DEVICE == "cpu"
             cv2.setNumThreads(1)
+            other = "spawn" if before[2] != "spawn" else "forkserver"
+            torch.multiprocessing.set_start_method(other, force=True)
+            native_device.DEVICE = "changed"
             raise RuntimeError("stop")
 
     with pytest.raises(RuntimeError, match="stop"):

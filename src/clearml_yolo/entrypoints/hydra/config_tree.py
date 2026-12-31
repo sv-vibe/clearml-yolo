@@ -203,7 +203,10 @@ def _migrated(path: Path, command: str, model: str | None) -> ModelConfig:
     if not path.is_file():
         raise FileNotFoundError(f"No such MMDetection config: {path}")
     if find_spec("cy_mmdet") is None:
-        raise ValueError("--from-mmdet needs cy-mmdet. Install it as described in docs/configuration/mmdet.md.")
+        raise ValueError(
+            "--from-mmdet needs cy-mmdet. Install it as described in docs/configuration/mmdet.md; "
+            "cy-docs prints where the documentation is."
+        )
     # Imported on use, so ordinary exports import no model runtime.
     from clearml_yolo.adapters.mmdet.migration import migrate
 

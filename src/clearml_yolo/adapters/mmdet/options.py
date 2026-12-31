@@ -224,6 +224,15 @@ def _require_visible_values(config: ModelConfig, native: Any) -> None:
         raise ValueError(f"Set model.train.use_ema={str(has_ema(native)).lower()} to match custom_hooks")
     if not config.train.amp and (found := AMP_KEYS & native.optim_wrapper.keys()):
         raise ValueError(f"optim_wrapper.{min(found)} needs model.train.amp=true")
+    train, backbone = config.train, native.model.backbone
+    started = train.pretrained or train.weights is not None or train.backbone_weights is not None
+    # norm_eval keeps only BatchNorm at its initial statistics; GroupNorm trains normally.
+    batch_norm = str((backbone.get("norm_cfg") or {}).get("type", "BN")).endswith("BN")
+    if not started and (backbone.get("frozen_stages", -1) >= 0 or (batch_norm and backbone.get("norm_eval"))):
+        raise ValueError(
+            "The MMDetection backbone keeps frozen_stages or norm_eval, so it cannot train from random weights; "
+            "provide weights, or set model.backbone.frozen_stages=-1 and model.backbone.norm_eval=false"
+        )
     if native.val_dataloader.dataset.pipeline != native.test_dataloader.dataset.pipeline:
         logger.warning(
             "Validation and prediction use different MMDetection pipelines (val_dataloader, test_dataloader)"

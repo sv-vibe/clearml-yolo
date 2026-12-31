@@ -314,6 +314,11 @@ known_first_party = ["cy_queue", "clearml_yolo", "tests", "scripts"]
 extend_exclude = ["external", "outputs", "runs", "multirun", "mutants", "weights"]
 
 [tool.deptry.per_rule_ignores]
+# MMDetection comes from the separate cy-mmdet package, which is not on PyPI yet (ADR 0302).
+# The adapter imports these modules only after it finds that package.
+DEP001 = ["cy_mmdet", "mmcv", "mmdet"]
+DEP003 = ["cv2"]
+DEP004 = ["mmengine"]
 # Runtime packages loaded by model families, exporters and third-party trainers rather
 # than imported by clearml_yolo itself; removing them breaks native execution.
 # pandas also loads openpyxl dynamically to read XLSX dashboards.

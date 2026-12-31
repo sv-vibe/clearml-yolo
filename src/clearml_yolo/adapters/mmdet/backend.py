@@ -45,7 +45,8 @@ def _require_sdk() -> None:
         importlib.metadata.version("cy-mmdet")
     except importlib.metadata.PackageNotFoundError as error:
         raise ImportError(
-            "MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md."
+            "MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md; "
+            "cy-docs prints where the documentation is."
         ) from error
 
 

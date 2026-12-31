@@ -4,10 +4,10 @@
 
 Select `model=mmdet/<preset>` to train with an original MMDetection config. CY runs MMDetection's own training loop. The data pipeline, optimizer rules, learning rate schedule, EMA and losses stay as MMDetection ships them. CY supplies the dataset, output directory, device and seed, and handles the ClearML task.
 
-MMDetection support is in the separate `cy-mmdet` package. It is not on PyPI yet, so install it temporarily from a Git checkout into the environment that contains CY. This needs Linux x86-64, Git and uv:
+MMDetection support is in the separate `cy-mmdet` package. It is not on PyPI yet, so install it temporarily from a Git checkout into the environment that contains CY. This needs Linux x86-64, Git, curl and uv:
 
 ```bash
-commit=d1b46fb1caf01abc84ac14ddb59b1c04923a321d
+commit=d7d5dc019e37b130d302fdb3c052e46d7e490546
 git clone https://github.com/sv-vibe/cy-mmdet.git
 git -C cy-mmdet fetch origin "$commit"
 git -C cy-mmdet checkout "$commit"
@@ -15,7 +15,7 @@ git -C cy-mmdet checkout "$commit"
 uv pip install "./cy-mmdet/training[latest]"
 ```
 
-In a CY source checkout `uv sync` removes these packages, so repeat the last command after it and start commands with `uv run --no-sync`.
+MMDetection needs Numba, so uv can replace NumPy with an older version. In a CY source checkout `uv sync` removes these packages, so repeat the last command after it and start commands with `uv run --no-sync`.
 
 Then train and predict:
 
@@ -55,7 +55,7 @@ CY rejects a setting that the original config cannot express instead of changing
 
 - another `imgsz` or `use_ema`;
 - `transforms=albumentations`;
-- `pretrained=false` without weights for the ResNet-50 presets, because they freeze the first backbone layers;
+- `pretrained=false` without weights for the ResNet-50 presets, because they freeze the first backbone layers. `cfg_options` can unfreeze them with `model.backbone.frozen_stages: -1` and `model.backbone.norm_eval: false`;
 - `batch=null` and `cy-batch-estimate`;
 - `half` for prediction and `iou` for `dino_r50`;
 - `amp=true` for `faster_rcnn_r50` and `cascade_rcnn_r50`. MMDetection computes box areas in FP16, which overflows for boxes larger than about 256×256 pixels. Those boxes then train on the wrong feature level.
@@ -111,7 +111,7 @@ Read the warnings. The dataset is not migrated, because CY trains from its own C
 ## Errors
 
 ```text
-ValueError: MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md.
+ValueError: MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md; cy-docs prints where the documentation is.
 ```
 
 ```text

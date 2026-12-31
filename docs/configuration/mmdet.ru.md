@@ -4,10 +4,10 @@
 
 Выберите `model=mmdet/<preset>`, чтобы обучать модель по исходному конфигу MMDetection. CY запускает собственный цикл обучения MMDetection. Загрузка и аугментация данных, правила оптимизатора, расписание learning rate, EMA и функции потерь остаются такими, как в MMDetection. CY передаёт датасет, выходной каталог, устройство и seed и ведёт задачу ClearML.
 
-Поддержка MMDetection находится в отдельном пакете `cy-mmdet`. Его пока нет на PyPI, поэтому временно установите его из Git-репозитория в то же окружение, где установлен CY. Нужны Linux x86-64, Git и uv:
+Поддержка MMDetection находится в отдельном пакете `cy-mmdet`. Его пока нет на PyPI, поэтому временно установите его из Git-репозитория в то же окружение, где установлен CY. Нужны Linux x86-64, Git, curl и uv:
 
 ```bash
-commit=d1b46fb1caf01abc84ac14ddb59b1c04923a321d
+commit=d7d5dc019e37b130d302fdb3c052e46d7e490546
 git clone https://github.com/sv-vibe/cy-mmdet.git
 git -C cy-mmdet fetch origin "$commit"
 git -C cy-mmdet checkout "$commit"
@@ -15,7 +15,7 @@ git -C cy-mmdet checkout "$commit"
 uv pip install "./cy-mmdet/training[latest]"
 ```
 
-Если вы работаете из исходников CY, `uv sync` удаляет эти пакеты: повторите после него последнюю команду и запускайте команды через `uv run --no-sync`.
+MMDetection использует Numba, поэтому uv может заменить NumPy на более старую версию. Если вы работаете из исходников CY, `uv sync` удаляет эти пакеты: повторите после него последнюю команду и запускайте команды через `uv run --no-sync`.
 
 Затем обучите модель и получите предсказания:
 
@@ -55,7 +55,7 @@ cy-predict model=mmdet/rtmdet_s weights="$TRAIN_TASK_ID" ground_truth=data/groun
 
 - другие значения `imgsz` или `use_ema`;
 - `transforms=albumentations`;
-- `pretrained=false` без весов для пресетов с ResNet-50, потому что они замораживают первые слои backbone;
+- `pretrained=false` без весов для пресетов с ResNet-50, потому что они замораживают первые слои backbone. Через `cfg_options` их можно разморозить: `model.backbone.frozen_stages: -1` и `model.backbone.norm_eval: false`;
 - `batch=null` и `cy-batch-estimate`;
 - `half` при предсказании и `iou` для `dino_r50`;
 - `amp=true` для `faster_rcnn_r50` и `cascade_rcnn_r50`. MMDetection считает площадь рамок в FP16, и для рамок крупнее примерно 256×256 пикселей возникает переполнение. Такие рамки обучаются не на том уровне признаков.
@@ -111,7 +111,7 @@ CY загружает ваш конфиг MMDetection 3.x, выбирает бл
 ## Ошибки
 
 ```text
-ValueError: MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md.
+ValueError: MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md; cy-docs prints where the documentation is.
 ```
 
 ```text
