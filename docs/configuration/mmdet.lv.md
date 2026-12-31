@@ -4,10 +4,22 @@
 
 Izvēlieties `model=mmdet/<preset>`, lai apmācītu modeli ar oriģinālo MMDetection konfigurāciju. CY palaiž MMDetection apmācības ciklu. Datu apstrāde, optimizētāja noteikumi, mācīšanās ātruma grafiks, EMA un zudumu funkcijas paliek tādas, kādas tās ir MMDetection. CY nodrošina datu kopu, izvades direktoriju, ierīci un seed vērtību, kā arī pārvalda ClearML uzdevumu.
 
-Vispirms instalējiet papildu atkarības:
+MMDetection atbalsts ir atsevišķā pakotnē `cy-mmdet`. Tā vēl nav pieejama PyPI, tāpēc pagaidām instalējiet to no Git repozitorija tajā pašā vidē, kurā ir CY. Nepieciešams Linux x86-64, Git un uv:
 
 ```bash
-uv pip install "cy-training-pipelines[mmdet]"
+commit=d1b46fb1caf01abc84ac14ddb59b1c04923a321d
+git clone https://github.com/sv-vibe/cy-mmdet.git
+git -C cy-mmdet fetch origin "$commit"
+git -C cy-mmdet checkout "$commit"
+./cy-mmdet/packaging/build.sh
+uv pip install "./cy-mmdet/training[latest]"
+```
+
+Ja strādājat ar CY pirmkodu, `uv sync` šīs pakotnes noņem: pēc tam atkārtojiet pēdējo komandu un palaidiet komandas ar `uv run --no-sync`.
+
+Pēc tam apmāciet modeli un iegūstiet prognozes:
+
+```bash
 cy-train model=mmdet/rtmdet_s ground_truth=data/ground_truth.csv
 cy-predict model=mmdet/rtmdet_s weights="$TRAIN_TASK_ID" ground_truth=data/ground_truth.csv
 ```
@@ -99,7 +111,7 @@ Izlasiet brīdinājumus. Datu kopa netiek migrēta, jo CY apmāca no sava CSV fa
 ## Kļūdas
 
 ```text
-ValueError: MMDetection presets need an optional extra. Install cy-training-pipelines[mmdet].
+ValueError: MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md.
 ```
 
 ```text

@@ -178,10 +178,10 @@ def test_custom_augmentation_is_rejected_before_the_run() -> None:
         prepare_transforms(config)
 
 
-def test_a_missing_extra_names_the_install_command(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_missing_package_names_the_install_page(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(validation, "find_spec", lambda _name: None)
     values = {"model": model_preset("mmdet/rtmdet_s").public_recipe()}
-    with pytest.raises(ValueError, match=r"Install cy-training-pipelines\[mmdet\]"):
+    with pytest.raises(ValueError, match=r"docs/configuration/mmdet.md"):
         validation._direct_values(values, lambda: None)
 
 

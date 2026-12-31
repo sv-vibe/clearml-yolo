@@ -4,10 +4,22 @@
 
 Select `model=mmdet/<preset>` to train with an original MMDetection config. CY runs MMDetection's own training loop. The data pipeline, optimizer rules, learning rate schedule, EMA and losses stay as MMDetection ships them. CY supplies the dataset, output directory, device and seed, and handles the ClearML task.
 
-Install the optional dependencies first:
+MMDetection support is in the separate `cy-mmdet` package. It is not on PyPI yet, so install it temporarily from a Git checkout into the environment that contains CY. This needs Linux x86-64, Git and uv:
 
 ```bash
-uv pip install "cy-training-pipelines[mmdet]"
+commit=d1b46fb1caf01abc84ac14ddb59b1c04923a321d
+git clone https://github.com/sv-vibe/cy-mmdet.git
+git -C cy-mmdet fetch origin "$commit"
+git -C cy-mmdet checkout "$commit"
+./cy-mmdet/packaging/build.sh
+uv pip install "./cy-mmdet/training[latest]"
+```
+
+In a CY source checkout `uv sync` removes these packages, so repeat the last command after it and start commands with `uv run --no-sync`.
+
+Then train and predict:
+
+```bash
 cy-train model=mmdet/rtmdet_s ground_truth=data/ground_truth.csv
 cy-predict model=mmdet/rtmdet_s weights="$TRAIN_TASK_ID" ground_truth=data/ground_truth.csv
 ```
@@ -99,7 +111,7 @@ Read the warnings. The dataset is not migrated, because CY trains from its own C
 ## Errors
 
 ```text
-ValueError: MMDetection presets need an optional extra. Install cy-training-pipelines[mmdet].
+ValueError: MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md.
 ```
 
 ```text

@@ -437,7 +437,7 @@ def _direct_values(values: dict[str, Any], function: Callable[..., Any]) -> dict
     _reject_null_fiftyone(values.get("fiftyone", {}))
     model = ModelConfig.model_validate(values["model"]) if "model" in values else None
     if model is not None and model.backend == "mmdet" and find_spec("cy_mmdet") is None:
-        raise ValueError("MMDetection presets need an optional extra. Install cy-training-pipelines[mmdet].")
+        raise ValueError("MMDetection presets need cy-mmdet. Install it as described in docs/configuration/mmdet.md.")
     if model is not None and model.cfg_options:
         if function.__name__ not in {"train", "run_pipeline"}:
             raise ValueError("model.cfg_options applies to training; a checkpoint already contains its options")
