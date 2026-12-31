@@ -33,6 +33,11 @@ MODEL_SELECTIONS = (
     "deimv2/m",
     "deimv2/l",
     "deimv2/x",
+    "dfine/n",
+    "dfine/s",
+    "dfine/m",
+    "dfine/l",
+    "dfine/x",
     "rfdetr/nano",
     "rfdetr/small",
     "rfdetr/medium",
@@ -81,8 +86,10 @@ class SeverstalOptions:
 
 
 def _backbone_file(selection: str, path: Path) -> Path:
-    if selection not in MODEL_SELECTIONS or not selection.startswith(("deimv2/", "fasterrcnn/", "fcos/")):
-        raise ValueError("--severstal-backbone supports only registered DEIMv2, Faster R-CNN and FCOS selections")
+    if selection not in MODEL_SELECTIONS or not selection.startswith(("deimv2/", "dfine/", "fasterrcnn/", "fcos/")):
+        raise ValueError(
+            "--severstal-backbone supports only registered DEIMv2, D-FINE, Faster R-CNN and FCOS selections"
+        )
     resolved = path.expanduser().resolve()
     if not resolved.is_file() or not resolved.stat().st_size:
         raise ValueError(f"Backbone for {selection} must be an existing nonempty local file")
